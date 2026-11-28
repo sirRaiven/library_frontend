@@ -28,6 +28,7 @@ interface Props {
   institutionName?: string;
   showDownload?: boolean;
   compact?: boolean;
+  embedded?: boolean;
 }
 
 const props = withDefaults(
@@ -41,6 +42,7 @@ const props = withDefaults(
     institutionName: "SNCBT LIBRARY",
     showDownload: true,
     compact: false,
+    embedded: false,
   },
 );
 
@@ -277,19 +279,21 @@ defineExpose({
 
 <template>
   <div
-    class="overflow-hidden rounded-2xl border border-default bg-default shadow-sm"
+    class="overflow-hidden bg-default"
+    :class="embedded ? 'border-t border-default' : 'rounded-2xl border border-default shadow-sm'"
   >
     <div
       ref="labelElement"
       class="bg-white text-black"
       :class="
-        compact ? 'p-4' : 'p-5'
+        embedded ? 'px-3 py-2' : compact ? 'p-4' : 'p-5'
       "
     >
       <div class="text-center">
 
         <div
-          class="mt-3 flex min-h-20 items-center justify-center overflow-hidden rounded-lg bg-white"
+          class="flex items-center justify-center overflow-hidden rounded-lg bg-white"
+          :class="embedded ? 'min-h-16' : 'mt-3 min-h-20'"
         >
           <div
             v-if="isRendering"
@@ -326,7 +330,8 @@ defineExpose({
     </div>
 
     <div
-      class="flex flex-col gap-3 border-t border-default bg-elevated p-4 sm:flex-row sm:items-center sm:justify-between"
+      class="flex flex-col gap-2 border-t border-default bg-elevated sm:flex-row sm:items-center sm:justify-between"
+      :class="embedded ? 'p-3' : 'p-4'"
     >
       <div class="min-w-0">
         <p
@@ -339,7 +344,7 @@ defineExpose({
         </p>
 
         <div
-          class="mt-1 flex items-center gap-2"
+          class="mt-1 flex flex-wrap items-center gap-2"
         >
           <UBadge
             :color="statusColor"
@@ -351,7 +356,7 @@ defineExpose({
 
           <span
             v-if="shelfLocation"
-            class="truncate text-xs text-muted"
+            class="break-words text-xs text-muted"
           >
             Shelf {{ shelfLocation }}
           </span>
@@ -361,6 +366,7 @@ defineExpose({
       <UButton
         v-if="showDownload"
         label="Download PNG"
+        :aria-label="`Download barcode ${normalizedControlNumber} as PNG`"
         icon="i-lucide-download"
         color="neutral"
         variant="soft"
@@ -368,7 +374,7 @@ defineExpose({
         :disabled="
           !normalizedControlNumber ||
           Boolean(barcodeError) ||
-          isRendering
+          isRendering || !barcodeDataUrl
         "
         class="shrink-0 justify-center"
         @click="downloadPng"

@@ -47,7 +47,6 @@ interface BookCopyRecord {
 interface PhysicalCopy
   extends BookCopyRecord {
   relatedBook: RelatedBook | null;
-  selected: boolean;
 }
 
 interface CopiesResponse {
@@ -81,6 +80,9 @@ const statusFilter = ref(
 
 const page = ref(1);
 const pageSize = 12;
+const selectedByKey = ref<Record<string, PhysicalCopy>>({});
+const isOpeningPrint = ref(false);
+let requestId = 0;
 
 const copies = ref<PhysicalCopy[]>([]);
 const isLoading = ref(true);
@@ -98,24 +100,39 @@ const statusItems = [
   "Archived",
 ];
 
-const selectedCopies = computed(() =>
-  copies.value.filter(
-    (copy) => copy.selected,
-  ),
-);
+function barcodeValue(copy: PhysicalCopy) {
+  return (copy.accession_number || copy.control_number || "").trim();
+}
 
-const allSelected = computed({
-  get: () =>
-    copies.value.length > 0 &&
-    copies.value.every(
-      (copy) => copy.selected,
-    ),
-  set: (value: boolean) => {
-    copies.value.forEach((copy) => {
-      copy.selected = value;
-    });
-  },
+function copyKey(copy: PhysicalCopy) {
+  return copy.documentId ? `doc:${copy.documentId}`
+    : copy.id != null ? `id:${copy.id}` : `barcode:${barcodeValue(copy)}`;
+}
+
+const printableCopies = computed(() => copies.value.filter(copy => Boolean(barcodeValue(copy))));
+const selectedCopies = computed(() => Object.values(selectedByKey.value));
+function isSelected(copy: PhysicalCopy) {
+  return Boolean(selectedByKey.value[copyKey(copy)]);
+}
+function setSelected(copy: PhysicalCopy, value: boolean) {
+  if (value && barcodeValue(copy)) {
+    selectedByKey.value[copyKey(copy)] = copy;
+  } else {
+    delete selectedByKey.value[copyKey(copy)];
+  }
+}
+const selectedShown = computed(() => printableCopies.value.filter(isSelected).length);
+const selectedElsewhere = computed(() => Math.max(0, selectedCopies.value.length - selectedShown.value));
+const allSelected = computed<boolean | "indeterminate">(() => {
+  if (!selectedShown.value) return false;
+  return selectedShown.value === printableCopies.value.length ? true : "indeterminate";
 });
+function toggleShown(value: boolean | "indeterminate") {
+  printableCopies.value.forEach(copy => setSelected(copy, value === true));
+}
+function clearSelection() {
+  selectedByKey.value = {};
+}
 
 const availableShown = computed(
   () =>
@@ -181,7 +198,6 @@ function normalizeCopy(
   return {
     ...copy,
     relatedBook: unwrapBook(copy.book),
-    selected: false,
   };
 }
 
@@ -211,6 +227,7 @@ function buildQuery(): Record<string, unknown> {
     query[
       "filters[$or][3][book][author][$containsi]"
     ] = keyword;
+    query["filters[$or][4][accession_number][$containsi]"] = keyword;
   }
 
   if (
@@ -225,6 +242,8 @@ function buildQuery(): Record<string, unknown> {
 }
 
 async function loadCopies() {
+  if (searchTimer) { clearTimeout(searchTimer); searchTimer = undefined; }
+  const currentRequest = ++requestId;
   isLoading.value = true;
   loadError.value = "";
 
@@ -238,9 +257,12 @@ async function loadCopies() {
         },
       );
 
-    copies.value = response.data.map(
-      normalizeCopy,
-    );
+    if (currentRequest !== requestId) return;
+    copies.value = response.data.map(normalizeCopy);
+    // Refresh selected entries that are visible without losing other pages.
+    for (const copy of copies.value) {
+      if (isSelected(copy)) setSelected(copy, Boolean(barcodeValue(copy)));
+    }
 
     const pagination =
       response.meta?.pagination;
@@ -250,8 +272,10 @@ async function loadCopies() {
       response.data.length;
 
     pageCount.value =
-      pagination?.pageCount ?? 1;
+      Math.max(1, pagination?.pageCount ?? 1);
+    if (page.value > pageCount.value) page.value = pageCount.value;
   } catch (error) {
+    if (currentRequest !== requestId) return;
     if (getHttpStatus(error) === 401) {
       auth.clearSession();
 
@@ -277,7 +301,7 @@ async function loadCopies() {
       icon: "i-lucide-circle-x",
     });
   } finally {
-    isLoading.value = false;
+    if (currentRequest === requestId) isLoading.value = false;
   }
 }
 
@@ -294,36 +318,26 @@ function bookRoute(copy: PhysicalCopy) {
 async function printCopies(
   sourceCopies: PhysicalCopy[],
 ) {
-  if (sourceCopies.length === 0) {
-    toast.add({
-      title: "No labels selected",
-      description:
-        "Select at least one physical copy before printing.",
-      color: "warning",
-      icon: "i-lucide-printer",
-    });
-
-    return;
+  if (isOpeningPrint.value) return;
+  const printable = sourceCopies.filter(copy => Boolean(barcodeValue(copy)));
+  if (!printable.length) return;
+  isOpeningPrint.value = true;
+  try {
+    printQueue.setPrintQueue(
+      printable.map(copy => ({
+        controlNumber: barcodeValue(copy),
+        title: copy.relatedBook?.title ?? "Library Book",
+        author: copy.relatedBook?.author ?? "",
+        shelfLocation: copy.shelf_location ?? "",
+      })),
+      route.fullPath,
+    );
+    await navigateTo("/librarian/books/print");
+  } catch (error) {
+    toast.add({ title: "Unable to open print preview", description: auth.getErrorMessage(error), color: "error" });
+  } finally {
+    isOpeningPrint.value = false;
   }
-
-  printQueue.setPrintQueue(
-    sourceCopies.map((copy) => ({
-      controlNumber:
-        copy.accession_number || copy.control_number,
-      title:
-        copy.relatedBook?.title ??
-        "Library Book",
-      author:
-        copy.relatedBook?.author ?? "",
-      shelfLocation:
-        copy.shelf_location ?? "",
-    })),
-    route.fullPath,
-  );
-
-  await navigateTo(
-    "/librarian/books/print",
-  );
 }
 
 function clearFilters() {
@@ -336,24 +350,21 @@ let searchTimer:
   | ReturnType<typeof setTimeout>
   | undefined;
 
-watch(search, () => {
-  if (searchTimer) {
-    clearTimeout(searchTimer);
-  }
-
-  searchTimer = setTimeout(() => {
+watch([search, statusFilter, page], ([keyword, status], [oldKeyword, oldStatus]) => {
+  if (searchTimer) clearTimeout(searchTimer);
+  // Invalidate a pending request as soon as the user changes the filters.
+  requestId++;
+  isLoading.value = true;
+  const filtersChanged = keyword !== oldKeyword || status !== oldStatus;
+  if (filtersChanged && page.value !== 1) {
     page.value = 1;
+    return;
+  }
+  if (keyword !== oldKeyword) {
+    searchTimer = setTimeout(() => { void loadCopies(); }, 350);
+  } else {
     void loadCopies();
-  }, 350);
-});
-
-watch(statusFilter, () => {
-  page.value = 1;
-  void loadCopies();
-});
-
-watch(page, () => {
-  void loadCopies();
+  }
 });
 
 onMounted(() => {
@@ -361,6 +372,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  requestId++;
   if (searchTimer) {
     clearTimeout(searchTimer);
   }
@@ -369,17 +381,15 @@ onBeforeUnmount(() => {
 
 <template>
   <UContainer class="sncbt-page-shell sncbt-staff-page sncbt-specialist-page">
-    <div class="space-y-6">
+    <div class="space-y-4">
       <LibrarianPageHeader
         eyebrow="Books & Collection"
         title="Physical Copies"
-        description="Search individual accession numbers, review copy status, verify barcode labels, and print labels for selected inventory items."
+        description="Find physical copies and print barcode labels."
         icon="i-lucide-book-copy"
       >
         <template #actions>
-          <UBadge color="neutral" variant="soft" class="self-center">{{ totalCopies }} {{ totalCopies === 1 ? "copy" : "copies" }}</UBadge>
           <UButton to="/librarian/books" label="Back to Collection" icon="i-lucide-arrow-left" color="neutral" variant="ghost" />
-          <UButton label="Print Selected" icon="i-lucide-printer" color="neutral" variant="outline" :disabled="selectedCopies.length === 0" @click="printCopies(selectedCopies)" />
           <UButton to="/librarian/books/register" label="Register Book" icon="i-lucide-plus" color="primary" />
         </template>
       </LibrarianPageHeader>
@@ -391,7 +401,8 @@ onBeforeUnmount(() => {
           <UInput
             v-model="search"
             icon="i-lucide-search"
-            placeholder="Search accession number, title, author, or shelf"
+            aria-label="Search physical copies"
+            placeholder="Search accession, title, author, or shelf"
             size="lg"
             class="w-full"
           />
@@ -399,6 +410,7 @@ onBeforeUnmount(() => {
           <USelect
             v-model="statusFilter"
             :items="statusItems"
+            aria-label="Filter by copy status"
             icon="i-lucide-list-filter"
             size="lg"
             class="w-full"
@@ -415,123 +427,47 @@ onBeforeUnmount(() => {
           />
         </div>
 
-        <div
-          class="mt-4 flex flex-col gap-3 border-t border-default pt-4 sm:flex-row sm:items-center sm:justify-between"
-        >
-          <UCheckbox
-            v-model="allSelected"
-            :label="`Select all shown (${copies.length})`"
-          />
-
-          <p class="text-sm text-muted">
-            {{ selectedCopies.length }}
-            selected for printing
-          </p>
-        </div>
       </UCard>
 
-      <div
-        class="grid grid-cols-2 gap-3 lg:grid-cols-4"
-      >
-        <UCard>
-          <div class="flex items-center gap-3">
-            <div
-              class="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary"
-            >
-              <UIcon
-                name="i-lucide-book-copy"
-                class="size-5"
-              />
-            </div>
-
-            <div>
-              <p
-                class="text-2xl font-bold text-highlighted"
-              >
-                {{ totalCopies }}
-              </p>
-              <p class="text-xs text-muted">
-                Total inventory
-              </p>
-            </div>
-          </div>
-        </UCard>
-
-        <UCard>
-          <div class="flex items-center gap-3">
-            <div
-              class="flex size-10 items-center justify-center rounded-xl bg-success/10 text-success"
-            >
-              <UIcon
-                name="i-lucide-circle-check"
-                class="size-5"
-              />
-            </div>
-
-            <div>
-              <p
-                class="text-2xl font-bold text-success"
-              >
-                {{ availableShown }}
-              </p>
-              <p class="text-xs text-muted">
-                Available shown
-              </p>
-            </div>
-          </div>
-        </UCard>
-
-        <UCard>
-          <div class="flex items-center gap-3">
-            <div
-              class="flex size-10 items-center justify-center rounded-xl bg-warning/10 text-warning"
-            >
-              <UIcon
-                name="i-lucide-book-up"
-                class="size-5"
-              />
-            </div>
-
-            <div>
-              <p
-                class="text-2xl font-bold text-warning"
-              >
-                {{ borrowedShown }}
-              </p>
-              <p class="text-xs text-muted">
-                Borrowed shown
-              </p>
-            </div>
-          </div>
-        </UCard>
-
-        <UCard>
-          <div class="flex items-center gap-3">
-            <div
-              class="flex size-10 items-center justify-center rounded-xl bg-error/10 text-error"
-            >
-              <UIcon
-                name="i-lucide-triangle-alert"
-                class="size-5"
-              />
-            </div>
-
-            <div>
-              <p
-                class="text-2xl font-bold text-error"
-              >
-                {{ attentionShown }}
-              </p>
-              <p class="text-xs text-muted">
-                Need attention
-              </p>
-            </div>
-          </div>
-        </UCard>
+      <div v-if="!isLoading && !loadError" class="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-muted" aria-label="Inventory results">
+        <span><strong class="text-highlighted">{{ totalCopies }}</strong> matching copies</span>
+        <span>{{ availableShown }} available on page</span>
+        <span>{{ borrowedShown }} borrowed</span>
+        <span>{{ attentionShown }} damaged or lost</span>
       </div>
 
+      <!-- The dashboard panel owns vertical scrolling; keep the bulk action in that scroll area. -->
+      <section class="sticky top-0 z-20 rounded-xl border border-default bg-default p-3 shadow-sm" aria-label="Barcode print selection">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="min-w-0 space-y-1">
+            <UCheckbox
+              :model-value="allSelected"
+              :label="`Select page (${printableCopies.length})`"
+              :disabled="isLoading || Boolean(loadError) || !printableCopies.length"
+              @update:model-value="toggleShown"
+            />
+            <p role="status" aria-live="polite" aria-atomic="true" class="text-xs text-muted">
+              {{ selectedCopies.length }} selected<span v-if="selectedElsewhere > 0"> · {{ selectedElsewhere }} outside this page</span>
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 max-sm:w-full">
+            <UButton label="Clear selection" color="neutral" variant="ghost" :disabled="!selectedCopies.length || isOpeningPrint" @click="clearSelection" />
+            <UButton
+              :label="`Print selected (${selectedCopies.length})`"
+              icon="i-lucide-printer"
+              color="primary"
+              size="lg"
+              class="max-sm:flex-1 justify-center"
+              :loading="isOpeningPrint"
+              :disabled="!selectedCopies.length || isOpeningPrint"
+              @click="printCopies(selectedCopies)"
+            />
+          </div>
+        </div>
+      </section>
+
       <UAlert
-        v-if="loadError"
+        v-if="loadError && !isLoading"
         color="error"
         variant="soft"
         icon="i-lucide-circle-alert"
@@ -549,18 +485,18 @@ onBeforeUnmount(() => {
 
       <div
         v-if="isLoading"
-        class="grid gap-4 xl:grid-cols-2"
+        class="grid gap-3 md:grid-cols-2 2xl:grid-cols-3"
       >
         <USkeleton
           v-for="item in 6"
           :key="item"
-          class="h-72 rounded-2xl"
+          class="h-56 rounded-xl"
         />
       </div>
 
       <div
-        v-else-if="copies.length > 0"
-        class="grid gap-4 xl:grid-cols-2"
+        v-else-if="!loadError && copies.length > 0"
+        class="copy-grid grid gap-3 md:grid-cols-2 2xl:grid-cols-3"
       >
         <div
           v-for="copy in copies"
@@ -569,41 +505,33 @@ onBeforeUnmount(() => {
             copy.id ??
             copy.control_number
           "
-          class="sncbt-physical-copy-card space-y-3 rounded-xl border border-default bg-default shadow-sm"
+          class="sncbt-physical-copy-card rounded-xl border bg-default transition-colors motion-reduce:transition-none"
+          :class="isSelected(copy) ? 'border-primary ring-1 ring-primary/30' : 'border-default'"
         >
-          <div
-            class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
-          >
-            <UCheckbox
-              v-model="copy.selected"
-              label="Select for printing"
-            />
-
-            <div class="flex flex-wrap gap-2">
-              <UButton
-                v-if="copy.relatedBook"
-                :to="bookRoute(copy)"
-                label="Open Book"
-                icon="i-lucide-external-link"
-                color="neutral"
-                variant="ghost"
-                size="sm"
+          <div class="space-y-2 p-3 sm:p-4">
+            <div class="flex items-start gap-3">
+              <UCheckbox
+                :model-value="isSelected(copy)"
+                label="Select"
+                :aria-label="`Select accession ${barcodeValue(copy) || 'unavailable'} for printing`"
+                :disabled="!barcodeValue(copy)"
+                class="mt-1 shrink-0"
+                @update:model-value="setSelected(copy, $event === true)"
               />
-
-              <UButton
-                label="Print"
-                icon="i-lucide-printer"
-                color="primary"
-                variant="soft"
-                size="sm"
-                @click="printCopies([copy])"
-              />
+              <div class="min-w-0 flex-1">
+                <p class="font-medium text-highlighted break-words">{{ copy.relatedBook?.title || 'Book record unavailable' }}</p>
+                <p v-if="copy.relatedBook?.author" class="text-xs text-muted break-words">{{ copy.relatedBook.author }}</p>
+              </div>
+            </div>
+            <div class="flex flex-wrap justify-end gap-1">
+              <UButton v-if="copy.relatedBook?.documentId || copy.relatedBook?.id" :to="bookRoute(copy)" label="Open book" icon="i-lucide-external-link" color="neutral" variant="ghost" size="sm" />
+              <UButton label="Print" :aria-label="`Print accession ${barcodeValue(copy) || 'unavailable'}`" icon="i-lucide-printer" color="neutral" variant="soft" size="sm" :disabled="!barcodeValue(copy) || isOpeningPrint" @click="printCopies([copy])" />
             </div>
           </div>
 
           <BarcodeCard
             :control-number="
-              copy.accession_number || copy.control_number
+              barcodeValue(copy)
             "
             :title="
               copy.relatedBook?.title ??
@@ -621,11 +549,12 @@ onBeforeUnmount(() => {
               'Not specified'
             "
             compact
+            embedded
           />
         </div>
       </div>
 
-      <UCard v-else>
+      <UCard v-else-if="!loadError">
         <div
           class="flex flex-col items-center px-4 py-12 text-center"
         >
@@ -678,8 +607,8 @@ onBeforeUnmount(() => {
       </UCard>
 
       <div
-        v-if="pageCount > 1"
-        class="flex flex-col gap-3 rounded-xl border border-default bg-default p-4 sm:flex-row sm:items-center sm:justify-between"
+        v-if="!isLoading && !loadError && pageCount > 1"
+        class="flex flex-col gap-3 rounded-xl border border-default bg-default p-3 sm:flex-row sm:items-center sm:justify-between"
       >
         <p class="text-sm text-muted">
           Page {{ page }} of {{ pageCount }}
@@ -696,3 +625,10 @@ onBeforeUnmount(() => {
     </div>
   </UContainer>
 </template>
+
+<style scoped>
+/* Leave room for the sticky selection bar when keyboard focus scrolls a card into view. */
+.copy-grid :deep(:is(button, a, input, [role="checkbox"])) {
+  scroll-margin-block-start: 10rem;
+}
+</style>
