@@ -373,7 +373,7 @@ const selectedRegistrationProgram = computed(() =>
 );
 const selectedRegistrationYearLevel = computed(() =>
   libraryOptions.yearLevelsForEducationalLevel(
-    registrationForm.student.educationalLevelCode,
+    registrationForm.student.educationalLevelCode, registrationForm.student.programCode,
   ).find((item) => item.value === registrationForm.student.yearLevelCode) ?? null,
 );
 
@@ -578,12 +578,12 @@ const editProgramItems = computed(() => {
 
 const registrationYearItems = computed(() =>
   libraryOptions.yearLevelsForEducationalLevel(
-    registrationForm.student.educationalLevelCode,
+    registrationForm.student.educationalLevelCode, registrationForm.student.programCode,
   ),
 );
 
 const editYearItems = computed(() => {
-  const active = libraryOptions.yearLevelsForEducationalLevel(editForm.educationalLevelCode);
+  const active = libraryOptions.yearLevelsForEducationalLevel(editForm.educationalLevelCode, editForm.programCode);
   const preserveHistorical =
     editForm.educationalLevelCode === editOriginalEducationCodes.value.educationalLevelCode &&
     editForm.programCode === editOriginalEducationCodes.value.programCode &&
@@ -1429,7 +1429,7 @@ function syncRegistrationEducationSelection() {
     registrationForm.student.programCode = programs[0]?.value ?? "";
   }
 
-  const years = libraryOptions.yearLevelsForEducationalLevel(registrationForm.student.educationalLevelCode);
+  const years = libraryOptions.yearLevelsForEducationalLevel(registrationForm.student.educationalLevelCode, registrationForm.student.programCode);
   if (!years.some((item) => item.value === registrationForm.student.yearLevelCode)) {
     registrationForm.student.yearLevelCode = years[0]?.value ?? "";
   }
@@ -1464,7 +1464,7 @@ watch(
   () => editForm.programCode,
   () => {
     if (!libraryOptions.operationalLoaded.value) return;
-    const years = libraryOptions.yearLevelsForEducationalLevel(editForm.educationalLevelCode);
+    const years = libraryOptions.yearLevelsForEducationalLevel(editForm.educationalLevelCode, editForm.programCode);
     const currentIsHistorical = Boolean(editForm.yearLevelCode) &&
       editForm.educationalLevelCode === editOriginalEducationCodes.value.educationalLevelCode &&
       editForm.programCode === editOriginalEducationCodes.value.programCode &&
@@ -1933,13 +1933,14 @@ onBeforeUnmount(() => {
                 description="The choices are filtered by the selected educational level."
                 required
               >
-                <USelect
+                <USelectMenu
                   v-model="registrationForm.student.programCode"
                   :items="
                     registrationProgramItems
                   "
                   value-key="value"
-                  placeholder="Select a program"
+                  label-key="label"
+                  placeholder="Search programs"
                   :disabled="!referenceChoicesReady || !registrationForm.student.educationalLevelCode"
                   class="w-full"
                 />
@@ -2579,13 +2580,14 @@ onBeforeUnmount(() => {
             <UFormField
               label="Program"
             >
-              <USelect
+              <USelectMenu
                 v-model="editForm.programCode"
                 :items="
                   editProgramItems
                 "
                 value-key="value"
-                placeholder="Select a program"
+                label-key="label"
+                  placeholder="Search programs"
                 :disabled="!referenceChoicesReady || !editForm.educationalLevelCode"
                 class="w-full"
               />

@@ -4,6 +4,7 @@ export interface LibrarySelectOption {
   source?: "builtin" | "custom" | "historical";
   active?: boolean;
   parentValue?: string;
+  yearLevels?: number[];
 }
 
 type RawLibraryOption = {
@@ -17,6 +18,7 @@ type RawLibraryOption = {
   parent_value?: unknown;
   educationalLevel?: unknown;
   educationalLevelCode?: unknown;
+  yearLevels?: unknown;
 };
 
 export interface LibraryAcademicTermOption {
@@ -104,6 +106,7 @@ function optionFromRaw(item: RawLibraryOption): LibrarySelectOption | null {
     active: item.active !== false,
     source: sourceOf(item.source),
     ...(parentValue ? { parentValue } : {}),
+    ...(Array.isArray(item.yearLevels) && item.yearLevels.length > 0 && item.yearLevels.every(value => Number.isInteger(value) && value > 0) ? { yearLevels: [...new Set<number>(item.yearLevels)] } : {}),
   };
 }
 
@@ -316,8 +319,9 @@ export function useLibraryOptions() {
     });
   }
 
-  function yearLevelsForEducationalLevel(level: string): LibrarySelectOption[] {
-    return yearValues(level).map(value => ({
+  function yearLevelsForEducationalLevel(level: string, program?: string): LibrarySelectOption[] {
+    const selected = programsForEducationalLevel(level).find(option => option.value === program);
+    return (selected?.yearLevels ?? yearValues(level)).map(value => ({
       value: String(value),
       label: String(value),
       source: "builtin",

@@ -88,7 +88,7 @@ const programOptions = computed(() =>
   libraryOptions.programsForEducationalLevel(registration.student.educationalLevelCode),
 );
 const yearOptions = computed(() =>
-  libraryOptions.yearLevelsForEducationalLevel(registration.student.educationalLevelCode),
+  libraryOptions.yearLevelsForEducationalLevel(registration.student.educationalLevelCode, registration.student.programCode),
 );
 const registrationChoicesAvailable = computed(() =>
   libraryOptions.publicLoaded.value &&
@@ -131,7 +131,7 @@ function syncRegistrationChoices() {
     registration.student.programCode = programs[0]?.value ?? "";
   }
 
-  const years = libraryOptions.yearLevelsForEducationalLevel(registration.student.educationalLevelCode);
+  const years = libraryOptions.yearLevelsForEducationalLevel(registration.student.educationalLevelCode, registration.student.programCode);
   if (!years.some((item) => item.value === registration.student.yearLevelCode)) {
     registration.student.yearLevelCode = years[0]?.value ?? "";
   }
@@ -503,7 +503,7 @@ onMounted(() => {
               <UFormField name="student.lastName" label="Last Name" required><UInput v-model="registration.student.lastName" class="w-full" /></UFormField>
               <UFormField name="student.suffix" label="Suffix"><UInput v-model="registration.student.suffix" class="w-full" placeholder="Jr., III" /></UFormField>
               <UFormField name="student.educationalLevelCode" label="Educational Level" required><USelect v-model="registration.student.educationalLevelCode" :items="educationalLevelOptions" :disabled="libraryOptions.loading.value" class="w-full" /></UFormField>
-              <UFormField name="student.programCode" label="Course / Program" required><USelect v-model="registration.student.programCode" :items="programOptions" :disabled="libraryOptions.loading.value || !registration.student.educationalLevelCode" class="w-full" /></UFormField>
+              <UFormField name="student.programCode" label="Course / Program" required><USelectMenu v-model="registration.student.programCode" :items="programOptions" value-key="value" label-key="label" placeholder="Search programs" :disabled="libraryOptions.loading.value || !registration.student.educationalLevelCode" class="w-full" /></UFormField>
               <UFormField name="student.yearLevelCode" label="Year / Grade Level" required><USelect v-model="registration.student.yearLevelCode" :items="yearOptions" :disabled="libraryOptions.loading.value || !registration.student.programCode" class="w-full" /></UFormField>
               <UFormField name="student.section" label="Section"><UInput v-model="registration.student.section" class="w-full" /></UFormField>
               <UFormField name="student.email" label="Email Address" required><UInput v-model="registration.student.email" type="email" class="w-full" /></UFormField>
