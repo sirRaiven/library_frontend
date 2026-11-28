@@ -2,77 +2,108 @@
 import { localLibraryReport, type LibrarianExportChoice } from "~/utils/librarian-export-choices";
 import QRCode from "qrcode";
 
-definePageMeta({
-  layout: "librarian",
-  title: "Student Registration QR Code",
-});
+definePageMeta({ layout: "librarian", title: "Student Registration QR Code" });
 
 const registration = useStudentSelfRegistration();
 const toast = useToast();
-
-const generatingLink = ref(false);
+const generatingLink = ref(true);
 const registrationUrl = ref("");
 const qrDataUrl = ref("");
 const qrGenerationError = ref("");
+const linkInput = ref<HTMLInputElement | null>(null);
+const localOnly = computed(() => {
+  if (!registrationUrl.value) return false;
+  const host = new URL(registrationUrl.value).hostname;
+  return host === "localhost" || host.endsWith(".localhost") || /^127\./.test(host) || host === "[::1]";
+});
+const ready = computed(() => Boolean(registrationUrl.value && qrDataUrl.value && !generatingLink.value));
 
 async function generateLink() {
   if (generatingLink.value) return;
   generatingLink.value = true;
   qrGenerationError.value = "";
-
+  registrationUrl.value = "";
+  qrDataUrl.value = "";
   try {
     const result = await registration.createAccessLink();
-    registrationUrl.value =
-      result.registrationUrl ||
-      new URL(result.registrationPath, window.location.origin).toString();
-    qrDataUrl.value = await QRCode.toDataURL(registrationUrl.value, {
-      width: 720,
-      margin: 2,
-      errorCorrectionLevel: "M",
-    });
+    const url = new URL(result.registrationUrl || new URL("/student-registration", window.location.origin).href);
+    if (!["http:", "https:"].includes(url.protocol) || url.username || url.password ||
+        url.pathname !== "/student-registration" || url.search || url.hash || /^localhost\d+$/i.test(url.hostname) ||
+        ["0.0.0.0", "[::]"].includes(url.hostname)) {
+      throw new Error("Invalid registration URL. Check PUBLIC_FRONTEND_URL in Strapi.");
+    }
+    if (!import.meta.dev && url.protocol !== "https:") throw new Error("The registration URL must use HTTPS in production.");
+    const image = await QRCode.toDataURL(url.href, { width: 720, margin: 4, errorCorrectionLevel: "M" });
+    registrationUrl.value = url.href;
+    qrDataUrl.value = image;
   } catch (error) {
-    qrGenerationError.value = registration.errorMessage(error);
-    toast.add({
-      title: "Unable to create the QR code",
-      description: registration.errorMessage(error),
-      color: "error",
-      icon: "i-lucide-circle-alert",
-    });
+    qrGenerationError.value = registration.errorMessage(error) || "Unable to generate the registration link.";
   } finally {
     generatingLink.value = false;
   }
 }
 
 async function copyLink() {
-  if (!registrationUrl.value) return;
-  await navigator.clipboard.writeText(registrationUrl.value);
-  toast.add({
-    title: "Registration link copied",
-    color: "success",
-    icon: "i-lucide-copy-check",
-  });
+  if (!ready.value) return;
+  try {
+    if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
+    await navigator.clipboard.writeText(registrationUrl.value);
+  } catch {
+    // HTTP LAN origins do not normally expose the Clipboard API.
+    linkInput.value?.focus();
+    linkInput.value?.select();
+    let copied = false;
+    try { copied = document.execCommand("copy"); } catch { /* manual copy remains available */ }
+    if (!copied) {
+      toast.add({ title: "Link selected", description: "Press Ctrl+C or use your device's Copy action.", color: "neutral" });
+      return;
+    }
+  }
+  toast.add({ title: "Registration link copied", color: "success", icon: "i-lucide-copy-check" });
 }
 
 function downloadQr() {
-  if (!qrDataUrl.value) return;
+  if (!ready.value) return;
   const link = document.createElement("a");
   link.href = qrDataUrl.value;
-  link.download = `sncbt-student-registration-qr-${new Date()
-    .toISOString()
-    .slice(0, 10)}.png`;
+  link.download = "sncbt-student-registration-qr.png";
   link.click();
 }
 
-function printQr() {
-  if (!qrDataUrl.value || !registrationUrl.value) return;
-  const windowRef = window.open("", "_blank", "width=760,height=900");
-  if (!windowRef) return;
-
-  windowRef.document.write(`<!doctype html><html><head><title>SNCBT Student Registration QR</title><style>body{font-family:Arial,sans-serif;text-align:center;padding:40px;color:#0f172a}img{width:520px;max-width:90%}h1{margin-bottom:8px}.url{font-size:11px;word-break:break-all;margin-top:20px}.note{font-size:14px;line-height:1.5;max-width:620px;margin:15px auto}</style></head><body><h1>SNCBT Library Student Registration</h1><p class="note">Scan this QR code to submit a Student Library membership and Student Portal account application. The Librarian must approve the application before sign-in becomes available.</p><img src="${qrDataUrl.value}" alt="Student registration QR code"><p class="url">${registrationUrl.value}</p><script>window.onload=()=>window.print()<\/script></body></html>`);
-  windowRef.document.close();
+async function printQr() {
+  if (!ready.value) return;
+  const popup = window.open("", "_blank", "width=760,height=900");
+  if (!popup) {
+    toast.add({ title: "Allow pop-ups to print the QR code", color: "warning" });
+    return;
+  }
+  const doc = popup.document;
+  doc.title = "SNCBT Library — Student Registration";
+  doc.documentElement.lang = "en";
+  const style = doc.createElement("style");
+  style.textContent = "@page{size:A4 portrait;margin:15mm}body{font:16px Arial,sans-serif;text-align:center;color:#111;background:#fff;padding:12mm 0}h1{font-size:25px;margin:0 0 8px}p{margin:10px 0}img{width:85mm;max-width:100%;height:auto;display:block;margin:8mm auto}.url{font-size:12px;overflow-wrap:anywhere}";
+  doc.head.append(style);
+  const heading = doc.createElement("h1");
+  heading.textContent = "SNCBT Library";
+  const subtitle = doc.createElement("p");
+  subtitle.textContent = "Scan to register for library membership.";
+  const image = doc.createElement("img");
+  image.alt = "Student registration QR code";
+  const url = doc.createElement("p");
+  url.className = "url";
+  url.textContent = registrationUrl.value;
+  doc.body.replaceChildren(heading, subtitle, image, url);
+  try {
+    image.src = qrDataUrl.value;
+    await image.decode();
+    if (!popup.closed) { popup.focus(); popup.print(); }
+  } catch {
+    popup.close();
+    toast.add({ title: "Could not prepare the print preview", color: "error" });
+  }
 }
 
-onMounted(generateLink);
+onMounted(() => { generatingLink.value = false; void generateLink(); });
 
 const reportChoices: LibrarianExportChoice[] = [{
   label: "Registration Summary",
@@ -89,118 +120,47 @@ const reportChoices: LibrarianExportChoice[] = [{
 </script>
 
 <template>
-  <div class="sncbt-page-shell sncbt-staff-page sncbt-specialist-page space-y-6">
-    <LibrarianPageHeader
-        :report-choices="reportChoices"
-      eyebrow="Student Registration"
-      title="Registration QR Code"
-      description="Display, download, or print the QR code Students can use to submit their Library membership and Portal account application."
-      icon="i-lucide-qr-code"
-    >
+  <div class="sncbt-page-shell sncbt-staff-page sncbt-specialist-page space-y-5">
+    <LibrarianPageHeader :report-choices="reportChoices" title="Registration QR Code" icon="i-lucide-qr-code">
       <template #actions>
-        <UButton to="/librarian/student-registration-approvals" label="Registration Approvals" icon="i-lucide-clipboard-check" color="primary" />
-        <UButton to="/librarian/students" label="Back to Students" icon="i-lucide-arrow-left" color="neutral" variant="outline" />
+        <UButton to="/librarian/students" label="Students" icon="i-lucide-arrow-left" color="neutral" variant="outline" />
+        <UButton to="/librarian/student-registration-approvals" label="Approvals" icon="i-lucide-clipboard-check" color="primary" />
       </template>
     </LibrarianPageHeader>
 
-    <UAlert
-      color="warning"
-      variant="soft"
-      icon="i-lucide-shield-alert"
-      title="Approval is required before Student sign-in"
-      description="A submitted application stays pending and does not appear in the normal Student list until a Librarian approves it."
-    />
-
-    <UAlert v-if="qrGenerationError && qrDataUrl" color="warning" variant="soft" icon="i-lucide-circle-alert"
-      title="Unable to refresh the QR code" description="The previously generated QR code remains available. Try Refresh QR Code again." />
-    <section class="overflow-hidden rounded-3xl border border-default bg-default shadow-sm">
-      <div class="grid gap-6 p-5 sm:p-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <div class="space-y-5">
-          <div>
-            <h2 class="text-lg font-bold text-highlighted">Public Registration Link</h2>
-            <p class="mt-1 text-sm text-muted">
-              This fixed URL opens the public Student registration form without requiring an existing account.
-            </p>
-          </div>
-
-          <div v-if="registrationUrl" class="rounded-2xl border border-default bg-elevated p-4">
-            <p class="text-xs font-semibold uppercase tracking-wide text-muted">Registration URL</p>
-            <p class="mt-2 break-all text-sm font-medium text-highlighted">{{ registrationUrl }}</p>
-          </div>
-
-          <div class="flex flex-wrap gap-2">
-            <UButton
-              label="Refresh QR Code"
-              icon="i-lucide-refresh-cw"
-              color="neutral"
-              variant="outline"
-              :loading="generatingLink"
-              @click="generateLink"
-            />
-            <UButton
-              label="Copy Link"
-              icon="i-lucide-copy"
-              color="neutral"
-              variant="outline"
-              :disabled="!registrationUrl"
-              @click="copyLink"
-            />
-            <UButton
-              :to="registrationUrl || '/student-registration'"
-              target="_blank"
-              label="Open Registration Page"
-              icon="i-lucide-external-link"
-              color="neutral"
-              variant="outline"
-            />
-            <UButton
-              label="Download QR"
-              icon="i-lucide-download"
-              color="primary"
-              variant="soft"
-              :disabled="!qrDataUrl"
-              @click="downloadQr"
-            />
-            <UButton
-              label="Print QR"
-              icon="i-lucide-printer"
-              color="neutral"
-              variant="outline"
-              :disabled="!qrDataUrl"
-              @click="printQr"
-            />
-          </div>
-
-          <div class="rounded-2xl border border-default p-4 text-sm text-muted">
-            <p class="font-semibold text-highlighted">Registration process</p>
-            <ol class="mt-3 space-y-2 pl-5 list-decimal">
-              <li>The Student scans the QR code and submits the complete form and photo.</li>
-              <li>The application appears under Registration Approvals.</li>
-              <li>The Librarian verifies the school ID or enrollment document.</li>
-              <li>Approval activates the profile, membership, photo, and Portal account.</li>
-            </ol>
-          </div>
+    <section class="rounded-xl border border-default bg-default p-4 sm:p-6" aria-label="Student registration QR code">
+      <div v-if="generatingLink" class="grid gap-6 md:grid-cols-[250px_minmax(0,1fr)] md:items-center" role="status" aria-label="Preparing registration QR code">
+        <USkeleton class="mx-auto aspect-square w-full max-w-[250px] rounded-lg" />
+        <div class="space-y-3"><USkeleton class="h-5 w-40" /><USkeleton class="h-10 w-full" /><USkeleton class="h-9 w-44" /></div>
+      </div>
+      <div v-else-if="qrGenerationError" class="space-y-3">
+        <UAlert color="error" variant="soft" icon="i-lucide-circle-alert" title="Unable to generate QR code" :description="qrGenerationError" />
+        <p class="text-sm text-muted">Check the frontend URL in Strapi if the problem persists.</p>
+        <UButton label="Try again" icon="i-lucide-refresh-cw" color="neutral" variant="outline" @click="generateLink" />
+      </div>
+      <div v-else-if="ready" class="grid gap-6 md:grid-cols-[250px_minmax(0,1fr)] md:items-center">
+        <div class="mx-auto w-full max-w-[250px] rounded-lg border border-default bg-white p-2">
+          <img :src="qrDataUrl" alt="QR code for the student registration link" width="720" height="720" class="aspect-square h-auto w-full" />
         </div>
-
-        <div class="flex min-h-80 items-center justify-center rounded-2xl border border-dashed border-default bg-elevated p-5">
-          <div v-if="qrDataUrl" class="text-center">
-            <img
-              :src="qrDataUrl"
-              alt="Student registration QR code"
-              class="mx-auto w-full max-w-72 rounded-xl bg-white p-2"
-            >
-            <p class="mt-3 text-xs text-muted">Official Student registration QR code</p>
+        <div class="min-w-0 space-y-4">
+          <div>
+            <h2 class="text-lg font-semibold text-highlighted">Student registration</h2>
+            <p class="mt-1 text-sm text-muted">Scan to register. Librarian approval is required.</p>
           </div>
-          <div v-else-if="generatingLink" class="w-full max-w-xs space-y-4" role="status" aria-label="Generating registration QR code">
-            <USkeleton class="mx-auto size-48 rounded-xl" />
-            <USkeleton class="mx-auto h-4 w-44 rounded" />
+          <div class="space-y-1.5">
+            <label for="registration-link" class="text-sm font-medium text-highlighted">Registration link</label>
+            <div class="flex flex-col gap-2 sm:flex-row">
+              <input id="registration-link" ref="linkInput" :value="registrationUrl" readonly class="min-w-0 flex-1 rounded-md border border-default bg-elevated px-3 py-2 text-sm text-highlighted focus-visible:outline-2 focus-visible:outline-primary" @click="linkInput?.select()" />
+              <UButton label="Copy link" icon="i-lucide-copy" color="neutral" variant="outline" @click="copyLink" />
+            </div>
           </div>
-          <div v-else-if="qrGenerationError" class="space-y-3 text-center">
-            <UIcon name="i-lucide-circle-alert" class="mx-auto size-9 text-error" />
-            <p class="text-sm text-muted">The QR code could not be created.</p>
-            <UButton label="Try again" icon="i-lucide-refresh-cw" color="neutral" variant="outline" @click="generateLink" />
+          <UAlert v-if="localOnly" color="warning" variant="soft" icon="i-lucide-info" title="This link works only on this computer." />
+          <div class="flex flex-wrap gap-2">
+            <UButton label="Open registration" :to="registrationUrl" target="_blank" rel="noopener noreferrer" icon="i-lucide-external-link" color="primary" />
+            <UButton label="Download QR" icon="i-lucide-download" color="neutral" variant="outline" @click="downloadQr" />
+            <UButton label="Print QR" icon="i-lucide-printer" color="neutral" variant="outline" @click="printQr" />
+            <UButton label="Refresh" icon="i-lucide-refresh-cw" color="neutral" variant="ghost" @click="generateLink" />
           </div>
-          <div v-else class="text-center text-sm text-muted">No QR code is available yet.</div>
         </div>
       </div>
     </section>
