@@ -56,14 +56,10 @@ const blockedDeviceNotice = computed(() => {
 });
 
 const membershipAccessNotice = computed(() => {
-  if (
-    route.query.access !== "membership-required" &&
-    !auth.membershipAccessMessage.value
-  ) {
-    return "";
-  }
+  if (auth.membershipAccessMessage.value) return auth.membershipAccessMessage.value;
+  if (route.query.access !== "membership-required") return "";
 
-  return "Your library membership needs to be renewed before you can sign in. Please visit the Library for assistance.";
+  return "The Library could not verify your Student Portal access. Try signing in again or contact Library staff.";
 });
 
 function validate(
@@ -177,8 +173,8 @@ onMounted(() => {
             <UAlert v-if="blockedDeviceNotice" color="error" variant="soft"
               icon="i-lucide-shield-ban" title="Sign-in unavailable on this device"
               :description="blockedDeviceNotice" />
-            <UAlert v-if="membershipAccessNotice" color="warning" variant="soft"
-              icon="i-lucide-calendar-x-2" title="Membership renewal needed"
+            <UAlert v-if="membershipAccessNotice && !loginError" color="warning" variant="soft"
+              icon="i-lucide-circle-alert" title="Student Portal access"
               :description="membershipAccessNotice" />
           </div>
 
