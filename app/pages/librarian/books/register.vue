@@ -13,6 +13,7 @@ type CopyCondition = "New" | "Good" | "Fair" | "Damaged";
 
 interface BookRegistrationForm {
   inventoryDate: number;
+  accessionNumber: string;
   title: string;
   author: string;
   classificationNumber: string;
@@ -72,29 +73,68 @@ const conditions: CopyCondition[] = [
   "Damaged",
 ];
 
-const form = reactive<BookRegistrationForm>({
-  inventoryDate: currentYear,
-  title: "",
-  author: "",
-  classificationNumber: "",
-  authorNumber: "",
-  copyrightYear: undefined,
-  category: "",
-  shelfLocation: "",
-  subject: "",
-  isbn: "",
-  publisher: "",
-  edition: "",
-  description: "",
-  recordStatus: "Active",
-  quantity: 1,
-  price: 0,
-  condition: "Good",
-  remarks: "",
-});
+function emptyForm(): BookRegistrationForm {
+  return {
+    inventoryDate: currentYear,
+    accessionNumber: "",
+    title: "",
+    author: "",
+    classificationNumber: "",
+    authorNumber: "",
+    copyrightYear: undefined,
+    category: "",
+    shelfLocation: "",
+    subject: "",
+    isbn: "",
+    publisher: "",
+    edition: "",
+    description: "",
+    recordStatus: "Active",
+    quantity: 1,
+    price: 0,
+    condition: "Good",
+    remarks: "",
+  };
+}
+const form = reactive<BookRegistrationForm>(emptyForm());
 
 const isSubmitting = ref(false);
 const initialOptionsPending = ref(true);
+const submitError = ref("");
+const lastSaved = ref<{ title: string; identifier?: string | number; numbers: string[] } | null>(null);
+const savedCount = ref(0);
+const showOptional = ref(false);
+const MAX_ACCESSION = 999999999999;
+const formatAccession = (value: number) => String(value).padStart(4, "0");
+const accessionPreview = computed(() => {
+  if (!form.accessionNumber.trim()) return "Assigned automatically";
+  const start = Number(form.accessionNumber);
+  const count = Number(form.quantity);
+  if (!/^\d{1,12}$/.test(form.accessionNumber.trim()) || start < 1 || !Number.isInteger(count) || count < 1 || count > 100 || start + count - 1 > MAX_ACCESSION) return "—";
+  return count === 1 ? formatAccession(start) : `${formatAccession(start)} – ${formatAccession(start + count - 1)}`;
+});
+function normalizedOption(value: string) { return value.trim().replace(/\s+/g, " ").toLowerCase(); }
+function matchingShelf(category: string) {
+  const selected = bookCategories.value.find(option => option.value === category);
+  if (!selected) return "";
+  const key = normalizedOption(selected.value);
+  const label = normalizedOption(selected.label);
+  const exact = shelfLocations.value.find(option => normalizedOption(option.value) === key);
+  const sameLabel = shelfLocations.value.filter(option => normalizedOption(option.label) === label);
+  return exact?.value ?? (sameLabel.length === 1 ? sameLabel[0]?.value ?? "" : "");
+}
+watch(() => form.category, category => { form.shelfLocation = matchingShelf(category); }, { flush: "sync" });
+
+function validISBN(value: string) {
+  const isbn = value.replace(/[\s-]/g, "").toUpperCase();
+  if (!value.trim()) return true;
+  if (!/^(?:\d{9}[\dX]|\d{13})$/.test(isbn)) return false;
+  const digits = [...isbn];
+  return isbn.length === 10
+    ? digits.reduce((sum, digit, i) => sum + (digit === "X" ? 10 : Number(digit)) * (10 - i), 0) % 11 === 0
+    : digits.reduce((sum, digit, i) => sum + Number(digit) * (i % 2 ? 3 : 1), 0) % 10 === 0;
+}
+
 
 const normalizedClassificationNumber = computed(() =>
   form.classificationNumber.trim().replace(/\s+/g, ""),
@@ -110,50 +150,18 @@ const callNumber = computed(() => {
     !normalizedAuthorNumber.value ||
     !form.copyrightYear
   ) {
-    return "Enter classification, author number, and copyright date";
+    return "—";
   }
 
   return `${normalizedClassificationNumber.value} ${normalizedAuthorNumber.value} ${form.copyrightYear}`;
 });
 
-const formattedPrice = computed(() =>
+const totalPrice = computed(() =>
   new Intl.NumberFormat("en-PH", {
     style: "currency",
     currency: "PHP",
-  }).format(Number(form.price) || 0),
+  }).format((Number(form.price) || 0) * (Number(form.quantity) || 0)),
 );
-
-const isReadyToRegister = computed(
-  () =>
-    Boolean(
-      form.title.trim() &&
-        form.author.trim() &&
-        /^\d{3}(?:\.\d{1,10})?$/.test(
-          normalizedClassificationNumber.value,
-        ) &&
-        /^[A-Z0-9]{1,12}$/.test(normalizedAuthorNumber.value) &&
-        form.copyrightYear &&
-        form.category &&
-        form.shelfLocation &&
-        !libraryOptions.loading.value,
-    ) &&
-    Number.isInteger(Number(form.inventoryDate)) &&
-    Number.isInteger(Number(form.quantity)) &&
-    Number(form.quantity) > 0 &&
-    Number(form.price) >= 0,
-);
-
-const registrationSummary = computed(() => ({
-  title: form.title.trim() || "Untitled book",
-  author: form.author.trim() || "Author not entered",
-  callNumber: callNumber.value,
-  category: form.category || "Not selected",
-  shelfLocation: form.shelfLocation || "Not selected",
-  subject: form.subject.trim() || "Not provided",
-  quantity: Number(form.quantity) || 0,
-  condition: form.condition,
-  price: formattedPrice.value,
-}));
 
 function getHttpStatus(error: unknown): number | undefined {
   const fetchError = error as {
@@ -232,14 +240,14 @@ function validate(state: Partial<BookRegistrationForm>): FormError[] {
     });
   }
 
-  if (!state.category) {
+  if (!bookCategories.value.some(option => option.value === state.category)) {
     errors.push({
       name: "category",
       message: "Select a book category.",
     });
   }
 
-  if (!state.shelfLocation) {
+  if (!shelfLocations.value.some(option => option.value === state.shelfLocation)) {
     errors.push({
       name: "shelfLocation",
       message: "Select the physical shelf location.",
@@ -257,24 +265,40 @@ function validate(state: Partial<BookRegistrationForm>): FormError[] {
 
   const price = Number(state.price);
 
-  if (!Number.isFinite(price) || price < 0) {
+  if (state.price == null || !Number.isFinite(price) || price < 0 || price > 99999999.99 || Math.abs(price - Math.round(price * 100) / 100) > 1e-8) {
     errors.push({
       name: "price",
-      message: "Enter a valid price. Use 0 for donated books.",
+      message: "Use a price from 0 to 99,999,999.99 (two decimals).",
     });
   }
 
+  const accession = state.accessionNumber?.trim() ?? "";
+  if (accession && (!/^\d{1,12}$/.test(accession) || Number(accession) < 1 || Number(accession) + quantity - 1 > MAX_ACCESSION)) {
+    errors.push({ name: "accessionNumber", message: "Use 1–12 digits, greater than zero, with room for all copies." });
+  }
+  const limits = { title: 255, author: 255, subject: 255, publisher: 255, edition: 255, isbn: 32, description: 2000, remarks: 1000 } as const;
+  for (const name of Object.keys(limits) as (keyof typeof limits)[]) {
+    const value = state[name] ?? "";
+    if (value.length > limits[name] || /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/.test(value)) errors.push({ name, message: `Use valid text up to ${limits[name]} characters.` });
+  }
+  if (!validISBN(state.isbn ?? "")) errors.push({ name: "isbn", message: "Check the ISBN-10 or ISBN-13, including its final digit." });
+  if (!conditions.includes(state.condition as CopyCondition)) errors.push({ name: "condition", message: "Select a condition." });
+  if (state.recordStatus !== "Active" && state.recordStatus !== "Archived") errors.push({ name: "recordStatus", message: "Select a record status." });
+  if (errors.some(error => ["publisher", "edition", "isbn", "description", "remarks", "recordStatus"].includes(error.name ?? ""))) showOptional.value = true;
   return errors;
 }
 
 async function submitRegistration(
   _event: FormSubmitEvent<BookRegistrationForm>,
 ) {
-  if (isSubmitting.value) {
+  if (isSubmitting.value || libraryOptions.loading.value || libraryOptions.error.value) {
     return;
   }
 
   isSubmitting.value = true;
+  submitError.value = "";
+  const manualMode = Boolean(form.accessionNumber.trim());
+  const submittedTitle = form.title.trim();
 
   try {
     const response = await auth.authFetch<RegistrationResponse>(
@@ -299,6 +323,7 @@ async function submitRegistration(
               record_status: form.recordStatus,
             },
             copies: {
+              accession_number: form.accessionNumber.trim() || undefined,
               quantity: Number(form.quantity),
               inventory_date: Number(form.inventoryDate),
               price: Number(form.price),
@@ -311,28 +336,19 @@ async function submitRegistration(
       },
     );
 
-    const identifier =
-      response.data.book.documentId ?? response.data.book.id;
-
-    if (!identifier) {
-      throw new Error(
-        "The book was registered, but Strapi did not return its identifier.",
-      );
-    }
-
-    toast.add({
-      title: "Book registered successfully",
-      description: `${response.data.copies.length} ${
-        response.data.copies.length === 1 ? "copy was" : "copies were"
-      } created. Each barcode contains its accession number only.`,
-      color: "success",
-      icon: "i-lucide-circle-check-big",
-    });
-
-    await navigateTo({
-      path: `/librarian/books/${identifier}`,
-      query: { registered: "1" },
-    });
+    const identifier = response.data.book.documentId ?? response.data.book.id;
+    const numbers = response.data.copies.map(copy => String(copy.accession_number ?? copy.control_number ?? "")).filter(Boolean);
+    lastSaved.value = { title: response.data.book.title || submittedTitle, identifier, numbers };
+    savedCount.value++;
+    const lastNumber = Math.max(0, ...numbers.map(Number));
+    const next = manualMode && Number.isSafeInteger(lastNumber) && lastNumber > 0 && lastNumber < MAX_ACCESSION
+      ? formatAccession(lastNumber + 1) : "";
+    // Reset book-specific data only after the API has confirmed success.
+    Object.assign(form, emptyForm(), { inventoryDate: form.inventoryDate, accessionNumber: next });
+    showOptional.value = false;
+    toast.add({ title: "Book registered", description: `${numbers.length} physical ${numbers.length === 1 ? "copy" : "copies"} saved.`, color: "success", icon: "i-lucide-circle-check" });
+    // Remain on this route and prepare for the next title.
+    await nextTick();
   } catch (error) {
     const status = getHttpStatus(error);
 
@@ -345,17 +361,15 @@ async function submitRegistration(
       return;
     }
 
-    toast.add({
-      title: status === 403 ? "Permission denied" : "Registration failed",
-      description:
-        status === 403
-          ? "Your Librarian role cannot register books."
-          : auth.getErrorMessage(error),
-      color: "error",
-      icon: "i-lucide-circle-x",
-    });
+    submitError.value = status === 403
+      ? "Your Librarian role cannot register books."
+      : auth.getErrorMessage(error);
   } finally {
     isSubmitting.value = false;
+    if (!submitError.value && lastSaved.value) {
+      await nextTick();
+      document.querySelector<HTMLInputElement>("[data-book-title] input")?.focus();
+    }
   }
 }
 
@@ -372,396 +386,115 @@ onMounted(async () => {
 
 <template>
   <UContainer class="sncbt-page-shell sncbt-staff-page sncbt-specialist-page">
-    <div class="sncbt-staff-content w-full space-y-6 mb-12">
-      <LibrarianPageHeader
-        eyebrow="Books & Collection"
-        title="Register a Book"
-        description="Add the bibliographic record and physical-copy information. Call numbers and accession barcodes are generated from the catalog details you enter."
-        icon="i-lucide-book-plus"
-      >
+    <div class="sncbt-staff-content w-full space-y-5 mb-12">
+      <LibrarianPageHeader eyebrow="Books & Collection" title="Register a Book" icon="i-lucide-book-plus">
         <template #actions>
-          <UButton to="/librarian/books" label="Back to Collection" icon="i-lucide-arrow-left" color="neutral" variant="ghost" />
+          <UButton to="/librarian/books" label="Collection" icon="i-lucide-arrow-left" color="neutral" variant="outline" />
           <UButton to="/librarian/books/import" label="Import Excel" icon="i-lucide-file-up" color="neutral" variant="outline" />
         </template>
       </LibrarianPageHeader>
 
-      <UAlert
-        color="info"
-        variant="soft"
-        icon="i-lucide-library"
-        title="Institutional call-number format"
-        description="Example: 002 13E3 2025. The physical barcode contains the accession number only, such as 0001."
-      />
+      <section v-if="lastSaved" class="rounded-lg border border-success/30 bg-success/5 p-4" aria-live="polite" aria-atomic="true">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="min-w-0">
+            <p class="flex items-center gap-2 font-semibold text-highlighted"><UIcon name="i-lucide-circle-check" class="size-5 text-success" /> Book registered</p>
+            <p class="mt-1 break-words text-sm">{{ lastSaved.title }} · {{ lastSaved.numbers.length }} {{ lastSaved.numbers.length === 1 ? 'copy' : 'copies' }}</p>
+            <p v-if="lastSaved.numbers.length" class="mt-1 text-sm text-muted">Accession: <span class="font-mono text-highlighted">{{ lastSaved.numbers[0] }}<template v-if="lastSaved.numbers.length > 1"> – {{ lastSaved.numbers[lastSaved.numbers.length - 1] }}</template></span></p>
+            <p class="mt-1 text-xs text-muted">{{ savedCount }} {{ savedCount === 1 ? 'book' : 'books' }} added this session. Ready for the next book.</p>
+          </div>
+          <UButton v-if="lastSaved.identifier" :to="`/librarian/books/${lastSaved.identifier}?registered=1`" label="View record & barcodes" icon="i-lucide-scan-barcode" color="neutral" variant="outline" />
+        </div>
+      </section>
 
-      <UAlert
-      v-if="libraryOptions.error.value"
-      color="warning"
-      variant="soft"
-      icon="i-lucide-triangle-alert"
-      title="Book categories and shelf locations are unavailable"
-      :description="libraryOptions.error.value"
-      :actions="[{ label: 'Retry', onClick: () => libraryOptions.loadOperational() }]"
-    />
-
-    <AppDataSkeleton v-if="initialOptionsPending" variant="form" :rows="8" label="Loading book categories and shelf locations" />
-    <UForm v-else
-        :state="form"
-        :validate="validate"
-        class="sncbt-specialist-form grid gap-6 2xl:grid-cols-[minmax(0,1fr)_22rem]"
-        @submit="submitRegistration"
-      >
-        <div class="space-y-6">
+      <UAlert v-if="libraryOptions.error.value" color="warning" variant="soft" icon="i-lucide-triangle-alert" title="Could not load categories and shelves" :description="libraryOptions.error.value" :actions="[{ label: 'Retry', onClick: () => libraryOptions.loadOperational() }]" />
+      <AppDataSkeleton v-if="initialOptionsPending" variant="form" :rows="8" label="Loading registration form" />
+      <UForm v-else :state="form" :validate="validate" :disabled="isSubmitting" :aria-busy="isSubmitting" class="grid gap-5 xl:grid-cols-[minmax(0,1fr)_19rem] items-start" @submit="submitRegistration">
+        <div class="min-w-0 space-y-5">
           <UCard>
-            <template #header>
-              <div class="flex items-center gap-3">
-                <div class="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                  <UIcon name="i-lucide-book-open" class="size-5" />
+            <template #header><h2 class="font-semibold text-highlighted">Book details</h2></template>
+            <div class="grid gap-4 sm:grid-cols-2">
+              <UFormField name="title" label="Title" data-book-title class="sm:col-span-2">
+                <UInput id="register-book-title" v-model="form.title" :maxlength="255" aria-required="true" placeholder="Book title" size="lg" class="w-full" />
+              </UFormField>
+              <UFormField name="author" label="Author">
+                <UInput v-model="form.author" :maxlength="255" aria-required="true" placeholder="Author or editor" size="lg" class="w-full" />
+              </UFormField>
+              <UFormField name="copyrightYear" label="Copyright year">
+                <UInputNumber v-model="form.copyrightYear" :min="1000" :max="currentYear + 1" :step="1" :format-options="{ useGrouping: false, maximumFractionDigits: 0 }" :increment="false" :decrement="false" aria-required="true" placeholder="2025" size="lg" class="w-full" />
+              </UFormField>
+              <UFormField name="classificationNumber" label="Dewey classification">
+                <UInput v-model="form.classificationNumber" :maxlength="14" inputmode="decimal" aria-required="true" placeholder="005.133" size="lg" class="w-full font-mono" />
+              </UFormField>
+              <UFormField name="authorNumber" label="Author code">
+                <UInput v-model="form.authorNumber" :maxlength="12" autocapitalize="characters" aria-required="true" placeholder="13E3" size="lg" class="w-full font-mono" @blur="form.authorNumber = normalizedAuthorNumber" />
+              </UFormField>
+              <UFormField name="category" label="Book category">
+                <USelect v-model="form.category" :items="bookCategories" value-key="value" label-key="label" aria-required="true" placeholder="Select category" size="lg" class="w-full" :disabled="libraryOptions.loading.value" />
+              </UFormField>
+              <UFormField name="shelfLocation" label="Shelf location">
+                <USelect v-model="form.shelfLocation" :items="shelfLocations" value-key="value" label-key="label" aria-required="true" placeholder="Select shelf" size="lg" class="w-full" :disabled="libraryOptions.loading.value" />
+              </UFormField>
+              <UFormField name="subject" label="Subject" hint="Optional" class="sm:col-span-2">
+                <UInput v-model="form.subject" :maxlength="255" placeholder="Topic or subject" size="lg" class="w-full" />
+              </UFormField>
+            </div>
+          </UCard>
+
+          <UCard>
+            <template #header><h2 class="font-semibold text-highlighted">Physical copies</h2></template>
+            <div class="grid gap-4 sm:grid-cols-2">
+              <UFormField name="accessionNumber" label="Accession number / Barcode" help="Leave blank for automatic numbering. Enter a number to start a sequence.">
+                <div class="flex items-center gap-2">
+                  <UInput v-model="form.accessionNumber" :maxlength="12" inputmode="numeric" autocomplete="off" icon="i-lucide-scan-barcode" placeholder="Auto assign" size="lg" class="min-w-0 flex-1 font-mono" />
+                  <UButton v-if="form.accessionNumber" type="button" label="Auto" color="neutral" variant="outline" size="lg" @click="form.accessionNumber = ''" />
                 </div>
-                <div>
-                  <h2 class="font-semibold text-highlighted">Catalog information</h2>
-                  <p class="text-sm text-muted">Book identity and classification details.</p>
-                </div>
-              </div>
-            </template>
-
-            <div class="grid gap-5 md:grid-cols-2">
-              <UFormField name="inventoryDate" label="Inventory date" required>
-                <UInputNumber
-                  v-model="form.inventoryDate"
-                  :min="1900"
-                  :max="currentYear + 1"
-                  size="lg"
-                  class="w-full"
-                />
               </UFormField>
-
-              <UFormField label="Accession number / Barcode">
-                <UInput
-                  model-value="Generated after registration"
-                  icon="i-lucide-scan-barcode"
-                  size="lg"
-                  readonly
-                  class="w-full"
-                />
+              <UFormField name="inventoryDate" label="Inventory year">
+                <UInputNumber v-model="form.inventoryDate" :min="1900" :max="currentYear + 1" :step="1" :format-options="{ useGrouping: false, maximumFractionDigits: 0 }" :increment="false" :decrement="false" aria-required="true" size="lg" class="w-full" />
               </UFormField>
-
-              <UFormField name="title" label="Title" required class="md:col-span-2">
-                <UInput
-                  v-model="form.title"
-                  icon="i-lucide-book"
-                  placeholder="Enter the complete book title"
-                  size="lg"
-                  class="w-full"
-                />
+              <UFormField name="quantity" label="Number of copies">
+                <UInputNumber v-model="form.quantity" :min="1" :max="100" :step="1" aria-required="true" size="lg" class="w-full" />
               </UFormField>
-
-              <UFormField name="author" label="Author" required>
-                <UInput
-                  v-model="form.author"
-                  icon="i-lucide-user-round"
-                  placeholder="Author or editor"
-                  size="lg"
-                  class="w-full"
-                />
+              <UFormField name="price" label="Price per copy (₱)">
+                <UInputNumber v-model="form.price" :min="0" :max="99999999.99" :step="0.01" :format-options="{ minimumFractionDigits: 2, maximumFractionDigits: 2 }" :increment="false" :decrement="false" aria-required="true" size="lg" class="w-full" />
               </UFormField>
-
-              <UFormField
-                name="subject"
-                label="Subject"
-                hint="Optional"
-              >
-                <UInput
-                  v-model="form.subject"
-                  icon="i-lucide-tags"
-                  placeholder="Book subject or topic"
-                  size="lg"
-                  class="w-full"
-                />
-              </UFormField>
-
-              <UFormField
-                name="classificationNumber"
-                label="Classification number"
-                description="Dewey Decimal Classification number."
-                required
-              >
-                <UInput
-                  v-model="form.classificationNumber"
-                  icon="i-lucide-binary"
-                  placeholder="e.g., 002 or 005.133"
-                  size="lg"
-                  class="w-full"
-                />
-              </UFormField>
-
-              <UFormField
-                name="authorNumber"
-                label="Author number/code"
-                description="Library author or Cutter-style code."
-                required
-              >
-                <UInput
-                  v-model="form.authorNumber"
-                  icon="i-lucide-signature"
-                  placeholder="e.g., 13E3"
-                  size="lg"
-                  class="w-full"
-                />
-              </UFormField>
-
-              <UFormField name="copyrightYear" label="Copyright date" required>
-                <UInputNumber
-                  v-model="form.copyrightYear"
-                  :min="1000"
-                  :max="currentYear + 1"
-                  placeholder="e.g., 2025"
-                  size="lg"
-                  class="w-full"
-                />
-              </UFormField>
-
-              <UFormField
-                name="category"
-                label="Book category"
-                description="Classification used for catalog filtering and reports."
-                required
-              >
-                <USelect
-                  v-model="form.category"
-                  :items="bookCategories"
-                  value-key="value"
-                  label-key="label"
-                  icon="i-lucide-tags"
-                  placeholder="Select book category"
-                  size="lg"
-                  class="w-full"
-                  :disabled="libraryOptions.loading.value"
-                />
-              </UFormField>
-
-              <UFormField
-                name="shelfLocation"
-                label="Shelf location"
-                description="Physical shelf where the copies will be stored."
-                required
-              >
-                <USelect
-                  v-model="form.shelfLocation"
-                  :items="shelfLocations"
-                  value-key="value"
-                  label-key="label"
-                  icon="i-lucide-map-pin"
-                  placeholder="Select shelf location"
-                  size="lg"
-                  class="w-full"
-                />
-              </UFormField>
-
-              <UFormField label="Generated call number" class="md:col-span-2">
-                <UInput
-                  :model-value="callNumber"
-                  icon="i-lucide-library"
-                  size="lg"
-                  readonly
-                  class="w-full font-mono"
-                />
-              </UFormField>
-
-              <UFormField name="publisher" label="Publisher" hint="Optional">
-                <UInput
-                  v-model="form.publisher"
-                  icon="i-lucide-building-2"
-                  placeholder="Publisher name"
-                  size="lg"
-                  class="w-full"
-                />
-              </UFormField>
-
-              <UFormField name="edition" label="Edition" hint="Optional">
-                <UInput
-                  v-model="form.edition"
-                  placeholder="e.g., 4th Edition"
-                  size="lg"
-                  class="w-full"
-                />
-              </UFormField>
-
-              <UFormField name="isbn" label="ISBN" hint="Optional">
-                <UInput
-                  v-model="form.isbn"
-                  icon="i-lucide-barcode"
-                  placeholder="ISBN-10 or ISBN-13"
-                  size="lg"
-                  class="w-full"
-                />
-              </UFormField>
-
-              <UFormField name="recordStatus" label="Record status" required>
-                <USelect
-                  v-model="form.recordStatus"
-                  :items="['Active', 'Archived']"
-                  icon="i-lucide-circle-dot"
-                  size="lg"
-                  class="w-full"
-                />
-              </UFormField>
-
-              <UFormField name="description" label="Description" hint="Optional" class="md:col-span-2">
-                <UTextarea
-                  v-model="form.description"
-                  placeholder="Short summary or catalog notes"
-                  :rows="4"
-                  autoresize
-                  class="w-full"
-                />
+              <UFormField name="condition" label="Condition" class="sm:col-span-2">
+                <USelect v-model="form.condition" :items="conditions" aria-required="true" size="lg" class="w-full" />
               </UFormField>
             </div>
           </UCard>
 
           <UCard>
             <template #header>
-              <div class="flex items-center gap-3">
-                <div class="flex size-10 items-center justify-center rounded-xl bg-success/10 text-success">
-                  <UIcon name="i-lucide-copy-plus" class="size-5" />
-                </div>
-                <div>
-                  <h2 class="font-semibold text-highlighted">Physical copies</h2>
-                  <p class="text-sm text-muted">Applied to every copy created in this batch.</p>
-                </div>
-              </div>
+              <button type="button" class="flex w-full items-center justify-between gap-2 text-left font-semibold text-highlighted focus-visible:outline-2 focus-visible:outline-primary" :aria-expanded="showOptional" aria-controls="optional-book-details" @click="showOptional = !showOptional">
+                Additional details <UIcon :name="showOptional ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" class="size-5 text-muted" />
+              </button>
             </template>
-
-            <div class="grid gap-5 md:grid-cols-3">
-              <UFormField name="quantity" label="Number of copies" required>
-                <UInputNumber
-                  v-model="form.quantity"
-                  :min="1"
-                  :max="100"
-                  size="lg"
-                  class="w-full"
-                />
-              </UFormField>
-
-              <UFormField name="price" label="Price per copy" required>
-                <UInputNumber
-                  v-model="form.price"
-                  :min="0"
-                  :step="0.01"
-                  icon="i-lucide-philippine-peso"
-                  size="lg"
-                  class="w-full"
-                />
-              </UFormField>
-
-              <UFormField name="condition" label="Initial condition" required>
-                <USelect
-                  v-model="form.condition"
-                  :items="conditions"
-                  icon="i-lucide-shield-check"
-                  size="lg"
-                  class="w-full"
-                />
-              </UFormField>
-
-              <UFormField name="remarks" label="Acquisition remarks" hint="Optional" class="md:col-span-3">
-                <UTextarea
-                  v-model="form.remarks"
-                  placeholder="Donor, supplier, purchase order, acquisition batch, or other notes"
-                  :rows="3"
-                  autoresize
-                  class="w-full"
-                />
-              </UFormField>
+            <div v-show="showOptional" id="optional-book-details" class="grid gap-4 sm:grid-cols-2">
+              <UFormField name="publisher" label="Publisher"><UInput v-model="form.publisher" :maxlength="255" size="lg" class="w-full" /></UFormField>
+              <UFormField name="edition" label="Edition"><UInput v-model="form.edition" :maxlength="255" placeholder="4th edition" size="lg" class="w-full" /></UFormField>
+              <UFormField name="isbn" label="ISBN"><UInput v-model="form.isbn" :maxlength="32" placeholder="ISBN-10 or ISBN-13" size="lg" class="w-full" /></UFormField>
+              <UFormField name="recordStatus" label="Record status"><USelect v-model="form.recordStatus" :items="['Active', 'Archived']" size="lg" class="w-full" /></UFormField>
+              <UFormField name="description" label="Description" class="sm:col-span-2"><UTextarea v-model="form.description" :maxlength="2000" :rows="3" class="w-full" /></UFormField>
+              <UFormField name="remarks" label="Acquisition remarks" class="sm:col-span-2"><UTextarea v-model="form.remarks" :maxlength="1000" :rows="2" class="w-full" /></UFormField>
             </div>
+            <p v-if="!showOptional" class="text-sm text-muted">Publisher, edition, ISBN and notes (optional)</p>
           </UCard>
         </div>
-
-        <aside class="sncbt-specialist-summary 2xl:sticky 2xl:top-6 2xl:self-start">
+        <aside class="min-w-0 xl:sticky xl:top-6">
           <UCard>
-            <template #header>
-              <div>
-                <h2 class="font-semibold text-highlighted">Registration summary</h2>
-                <p class="mt-1 text-sm text-muted">Review before saving.</p>
-              </div>
-            </template>
-
-            <div class="space-y-5">
-              <div class="rounded-xl border border-default bg-elevated/50 p-4">
-                <p class="line-clamp-2 font-semibold text-highlighted">
-                  {{ registrationSummary.title }}
-                </p>
-                <p class="mt-1 truncate text-sm text-muted">
-                  {{ registrationSummary.author }}
-                </p>
-              </div>
-
-              <dl class="space-y-3 text-sm">
-                <div class="flex items-start justify-between gap-4">
-                  <dt class="text-muted">Call number</dt>
-                  <dd class="max-w-48 text-right font-mono font-semibold text-highlighted">
-                    {{ registrationSummary.callNumber }}
-                  </dd>
-                </div>
-                <div class="flex items-center justify-between gap-4">
-                  <dt class="text-muted">Shelf location</dt>
-                  <dd class="max-w-48 text-right font-semibold text-highlighted">
-                    {{ registrationSummary.shelfLocation }}
-                  </dd>
-                </div>
-                <div class="flex items-center justify-between gap-4">
-                  <dt class="text-muted">Subject</dt>
-                  <dd class="max-w-48 text-right font-semibold text-highlighted">
-                    {{ registrationSummary.subject }}
-                  </dd>
-                </div>
-                <div class="flex items-center justify-between gap-4">
-                  <dt class="text-muted">Barcode value</dt>
-                  <dd class="font-mono font-semibold text-highlighted">Accession number</dd>
-                </div>
-                <div class="flex items-center justify-between gap-4">
-                  <dt class="text-muted">Physical copies</dt>
-                  <dd class="font-semibold text-highlighted">{{ registrationSummary.quantity }}</dd>
-                </div>
-                <div class="flex items-center justify-between gap-4">
-                  <dt class="text-muted">Price per copy</dt>
-                  <dd class="font-semibold text-highlighted">{{ registrationSummary.price }}</dd>
-                </div>
-                <div class="flex items-center justify-between gap-4">
-                  <dt class="text-muted">Condition</dt>
-                  <dd><UBadge color="neutral" variant="soft">{{ registrationSummary.condition }}</UBadge></dd>
-                </div>
-              </dl>
-
-              <UAlert
-                color="success"
-                variant="soft"
-                icon="i-lucide-scan-barcode"
-                title="Accession-number barcode"
-                :description="`The system will create ${registrationSummary.quantity} unique accession number${registrationSummary.quantity === 1 ? '' : 's'} and encode each number directly into its barcode.`"
-              />
-            </div>
-
+            <template #header><h2 class="font-semibold text-highlighted">Review & save</h2></template>
+            <dl class="space-y-3 text-sm">
+              <div><dt class="text-muted">Call number</dt><dd class="mt-1 break-all font-mono font-semibold text-highlighted">{{ callNumber }}</dd></div>
+              <div><dt class="text-muted">Accession / Barcode</dt><dd class="mt-1 break-all font-mono font-semibold text-highlighted">{{ accessionPreview }}</dd></div>
+              <div class="flex justify-between gap-3"><dt class="text-muted">Copies</dt><dd class="font-semibold">{{ form.quantity || '—' }}</dd></div>
+              <div class="flex justify-between gap-3"><dt class="text-muted">Total price</dt><dd class="font-semibold">{{ totalPrice }}</dd></div>
+              <div><dt class="text-muted">Shelf</dt><dd class="mt-1 break-words font-medium">{{ form.shelfLocation || '—' }}</dd></div>
+            </dl>
+            <UAlert v-if="submitError" class="mt-4" color="error" variant="soft" icon="i-lucide-alert-circle" title="Could not register" :description="submitError" />
             <template #footer>
-              <div class="sncbt-workflow-actions space-y-3">
-                <UButton
-                  type="submit"
-                  label="Register & View Barcodes"
-                  icon="i-lucide-check"
-                  color="success"
-                  size="xl"
-                  block
-                  :loading="isSubmitting"
-                  :disabled="!isReadyToRegister || isSubmitting"
-                />
-                <UButton
-                  to="/librarian/books"
-                  label="Cancel"
-                  color="neutral"
-                  variant="ghost"
-                  block
-                  :disabled="isSubmitting"
-                />
-              </div>
+              <UButton type="submit" label="Save & add another" icon="i-lucide-check" block size="lg" :loading="isSubmitting" :disabled="isSubmitting || libraryOptions.loading.value || !!libraryOptions.error.value" />
+              <p class="mt-2 text-center text-xs text-muted" role="status">{{ isSubmitting ? 'Saving book and copies…' : 'Stay on this page after saving.' }}</p>
             </template>
           </UCard>
         </aside>
