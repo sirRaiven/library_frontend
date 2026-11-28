@@ -27,6 +27,22 @@ const printItems = computed(
   () => printQueue.items.value,
 );
 
+// A4, 8 mm margins: 194 x 281 mm usable area. Keep the bar module
+// at its natural size (1.2 CSS px, ~0.318 mm at 100% print scale).
+const labelWidthMm = ref(37);
+const labelHeightMm = 18;
+const labelGapMm = 2;
+const printColumns = computed(() => Math.max(1,
+  Math.floor((194 + labelGapMm) / (labelWidthMm.value + labelGapMm)),
+));
+const printGridStyle = computed(() => ({
+  "--label-width": `${labelWidthMm.value}mm`,
+  "--label-height": `${labelHeightMm}mm`,
+  "--label-gap": `${labelGapMm}mm`,
+  "--label-columns": String(printColumns.value),
+}));
+let renderVersion = 0;
+
 function setBarcodeRef(
   element:
     | Element
@@ -87,6 +103,7 @@ async function renderBarcodes() {
     return;
   }
 
+  const version = ++renderVersion;
   renderError.value = "";
   isRendering.value = true;
 
@@ -99,13 +116,15 @@ async function renderBarcodes() {
     const JsBarcode =
       barcodeModule.default;
 
+    if (version !== renderVersion) return;
+    let widestMm = 37;
     printItems.value.forEach(
       (item, index) => {
         const element =
           barcodeElements.get(index);
 
         if (!element) {
-          return;
+          throw new Error("Missing barcode element");
         }
 
         JsBarcode(
@@ -113,21 +132,44 @@ async function renderBarcodes() {
           item.controlNumber,
           {
             format: "CODE128",
-            width: 1.6,
-            height: 52,
+            width: 1.2,
+            height: 34,
             displayValue: true,
             font: "Arial",
-            fontSize: 13,
+            fontSize: 12,
             fontOptions: "bold",
-            textMargin: 5,
+            textMargin: 3,
             margin: 0,
+            marginLeft: 12,
+            marginRight: 12,
+            marginTop: 2,
+            marginBottom: 2,
             background: "#ffffff",
-            lineColor: "#111827",
+            lineColor: "#000000",
           },
         );
+
+        // JsBarcode sets an intrinsic SVG size. Preserve it; never stretch
+        // the bars or remove their 10-module quiet zones to fill a cell.
+        const widthPx = Number.parseFloat(element.getAttribute("width") || "");
+        const heightPx = Number.parseFloat(element.getAttribute("height") || "");
+        if (!Number.isFinite(widthPx) || !Number.isFinite(heightPx) ||
+            widthPx <= 0 || heightPx <= 0) {
+          throw new Error("Invalid barcode dimensions");
+        }
+        const widthMm = widthPx * 25.4 / 96;
+        const heightMm = heightPx * 25.4 / 96;
+        if (widthMm + 3 > 194 || heightMm + 2 > labelHeightMm) {
+          throw new Error("Barcode exceeds printable dimensions");
+        }
+        widestMm = Math.max(widestMm, Math.ceil(widthMm + 3));
+        element.style.width = `${widthMm}mm`;
+        element.style.height = `${heightMm}mm`;
       },
     );
+    labelWidthMm.value = widestMm;
   } catch (error) {
+    if (version !== renderVersion) return;
     appLogger.error(
       "Unable to render print barcodes:",
       error,
@@ -136,7 +178,7 @@ async function renderBarcodes() {
     renderError.value =
       "The barcode labels could not be generated. Return to the book record and try again.";
   } finally {
-    isRendering.value = false;
+    if (version === renderVersion) isRendering.value = false;
   }
 }
 
@@ -237,7 +279,7 @@ const reportChoices: LibrarianExportChoice[] = [{
             :loading="isRendering"
             :disabled="
               printItems.length === 0 ||
-              Boolean(renderError)
+              isRendering || Boolean(renderError)
             "
             @click="triggerPrint"
           />
@@ -301,9 +343,10 @@ const reportChoices: LibrarianExportChoice[] = [{
       <section
         v-show="
           !isRendering &&
-          printItems.length > 0
+          printItems.length > 0 && !renderError
         "
         class="labels-grid"
+        :style="printGridStyle"
         aria-label="Barcode labels"
       >
         <article
@@ -311,19 +354,21 @@ const reportChoices: LibrarianExportChoice[] = [{
           :key="`${item.controlNumber}-${index}`"
           class="barcode-label border border-default"
         >
-          <div class="barcode-area">
-            <svg
-              :ref="
-                (element) =>
-                  setBarcodeRef(
-                    element,
-                    index,
-                  )
-              "
-              class="barcode-svg"
-              role="img"
-              :aria-label="`Barcode for ${item.controlNumber}`"
-            />
+          <div class="barcode-inner">
+            <div class="barcode-area">
+              <svg
+                :ref="
+                  (element) =>
+                    setBarcodeRef(
+                      element,
+                      index,
+                    )
+                "
+                class="barcode-svg"
+                role="img"
+                :aria-label="`Barcode for ${item.controlNumber}`"
+              />
+            </div>
           </div>
         </article>
       </section>
@@ -334,116 +379,80 @@ const reportChoices: LibrarianExportChoice[] = [{
 <style scoped>
 .labels-grid {
   display: grid;
-  grid-template-columns:
-  repeat(auto-fit, minmax(min(100%, 310px), 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fill, var(--label-width));
+  gap: var(--label-gap);
+  justify-content: start;
+  align-content: start;
+  overflow-x: auto;
 }
 
 .barcode-label {
+  box-sizing: border-box;
   display: flex;
-  min-height: 80px;
-  break-inside: avoid;
-  flex-direction: column;
-  justify-content: space-between;
-  border-radius: 12px;
-  background: #ffffff;
-  padding: 14px;
-  color: #0f172a;
-  text-align: center;
-}
-
-.label-header {
-  min-height: 54px;
-}
-
-.institution-name {
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-}
-
-.book-title {
-  margin-top: 4px;
-  overflow: hidden;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1.25;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.book-author {
-  margin-top: 2px;
-  overflow: hidden;
-  color: #64748b;
-  font-size: 10px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.barcode-area {
-  display: flex;
-  min-height: 84px;
+  width: var(--label-width);
+  height: var(--label-height);
   align-items: center;
   justify-content: center;
+  border: 0.2mm solid #cbd5e1;
+  border-radius: 1mm;
+  background: #fff;
+  padding: 0.8mm 1.2mm;
+  color: #000;
+  break-inside: avoid;
+}
+
+.barcode-inner, .barcode-area {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
 }
 
 .barcode-svg {
-  max-width: 100%;
-  height: auto;
-}
-
-.label-footer {
-  display: flex;
-  min-height: 22px;
-  align-items: flex-end;
-  justify-content: center;
-  border-top: 1px solid #e2e8f0;
-  padding-top: 6px;
-  color: #475569;
-  font-size: 9px;
-  font-weight: 600;
-  text-transform: uppercase;
+  display: block;
+  flex: none;
+  max-width: none;
 }
 
 @media print {
   @page {
-    size: A4;
-    margin: 10mm;
+    size: A4 portrait;
+    margin: 8mm;
   }
 
-  :global(html),
-  :global(body) {
+  :global(html), :global(body), :global(#__nuxt), .sncbt-staff-print-page, main {
     margin: 0 !important;
-    background: #ffffff !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+    height: auto !important;
+    max-height: none !important;
+    background: #fff !important;
+    color: #000 !important;
+    overflow: visible !important;
   }
 
-  .no-print {
-    display: none !important;
-  }
+  .no-print { display: none !important; }
 
   main {
     width: auto !important;
     max-width: none !important;
-    margin: 0 !important;
-    padding: 0 !important;
   }
 
   .labels-grid {
-    display: grid !important;
-    grid-template-columns:
-      repeat(2, minmax(0, 1fr)) !important;
-    gap: 5mm !important;
+    grid-template-columns: repeat(var(--label-columns), var(--label-width)) !important;
+    grid-auto-rows: var(--label-height);
+    gap: var(--label-gap) !important;
+    overflow: visible !important;
   }
 
   .barcode-label {
-    min-height: 1mm !important;
-    border: 0.25mm solid #94a3b8 !important;
-    border-radius: 1mm !important;
-    padding: 0.1mm !important;
+    border: 0.15mm dashed #b4b4b4 !important;
+    border-radius: 0 !important;
     box-shadow: none !important;
     page-break-inside: avoid !important;
     break-inside: avoid !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }
 </style>
