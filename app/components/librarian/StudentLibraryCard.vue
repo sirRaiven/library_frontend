@@ -7,9 +7,8 @@ import type {
   MembershipRecord,
   StudentMember,
 } from "~/composables/useLibraryMembers";
-import {
-  yearGradeLabel,
-} from "~/constants/studentPrograms";
+import { yearGradeLabel } from "~/constants/studentPrograms";
+import { compactYearSection } from "~/utils/student-registration-format";
 import {
   normalizeLibraryCardDesign,
   type LibraryCardDesign,
@@ -191,18 +190,11 @@ const formattedName = computed(() =>
     .join(" "),
 );
 
-const yearSection = computed(() =>
-  [
-    yearGradeLabel(
-      props.student
-        .educationalLevel,
-      props.student.yearLevel,
-    ).toUpperCase(),
-    props.student.section,
-  ]
-    .filter(Boolean)
-    .join(" • "),
-);
+const yearSection = computed(() => compactYearSection(
+  props.student.yearLevel,
+  props.student.section,
+  yearGradeLabel(props.student.educationalLevel, props.student.yearLevel).toUpperCase(),
+));
 
 const membershipStatus = computed(
   () =>

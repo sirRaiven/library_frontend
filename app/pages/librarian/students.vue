@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import StudentRestrictedInput from "~/components/shared/StudentRestrictedInput.vue";
+import { studentProfileInputErrors, studentInputError } from "~/utils/student-input-rules";
+import { sectionOptions, sectionFromSelection, validStudentSection, compactYearSection } from "~/utils/student-registration-format";
 import AppRecordCard from "~/components/shared/AppRecordCard.vue";
 import AppResponsiveDataView from "~/components/shared/AppResponsiveDataView.vue";
 import AppStatusBadge from "~/components/shared/AppStatusBadge.vue";
@@ -48,10 +51,22 @@ const cardStatusFilter =
   ref("All");
 const page = ref(1);
 const pageSize = 10;
-const loading = ref(false);
+const loading = ref(true);
 const preparingAllCards = ref(false);
 const submitting = ref(false);
 const registrationOpen = ref(false);
+const registrationInitialized = ref(false);
+const registrationFormRef = ref<{ clear: () => void } | null>(null);
+const registrationLoading = ref(false);
+const registrationStep = ref(0);
+const registrationErrors = ref<FormError[]>([]);
+const registrationSaveError = ref("");
+const registrationHeading = ref<HTMLElement | null>(null);
+const registrationSteps = [
+  { label: "Student details", icon: "i-lucide-user-round" },
+  { label: "Library card", icon: "i-lucide-id-card" },
+  { label: "Membership & account", icon: "i-lucide-shield-check" },
+];
 const editOpen = ref(false);
 const cardOpen = ref(false);
 const portalCredentials =
@@ -81,12 +96,6 @@ const removeExistingPhoto =
   ref(false);
 
 const pagination = reactive({ page: 1, pageSize, pageCount: 1, total: 0 });
-const summary = reactive({
-  totalStudents: 0,
-  activeMemberships: 0,
-  expiredMemberships: 0,
-  suspendedMemberships: 0,
-});
 
 const today = new Date().toISOString().slice(0, 10);
 
@@ -468,7 +477,7 @@ const columns: TableColumn<StudentMember>[] = [
   { id: "card", header: "Library Card" },
   { id: "membership", header: "Current Membership" },
   { accessorKey: "status", header: "Profile" },
-  { id: "actions", header: "" },
+  { id: "actions", header: "Actions" },
 ];
 
 function studentSelectionKey(
@@ -598,12 +607,6 @@ const referenceChoicesReady = computed(() =>
   registrationEducationalLevelItems.value.length > 0,
 );
 
-const cards = computed(() => [
-  { label: "Registered Students", value: summary.totalStudents, icon: "i-lucide-users" },
-  { label: "Active Memberships", value: summary.activeMemberships, icon: "i-lucide-user-check" },
-  { label: "Needs Renewal", value: summary.expiredMemberships, icon: "i-lucide-rotate-cw" },
-  { label: "Suspended", value: summary.suspendedMemberships, icon: "i-lucide-user-x" },
-]);
 
 function membershipColor(value?: string | null) {
   if (value === "Active") return "success";
@@ -611,6 +614,20 @@ function membershipColor(value?: string | null) {
   return "error";
 }
 
+
+const editSectionOptions = computed(() => {
+  const historical = selectedStudent.value?.section;
+  return historical && !validStudentSection(historical)
+    ? [...sectionOptions, { label: `${historical} (existing)`, value: historical }]
+    : sectionOptions;
+});
+
+function updateEditSection(value: unknown) {
+  const historical = selectedStudent.value?.section;
+  editForm.section = value === historical
+    ? String(value ?? "")
+    : sectionFromSelection(value);
+}
 
 function cardStatusColor(
   value: LibraryCardStatus,
@@ -637,13 +654,23 @@ function cardStatusColor(
 }
 
 function validate(state: StudentRegistrationInput): FormError[] {
-  const errors: FormError[] = [];
-  if (!state.student.studentNo.trim()) errors.push({ name: "student.studentNo", message: "Student number is required." });
-  if (!state.student.firstName.trim()) errors.push({ name: "student.firstName", message: "First name is required." });
-  if (!state.student.lastName.trim()) errors.push({ name: "student.lastName", message: "Last name is required." });
+  const errors: FormError[] = studentProfileInputErrors({ ...state.student });
+  for (const [name, kind, label, value] of [
+    ["membership.enrollmentReference", "reference", "Enrollment reference", state.membership.enrollmentReference],
+    ["membership.remarks", "remarks", "Remarks", state.membership.remarks],
+    ["portalAccount.username", "username", "Portal username", state.portalAccount.create ? state.portalAccount.username : ""],
+  ] as const) {
+    const message = studentInputError(kind, value, label);
+    if (message) errors.push({ name, message });
+  }
+  if (state.student.sex && !sexItems.includes(state.student.sex)) errors.push({ name: "student.sex", message: "Select a valid sex option." });
   if (!state.student.educationalLevelCode) errors.push({ name: "student.educationalLevelCode", message: "Select the Student educational level." });
   if (!state.student.programCode.trim()) errors.push({ name: "student.programCode", message: "Select a program for the chosen educational level." });
   if (!state.student.yearLevelCode) errors.push({ name: "student.yearLevelCode", message: "Select the Student year or grade level." });
+  if (state.student.educationalLevelCode && !registrationEducationalLevelItems.value.some(item => item.value === state.student.educationalLevelCode)) errors.push({ name: "student.educationalLevelCode", message: "Select an available educational level." });
+  if (state.student.programCode && !registrationProgramItems.value.some(item => item.value === state.student.programCode)) errors.push({ name: "student.programCode", message: "Select an available program." });
+  if (state.student.yearLevelCode && !registrationYearItems.value.some(item => item.value === state.student.yearLevelCode)) errors.push({ name: "student.yearLevelCode", message: "Select an available year or grade level." });
+  if (!validStudentSection(state.student.section)) errors.push({ name: "student.section", message: "Select one section letter (A–Z)." });
   if (!state.student.libraryCardStatus) errors.push({ name: "student.libraryCardStatus", message: "Select the Library Card processing status." });
   if (!registrationPhoto.value) errors.push({ name: "student.photo", message: "Upload and crop the Student photo for the Library Card." });
   if (activeMembershipTerm.value.status !== "Open" || !activeMembershipTerm.value.registrationOpen) {
@@ -725,7 +752,62 @@ function validate(state: StudentRegistrationInput): FormError[] {
   return errors;
 }
 
+function errorStep(name: string | undefined): number {
+  if (name?.startsWith("membership.") || name?.startsWith("portalAccount.") || name === "student.email") return 2;
+  if (name === "student.photo" || name?.startsWith("student.libraryCard")) return 1;
+  return 0;
+}
+
+async function showRegistrationStep(step: number) {
+  registrationStep.value = Math.max(0, Math.min(registrationSteps.length - 1, step));
+  await nextTick();
+  registrationHeading.value?.focus();
+  registrationHeading.value?.scrollIntoView({ block: "nearest" });
+}
+
+async function nextRegistrationStep() {
+  if (submitting.value || registrationStep.value >= registrationSteps.length - 1) return;
+  const errors = validate(registrationForm).filter(error => errorStep(error.name) === registrationStep.value);
+  registrationErrors.value = errors;
+  if (!errors.length) {
+    registrationFormRef.value?.clear();
+    await showRegistrationStep(registrationStep.value + 1);
+  }
+  else registrationHeading.value?.focus();
+}
+
+async function previousRegistrationStep() {
+  if (submitting.value || registrationStep.value === 0) return;
+  registrationErrors.value = [];
+  registrationFormRef.value?.clear();
+  await showRegistrationStep(registrationStep.value - 1);
+}
+
+async function handleRegistrationError() {
+  if (registrationStep.value < registrationSteps.length - 1) {
+    await nextRegistrationStep();
+    return;
+  }
+  const errors = validate(registrationForm);
+  registrationErrors.value = errors;
+  if (errors.length) await showRegistrationStep(Math.min(...errors.map(error => errorStep(error.name))));
+}
+
+function showDirectory() {
+  if (!submitting.value && !registrationLoading.value) registrationOpen.value = false;
+}
+
+function resetDirectoryFilters() {
+  search.value = "";
+  statusFilter.value = "All";
+  membershipFilter.value = "All";
+  educationalLevelFilter.value = "All";
+  cardStatusFilter.value = "All";
+}
+
+let latestStudentRequest = 0;
 async function loadStudents() {
+  const request = ++latestStudentRequest;
   loading.value = true;
   try {
     const response = await members.listStudents({
@@ -739,6 +821,7 @@ async function loadStudents() {
       page: page.value,
       pageSize,
     });
+    if (request !== latestStudentRequest) return;
     students.value = response.data;
 
     const refreshedSelection = {
@@ -757,8 +840,8 @@ async function loadStudents() {
       refreshedSelection;
 
     Object.assign(pagination, response.meta.pagination);
-    Object.assign(summary, response.meta.summary);
   } catch (error) {
+    if (request !== latestStudentRequest) return;
     toast.add({
       title: "Unable to load students",
       description: auth.getErrorMessage(error),
@@ -766,7 +849,7 @@ async function loadStudents() {
       icon: "i-lucide-circle-alert",
     });
   } finally {
-    loading.value = false;
+    if (request === latestStudentRequest) loading.value = false;
   }
 }
 
@@ -787,6 +870,10 @@ function releasePhotoSelection(
 }
 
 function resetRegistration() {
+  registrationStep.value = 0;
+  registrationSaveError.value = "";
+  registrationErrors.value = [];
+  registrationFormRef.value?.clear();
   Object.assign(registrationForm.student, {
     studentNo: "",
     firstName: "",
@@ -877,9 +964,17 @@ function closeCardPreview() {
   cardOpen.value = false;
   portalCredentials.value = null;
   showTemporaryPassword.value = false;
+  if (registrationOpen.value) void showRegistrationStep(registrationStep.value);
 }
 
 async function registerStudent(_event: FormSubmitEvent<StudentRegistrationInput>) {
+  if (submitting.value) return;
+  if (registrationStep.value < registrationSteps.length - 1) {
+    await nextRegistrationStep();
+    return;
+  }
+  registrationErrors.value = [];
+  registrationSaveError.value = "";
   if (
     activeMembershipTerm.value.status !== "Open" ||
     !activeMembershipTerm.value.registrationOpen
@@ -904,6 +999,12 @@ async function registerStudent(_event: FormSubmitEvent<StudentRegistrationInput>
   }
 
   syncRegistrationMembership();
+  const errors = validate(registrationForm);
+  if (errors.length) {
+    registrationErrors.value = errors;
+    await showRegistrationStep(Math.min(...errors.map(error => errorStep(error.name))));
+    return;
+  }
 
   if (!registrationPhoto.value) {
     toast.add({
@@ -958,7 +1059,6 @@ async function registerStudent(_event: FormSubmitEvent<StudentRegistrationInput>
       route.fullPath,
     );
 
-    registrationOpen.value = false;
     cardOpen.value = true;
     toast.add({
       title: "Student registered",
@@ -971,13 +1071,16 @@ async function registerStudent(_event: FormSubmitEvent<StudentRegistrationInput>
     resetRegistration();
     await loadStudents();
   } catch (error) {
-    toast.add({ title: "Registration failed", description: auth.getErrorMessage(error), color: "error", icon: "i-lucide-circle-alert" });
+    registrationSaveError.value = auth.getErrorMessage(error);
+    toast.add({ title: "Registration failed", description: registrationSaveError.value, color: "error", icon: "i-lucide-circle-alert" });
   } finally {
     submitting.value = false;
   }
 }
 
 function openCard(student: StudentMember) {
+  portalCredentials.value = null;
+  showTemporaryPassword.value = false;
   selectedStudent.value = student;
   cardOpen.value = true;
 }
@@ -1036,6 +1139,13 @@ async function saveStudent() {
     return;
   }
 
+  const previous = selectedStudent.value;
+  const changed = new Set(Object.keys(editForm).filter(key => key in previous && String((editForm as Record<string, unknown>)[key] ?? "") !== String((previous as unknown as Record<string, unknown>)[key] ?? "")));
+  const fieldErrors = studentProfileInputErrors({ ...editForm }, "").filter(error => changed.has(error.name));
+  if (fieldErrors.length) {
+    toast.add({ title: "Check student information", description: fieldErrors[0]?.message, color: "warning" });
+    return;
+  }
   submitting.value = true;
 
   try {
@@ -1217,6 +1327,7 @@ async function openCardPrintPreview(
 async function printStudentCard(
   student: StudentMember,
 ) {
+  if (portalCredentials.value && !window.confirm("Have you saved the one-time credentials? Opening print preview leaves this registration result.")) return;
   await openCardPrintPreview([student]);
 }
 
@@ -1283,7 +1394,9 @@ function removeEditPhoto() {
     true;
 }
 
-async function openRegistrationModal() {
+async function openRegistrationWorkspace() {
+  if (registrationLoading.value || submitting.value || registrationOpen.value) return;
+  registrationLoading.value = true;
   try {
     await termManager.load();
     syncRegistrationMembership();
@@ -1322,7 +1435,9 @@ async function openRegistrationModal() {
       return;
     }
 
+    registrationInitialized.value = true;
     registrationOpen.value = true;
+    await showRegistrationStep(registrationStep.value);
   } catch (error) {
     toast.add({
       title: "Unable to load the academic term",
@@ -1330,6 +1445,8 @@ async function openRegistrationModal() {
       color: "error",
       icon: "i-lucide-circle-alert",
     });
+  } finally {
+    registrationLoading.value = false;
   }
 }
 
@@ -1338,9 +1455,9 @@ function cancelRegistration() {
     return;
   }
 
-  registrationOpen.value =
-    false;
+  if (!window.confirm("Clear the current registration draft?")) return;
   resetRegistration();
+  void showRegistrationStep(0);
 }
 
 function cancelEdit() {
@@ -1421,17 +1538,17 @@ watch(
 function syncRegistrationEducationSelection() {
   const levels = libraryOptions.educationalLevels.value;
   if (!levels.some((item) => item.value === registrationForm.student.educationalLevelCode)) {
-    registrationForm.student.educationalLevelCode = levels[0]?.value ?? "";
+    registrationForm.student.educationalLevelCode = "";
   }
 
   const programs = libraryOptions.programsForEducationalLevel(registrationForm.student.educationalLevelCode);
   if (!programs.some((item) => item.value === registrationForm.student.programCode)) {
-    registrationForm.student.programCode = programs[0]?.value ?? "";
+    registrationForm.student.programCode = "";
   }
 
   const years = libraryOptions.yearLevelsForEducationalLevel(registrationForm.student.educationalLevelCode, registrationForm.student.programCode);
   if (!years.some((item) => item.value === registrationForm.student.yearLevelCode)) {
-    registrationForm.student.yearLevelCode = years[0]?.value ?? "";
+    registrationForm.student.yearLevelCode = "";
   }
 }
 
@@ -1526,6 +1643,8 @@ onMounted(async () => {
 });
 
 onBeforeUnmount(() => {
+  latestStudentRequest++;
+  clearTimeout(timer);
   releasePhotoSelection(
     registrationPhoto.value,
   );
@@ -1542,73 +1661,40 @@ onBeforeUnmount(() => {
       <LibrarianPageHeader
         eyebrow="Library Users"
         title="Students"
-        description="Register Students, review membership status, prepare Library Cards, and renew access for the current academic term."
+        description="Manage student profiles, memberships and Library Cards."
         icon="i-lucide-graduation-cap"
       >
         <template #actions>
-          <UButton to="/librarian/student-registration-approvals" label="Registration Approvals" icon="i-lucide-clipboard-check" color="warning" variant="soft" />
+          <UButton to="/librarian/student-registration-approvals" label="Approvals" icon="i-lucide-clipboard-check" color="warning" variant="soft" />
           <UButton to="/librarian/student-self-registration" label="Registration QR" icon="i-lucide-qr-code" color="neutral" variant="outline" />
-          <UButton to="/librarian/memberships" label="Renew by Barcode" icon="i-lucide-scan-barcode" color="neutral" variant="outline" />
-          <UButton label="Register Student" icon="i-lucide-user-plus" color="primary" @click="openRegistrationModal" />
+          <UButton to="/librarian/memberships" label="Renew membership" icon="i-lucide-scan-barcode" color="neutral" variant="outline" />
         </template>
       </LibrarianPageHeader>
 
-      <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Student summary">
-        <LibrarianMetricCard
-          v-for="card in cards"
-          :key="card.label"
-          :label="card.label"
-          :value="card.value"
-          :icon="card.icon"
-          :tone="card.label === 'Active Memberships' ? 'success' : card.label === 'Needs Renewal' ? 'warning' : card.label === 'Suspended' ? 'error' : 'primary'"
-          :description="card.label === 'Registered Students' ? 'Student profiles in the Library' : card.label === 'Active Memberships' ? 'Ready to use Library services' : card.label === 'Needs Renewal' ? 'Memberships requiring renewal' : 'Temporarily restricted memberships'"
-        />
-      </section>
+      <nav aria-label="Student workspace" class="flex flex-wrap gap-2 border-b border-default pb-3">
+        <UButton type="button" label="Student Directory" icon="i-lucide-users" :color="registrationOpen ? 'neutral' : 'primary'" :variant="registrationOpen ? 'ghost' : 'soft'" :aria-pressed="!registrationOpen" :disabled="submitting || registrationLoading" @click="showDirectory" />
+        <UButton type="button" label="Register Student" icon="i-lucide-user-plus" :color="registrationOpen ? 'primary' : 'neutral'" :variant="registrationOpen ? 'soft' : 'ghost'" :aria-pressed="registrationOpen" :loading="registrationLoading" :disabled="submitting" @click="openRegistrationWorkspace" />
+      </nav>
 
-      <UCard>
+      <UCard v-show="!registrationOpen">
         <template #header>
-          <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <h2 class="font-semibold text-highlighted">Student Directory</h2>
-              <p class="mt-1 text-sm text-muted">Search by name, student number, card number, or barcode.</p>
+          <div class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="font-semibold text-highlighted">Student Directory <span class="ml-1 text-sm font-normal text-muted">{{ pagination.total }} records</span></h2>
+              <UButton type="button" label="Reset filters" icon="i-lucide-filter-x" color="neutral" variant="ghost" size="sm" @click="resetDirectoryFilters" />
             </div>
-            <div class="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
-              <UInput
-                v-model="search"
-                icon="i-lucide-search"
-                placeholder="Search students"
-                class="w-full xl:min-w-56"
-              />
-
-              <USelect
-                v-model="educationalLevelFilter"
-                :items="educationalLevelItems"
-                placeholder="Educational level"
-              />
-
-              <USelect
-                v-model="cardStatusFilter"
-                :items="cardStatusItems"
-                placeholder="Card status"
-              />
-
-              <USelect
-                v-model="statusFilter"
-                :items="statusItems"
-                placeholder="Profile status"
-              />
-
-              <USelect
-                v-model="membershipFilter"
-                :items="memberStatusItems"
-                placeholder="Membership"
-              />
+            <UInput v-model="search" icon="i-lucide-search" placeholder="Search name, student number or card" aria-label="Search students" class="w-full" />
+            <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <UFormField label="Educational level"><USelect v-model="educationalLevelFilter" :items="educationalLevelItems" class="w-full" /></UFormField>
+              <UFormField label="Card status"><USelect v-model="cardStatusFilter" :items="cardStatusItems" class="w-full" /></UFormField>
+              <UFormField label="Profile status"><USelect v-model="statusFilter" :items="statusItems" class="w-full" /></UFormField>
+              <UFormField label="Membership"><USelect v-model="membershipFilter" :items="memberStatusItems" class="w-full" /></UFormField>
             </div>
           </div>
         </template>
 
         <div
-          class="mb-4 flex flex-col gap-3 rounded-xl border border-default bg-elevated/40 p-3 sm:flex-row sm:items-center sm:justify-between"
+          class="mb-4 flex flex-col gap-3 rounded-lg border border-default bg-default p-3 sm:flex-row sm:items-center sm:justify-between"
         >
           <div class="flex flex-wrap items-center gap-3">
             <UCheckbox
@@ -1617,7 +1703,7 @@ onBeforeUnmount(() => {
               :label="`Select all shown (${students.length})`"
             />
 
-            <span class="text-sm text-muted">
+            <span class="text-sm text-muted" aria-live="polite">
               {{ selectedStudentList.length }}
               {{
                 selectedStudentList.length === 1
@@ -1639,7 +1725,7 @@ onBeforeUnmount(() => {
             />
 
             <UButton
-              :label="`Print Selected (${selectedStudentList.length})`"
+              :label="`Print selected (${selectedStudentList.length})`"
               icon="i-lucide-printer"
               color="primary"
               variant="soft"
@@ -1651,7 +1737,7 @@ onBeforeUnmount(() => {
               text="Prepare every approved Student in the directory, including Students on other pages."
             >
               <UButton
-                label="Print All Students"
+                label="Print all cards"
                 icon="i-lucide-printer-check"
                 color="primary"
                 :loading="preparingAllCards"
@@ -1691,6 +1777,7 @@ onBeforeUnmount(() => {
                   <span v-else>No active membership</span>
                 </template>
                 <template #actions>
+                  <UCheckbox :model-value="isStudentSelected(student)" :aria-label="`Select ${student.fullName} for printing`" @update:model-value="setStudentSelected(student, Boolean($event))" />
                   <UButton
                     :to="`/librarian/students/${encodeURIComponent(student.documentId)}/record`"
                     icon="i-lucide-notebook-tabs"
@@ -1720,7 +1807,7 @@ onBeforeUnmount(() => {
                           "
                         />
                       </template>
-            
+
                       <template #student-cell="{ row }">
                         <div class="flex items-center gap-3">
                           <UAvatar :src="row.original.photoUrl ?? undefined" :alt="row.original.fullName" size="md" />
@@ -1748,11 +1835,11 @@ onBeforeUnmount(() => {
                         <p class="font-mono text-sm font-semibold text-highlighted">
                           {{ row.original.libraryCardNo }}
                         </p>
-            
-                        <p class="mt-1 font-mono text-xs text-muted">
+
+                        <p v-if="row.original.barcode && row.original.barcode !== row.original.libraryCardNo" class="mt-1 font-mono text-xs text-muted">
                           {{ row.original.barcode }}
                         </p>
-            
+
                         <div class="mt-2 flex flex-wrap items-center gap-2">
                           <UBadge
                             :color="
@@ -1766,7 +1853,7 @@ onBeforeUnmount(() => {
                               row.original.libraryCardStatus
                             }}
                           </UBadge>
-            
+
                           <span
                             v-if="
                               row.original
@@ -1816,7 +1903,7 @@ onBeforeUnmount(() => {
                               @click="openCard(row.original)"
                             />
                           </UTooltip>
-            
+
                           <UTooltip :text="canPrintLibraryCard(row.original) ? 'Open ready-to-print Library Card' : 'Verify the cashier OR for the replacement fee before printing'">
                             <UButton
                               icon="i-lucide-printer"
@@ -1828,7 +1915,7 @@ onBeforeUnmount(() => {
                               @click="printStudentCard(row.original)"
                             />
                           </UTooltip>
-            
+
                           <UButton icon="i-lucide-rotate-cw" color="primary" variant="ghost" square aria-label="Renew membership" @click="renew(row.original)" />
                           <UTooltip text="Edit profile and Library Card photo">
                             <UButton
@@ -1853,74 +1940,40 @@ onBeforeUnmount(() => {
           </div>
         </template>
       </UCard>
-    </div>
-
-    <UModal v-model:open="registrationOpen" :dismissible="!submitting" :ui="{ content: 'sm:max-w-6xl max-h-[94dvh] overflow-y-auto' }">
-      <template #content>
-        <div class="bg-default p-6 sm:p-8">
-          <h2 class="text-xl font-bold text-highlighted">Register Student Member</h2>
-          <p class="mt-1 text-sm text-muted">Create the profile, permanent card, barcode, and initial semester membership in one step.</p>
-
-          <UForm :state="registrationForm" :validate="validate" class="mt-6 space-y-6" @submit="registerStudent">
-            <UAlert
-              v-if="libraryOptions.error.value"
-              color="warning"
-              variant="soft"
-              icon="i-lucide-refresh-cw"
-              title="Student choices are unavailable"
-              description="The program and year choices could not be loaded. Close this window and try Register Student again."
-            />
-            <div class="grid items-start gap-5 lg:grid-cols-[minmax(20rem,23rem)_minmax(0,1fr)]">
-              <UFormField
-                name="student.photo"
-                class="min-w-0"
-              >
-                <StudentPhotoEditor
-                  v-model="registrationPhoto"
-                  required
-                  :disabled="submitting"
-                  title="Library Card Photo"
-                  description="Choose a clear photo, then drag and zoom it inside the required 1:1 crop."
-                />
-              </UFormField>
-
-              <div class="min-w-0">
-                <div class="mb-3">
-                  <h3 class="font-semibold text-highlighted">
-                    Live Library Card Preview
-                  </h3>
-                  <p class="mt-1 text-sm text-muted">
-                    The card updates as the Student information and cropped photo are entered. The permanent card number and barcode are generated after registration.
-                  </p>
-                </div>
-
-                <div class="rounded-2xl border border-default bg-elevated/30 p-3 sm:p-4">
-                  <StudentLibraryCard
-                    :student="registrationPreviewStudent"
-                    :show-actions="false"
-                    display-side="front"
-                    fit-preview
-                  />
-                </div>
-              </div>
+      <section v-if="registrationInitialized" v-show="registrationOpen" class="rounded-xl border border-default bg-default p-4 sm:p-6" aria-label="Student registration">
+        <UForm ref="registrationFormRef" :state="registrationForm" :validate="validate" novalidate class="space-y-5" @submit="registerStudent" @error="handleRegistrationError">
+          <div class="grid grid-cols-1 gap-2 sm:grid-cols-3" aria-label="Registration progress">
+            <div v-for="(step, index) in registrationSteps" :key="step.label" class="flex items-center gap-2 rounded-lg border p-3 text-sm" :class="index === registrationStep ? 'border-primary bg-primary/5 font-semibold text-highlighted' : 'border-default text-muted'" :aria-current="index === registrationStep ? 'step' : undefined">
+              <UIcon :name="index < registrationStep ? 'i-lucide-check-circle' : step.icon" class="size-5 shrink-0" :class="index <= registrationStep ? 'text-primary' : ''" />
+              <span>{{ index + 1 }}. {{ step.label }}</span>
             </div>
-
+          </div>
+          <h2 ref="registrationHeading" tabindex="-1" class="text-lg font-semibold text-highlighted outline-none">{{ registrationSteps[registrationStep]?.label }}</h2>
+          <UAlert v-if="libraryOptions.error.value" color="warning" variant="soft" title="Program options unavailable" description="Return to the directory and reopen registration to retry." />
+          <div v-if="registrationErrors.some(error => errorStep(error.name) === registrationStep)" role="alert" class="rounded-lg border border-error/25 bg-error/5 p-3 text-sm text-error">
+            <p class="font-medium">Check the following fields:</p>
+            <ul class="mt-1 list-disc space-y-1 pl-5">
+              <li v-for="(error, index) in registrationErrors.filter(error => errorStep(error.name) === registrationStep)" :key="index">{{ error.message }}</li>
+            </ul>
+          </div>
+          <fieldset :disabled="submitting" class="min-w-0 space-y-4">
+            <div v-show="registrationStep === 0" class="space-y-4">
             <div class="grid gap-4 md:grid-cols-2">
-              <UFormField name="student.studentNo" label="Student Number" required><UInput v-model="registrationForm.student.studentNo" class="w-full" /></UFormField>
+              <UFormField name="student.studentNo" label="Student number" required><StudentRestrictedInput kind="studentNo" v-model="registrationForm.student.studentNo" placeholder="26-000321" class="w-full" /></UFormField>
               <UFormField name="student.sex" label="Sex"><USelect v-model="registrationForm.student.sex" :items="sexItems" class="w-full" /></UFormField>
-              <UFormField name="student.firstName" label="First Name" required><UInput v-model="registrationForm.student.firstName" class="w-full" /></UFormField>
-              <UFormField name="student.middleName" label="Middle Name"><UInput v-model="registrationForm.student.middleName" class="w-full" /></UFormField>
-              <UFormField name="student.lastName" label="Last Name" required><UInput v-model="registrationForm.student.lastName" class="w-full" /></UFormField>
-              <UFormField name="student.suffix" label="Suffix"><UInput v-model="registrationForm.student.suffix" class="w-full" /></UFormField>
+              <UFormField name="student.firstName" label="First Name" required><StudentRestrictedInput kind="name" v-model="registrationForm.student.firstName"  class="w-full" /></UFormField>
+              <UFormField name="student.middleName" label="Middle Name"><StudentRestrictedInput kind="name" v-model="registrationForm.student.middleName"  class="w-full" /></UFormField>
+              <UFormField name="student.lastName" label="Last Name" required><StudentRestrictedInput kind="name" v-model="registrationForm.student.lastName"  class="w-full" /></UFormField>
+              <UFormField name="student.suffix" label="Suffix"><StudentRestrictedInput kind="suffix" v-model="registrationForm.student.suffix"  class="w-full" /></UFormField>
               <UFormField
                 name="student.educationalLevelCode"
                 label="Educational Level"
-                description="Select the Student's educational level."
                 required
               >
                 <USelect
                   v-model="registrationForm.student.educationalLevelCode"
                   :items="registrationEducationalLevelItems"
+                  placeholder="Select educational level"
                   value-key="value"
                   :disabled="!referenceChoicesReady"
                   class="w-full"
@@ -1930,7 +1983,6 @@ onBeforeUnmount(() => {
               <UFormField
                 name="student.programCode"
                 label="Program"
-                description="The choices are filtered by the selected educational level."
                 required
               >
                 <USelectMenu
@@ -1961,6 +2013,7 @@ onBeforeUnmount(() => {
                   :items="
                     registrationYearItems
                   "
+                  placeholder="Select year or grade"
                   value-key="value"
                   :disabled="!referenceChoicesReady || !registrationForm.student.programCode"
                   class="w-full"
@@ -1971,36 +2024,15 @@ onBeforeUnmount(() => {
                 name="student.section"
                 label="Section"
               >
-                <UInput
-                  v-model="
-                    registrationForm.student
-                      .section
-                  "
-                  class="w-full"
-                />
-              </UFormField>
-
-              <UFormField
-                name="student.email"
-                label="Email"
-                :required="registrationForm.portalAccount.create"
-                :description="
-                  registrationForm.portalAccount.create
-                    ? 'Required for Student Portal sign-in and account recovery.'
-                    : 'Optional when no Student Portal account will be created.'
-                "
-              >
-                <UInput
-                  v-model="registrationForm.student.email"
-                  type="email"
-                  autocomplete="email"
-                  class="w-full"
-                />
+                <USelect :model-value="registrationForm.student.section || '__unassigned__'" :items="sectionOptions" value-key="value" @update:model-value="value => { registrationForm.student.section = sectionFromSelection(value) }" class="w-full" />
+                <p v-if="registrationForm.student.section && registrationForm.student.yearLevelCode" class="mt-1 text-xs text-muted">Year & section: {{ compactYearSection(Number(registrationForm.student.yearLevelCode), registrationForm.student.section) }}</p>
               </UFormField>
 
               <UFormField name="student.contactNo" label="Contact Number">
-                <UInput
+                <StudentRestrictedInput kind="contactNo"
                   v-model="registrationForm.student.contactNo"
+                  placeholder="09XXXXXXXXX"
+                  type="tel" autocomplete="tel"
                   class="w-full"
                 />
               </UFormField>
@@ -2008,19 +2040,218 @@ onBeforeUnmount(() => {
               <UFormField
                 name="student.address"
                 label="Address"
-                description="Student's current residential address."
                 class="md:col-span-2"
               >
-                <UTextarea
-                  v-model="registrationForm.student.address"
+                <StudentRestrictedInput kind="address" multiline
+                  v-model="registrationForm.student.address" 
                   :rows="2"
-                  placeholder="House number, street, barangay, city or municipality, province"
+                  placeholder="Street, barangay, city, province"
                   class="w-full"
                 />
               </UFormField>
             </div>
 
-            <div class="rounded-2xl border border-primary/30 bg-primary/5 p-5">
+            </div>
+            <div v-show="registrationStep === 1" class="space-y-4">
+            <div class="grid items-start gap-5 xl:grid-cols-[minmax(18rem,22rem)_minmax(0,1fr)]">
+              <UFormField
+                name="student.photo"
+                class="min-w-0"
+              >
+                <StudentPhotoEditor
+                  v-model="registrationPhoto"
+                  required
+                  :disabled="submitting"
+                  title="Library Card Photo"
+                  description="Upload and crop a square photo."
+                />
+              </UFormField>
+
+              <div class="min-w-0">
+                <div class="mb-3">
+                  <h3 class="font-semibold text-highlighted">
+                    Live Library Card Preview
+                  </h3>
+                  <p class="mt-1 text-sm text-muted">
+                    Card number and barcode are assigned on registration.
+                  </p>
+                </div>
+
+                <div class="rounded-2xl border border-default bg-elevated/30 p-3 sm:p-4">
+                  <StudentLibraryCard
+                    :student="registrationPreviewStudent"
+                    :show-actions="false"
+                    display-side="front"
+                    fit-preview
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div class="rounded-lg border border-default p-4">
+              <div class="flex items-start gap-3">
+                <div class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <UIcon
+                    name="i-lucide-id-card"
+                    class="size-5"
+                  />
+                </div>
+
+                <div>
+                  <h3 class="font-semibold text-highlighted">
+                    Library Card Processing
+                  </h3>
+
+                </div>
+              </div>
+
+              <div class="mt-4 grid gap-4 md:grid-cols-2">
+                <UFormField
+                  name="student.libraryCardStatus"
+                  label="Library Card Status"
+                  required
+                >
+                  <USelect
+                    v-model="
+                      registrationForm.student
+                        .libraryCardStatus
+                    "
+                    :items="
+                      LIBRARY_CARD_STATUSES
+                    "
+                    class="w-full"
+                  />
+                </UFormField>
+
+                <UFormField
+                  name="student.libraryCardReleaseDate"
+                  label="Release date"
+                  :hint="
+                    registrationForm.student
+                      .libraryCardStatus ===
+                    'Released'
+                      ? 'Automatically defaults to today'
+                      : 'Optional'
+                  "
+                >
+                  <UInput
+                    v-model="
+                      registrationForm.student
+                        .libraryCardReleaseDate
+                    "
+                    type="date"
+                    class="w-full"
+                  />
+                </UFormField>
+              </div>
+            </div>
+
+            </div>
+            <div v-show="registrationStep === 2" class="space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-default p-3">
+                <div class="min-w-0">
+                  <p class="font-semibold text-highlighted break-words">{{ [registrationForm.student.firstName, registrationForm.student.middleName, registrationForm.student.lastName, registrationForm.student.suffix].filter(Boolean).join(' ') }}</p>
+                  <p class="text-sm text-muted break-words">{{ registrationForm.student.studentNo }} · {{ selectedRegistrationProgram?.label }} · {{ selectedRegistrationYearLevel?.label }}</p>
+                </div>
+                <UButton type="button" label="Edit details" icon="i-lucide-pencil" color="neutral" variant="ghost" size="sm" @click="showRegistrationStep(0)" />
+              </div>
+            <div class="rounded-lg border border-default p-4">
+              <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                  <h3 class="font-semibold text-highlighted">Initial Membership</h3>
+
+                </div>
+                <UButton
+                  to="/librarian/membership-term"
+                  label="Manage Term"
+                  icon="i-lucide-calendar-range"
+                  color="neutral"
+                  variant="outline"
+                  size="sm"
+                />
+              </div>
+
+              <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div class="rounded-md bg-elevated/40 p-3">
+                  <p class="text-xs font-semibold uppercase tracking-wide text-muted">Academic Year</p>
+                  <p class="mt-2 font-semibold text-highlighted">{{ activeMembershipTerm.academicYear }}</p>
+                </div>
+                <div class="rounded-md bg-elevated/40 p-3">
+                  <p class="text-xs font-semibold uppercase tracking-wide text-muted">Semester</p>
+                  <p class="mt-2 font-semibold text-highlighted">{{ activeMembershipTerm.semester }}</p>
+                </div>
+                <div class="rounded-md bg-elevated/40 p-3">
+                  <p class="text-xs font-semibold uppercase tracking-wide text-muted">Valid From</p>
+                  <p class="mt-2 font-semibold text-highlighted">{{ activeMembershipTerm.validFrom }}</p>
+                </div>
+                <div class="rounded-md bg-elevated/40 p-3">
+                  <p class="text-xs font-semibold uppercase tracking-wide text-muted">Valid Until</p>
+                  <p class="mt-2 font-semibold text-highlighted">{{ activeMembershipTerm.validUntil }}</p>
+                </div>
+              </div>
+
+              <UAlert
+                v-if="activeMembershipTerm.status !== 'Open' || !activeMembershipTerm.registrationOpen"
+                class="mt-4"
+                color="warning"
+                variant="soft"
+                icon="i-lucide-calendar-x-2"
+                title="Student registration is closed"
+                description="Open the academic term before completing this registration."
+              />
+
+              <div class="mt-4 grid gap-4 md:grid-cols-2">
+                <UFormField
+                  name="membership.enrollmentReference"
+                  label="Enrollment Reference"
+                  hint="Optional"
+
+                >
+                  <StudentRestrictedInput kind="reference"
+                    v-model="registrationForm.membership.enrollmentReference" 
+                    placeholder="Leave blank when not applicable"
+                    class="w-full"
+                  />
+                </UFormField>
+
+                <UFormField
+                  name="membership.remarks"
+                  label="Remarks"
+                  hint="Optional"
+                >
+                  <StudentRestrictedInput kind="remarks" multiline
+                    v-model="registrationForm.membership.remarks" 
+                    :rows="2"
+                    placeholder="Additional notes about the registration"
+                    class="w-full"
+                  />
+                </UFormField>
+              </div>
+
+              <UFormField name="membership.enrollmentVerified" class="mt-4">
+                <UCheckbox
+                  v-model="registrationForm.membership.enrollmentVerified"
+                  label="Enrollment document verified for this semester."
+                />
+              </UFormField>
+            </div>
+
+              <div class="max-w-xl">
+              <UFormField
+                name="student.email"
+                label="Email"
+                :required="registrationForm.portalAccount.create"
+              >
+                <StudentRestrictedInput kind="email"
+                  v-model="registrationForm.student.email"
+                  type="email"
+                  autocomplete="email"
+                  class="w-full"
+                />
+              </UFormField>
+
+              </div>
+            <div class="rounded-lg border border-default p-4">
               <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div class="flex min-w-0 items-start gap-3">
                   <div class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
@@ -2034,9 +2265,7 @@ onBeforeUnmount(() => {
                     <h3 class="font-semibold text-highlighted">
                       Student Portal Account
                     </h3>
-                    <p class="mt-1 text-xs leading-relaxed text-muted">
-                      Create and securely link the Student login account to this Library profile. Choose an automatically generated password or enter a secure temporary password for the Student.
-                    </p>
+
                   </div>
                 </div>
 
@@ -2053,11 +2282,12 @@ onBeforeUnmount(() => {
                 class="mt-4 grid gap-4 md:grid-cols-2"
               >
                 <UFormField
+                  class="md:col-span-2"
                   name="portalAccount.username"
                   label="Portal Username"
-                  description="Leave blank to use the Student number automatically."
+                  description="Defaults to student number."
                 >
-                  <UInput
+                  <StudentRestrictedInput kind="username"
                     v-model="registrationForm.portalAccount.username"
                     :placeholder="displayedPortalUsername"
                     autocomplete="off"
@@ -2065,26 +2295,12 @@ onBeforeUnmount(() => {
                   />
                 </UFormField>
 
-                <div class="rounded-xl border border-default bg-default/70 p-4">
-                  <p class="text-xs font-medium uppercase tracking-wide text-muted">
-                    Account preview
-                  </p>
-                  <p class="mt-2 break-all font-mono text-sm font-semibold text-highlighted">
-                    {{ displayedPortalUsername }}
-                  </p>
-                  <p class="mt-1 break-all text-xs text-muted">
-                    {{ registrationForm.student.email || 'Enter the Student email address' }}
-                  </p>
-                </div>
-
                 <div class="md:col-span-2">
                   <div class="mb-3">
                     <p class="text-sm font-medium text-highlighted">
                       Temporary Password Setup
                     </p>
-                    <p class="mt-1 text-xs leading-relaxed text-muted">
-                      Generate a secure password automatically or enter a temporary password agreed with the Student. The password is shown only in the registration result.
-                    </p>
+
                   </div>
 
                   <div class="grid gap-3 sm:grid-cols-2">
@@ -2092,7 +2308,7 @@ onBeforeUnmount(() => {
                       type="button"
                       block
                       icon="i-lucide-wand-sparkles"
-                      label="Generate Secure Password"
+                      label="Generate password"
                       :color="
                         registrationForm.portalAccount.passwordMode === 'Generated'
                           ? 'primary'
@@ -2110,7 +2326,7 @@ onBeforeUnmount(() => {
                       type="button"
                       block
                       icon="i-lucide-key-round"
-                      label="Enter Temporary Password"
+                      label="Enter password"
                       :color="
                         registrationForm.portalAccount.passwordMode === 'Manual'
                           ? 'primary'
@@ -2133,7 +2349,7 @@ onBeforeUnmount(() => {
                   variant="soft"
                   icon="i-lucide-shield-check"
                   title="Secure password will be generated"
-                  description="The system will generate a unique 16-character temporary password containing uppercase and lowercase letters, numbers, and symbols. Give it privately to the Student after registration."
+                  description="Copy the temporary password after registration and share it privately."
                 />
 
                 <template
@@ -2241,168 +2457,22 @@ onBeforeUnmount(() => {
               </div>
             </div>
 
-            <div class="rounded-2xl border border-default bg-elevated/50 p-5">
-              <div class="flex items-start gap-3">
-                <div class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                  <UIcon
-                    name="i-lucide-id-card"
-                    class="size-5"
-                  />
-                </div>
-
-                <div>
-                  <h3 class="font-semibold text-highlighted">
-                    Library Card Processing
-                  </h3>
-                  <p class="mt-1 text-xs leading-relaxed text-muted">
-                    This operational status is separate from the Student profile and semester membership status.
-                  </p>
-                </div>
-              </div>
-
-              <div class="mt-4 grid gap-4 md:grid-cols-2">
-                <UFormField
-                  name="student.libraryCardStatus"
-                  label="Library Card Status"
-                  required
-                >
-                  <USelect
-                    v-model="
-                      registrationForm.student
-                        .libraryCardStatus
-                    "
-                    :items="
-                      LIBRARY_CARD_STATUSES
-                    "
-                    class="w-full"
-                  />
-                </UFormField>
-
-                <UFormField
-                  name="student.libraryCardReleaseDate"
-                  label="Date of Release"
-                  :hint="
-                    registrationForm.student
-                      .libraryCardStatus ===
-                    'Released'
-                      ? 'Automatically defaults to today'
-                      : 'Optional'
-                  "
-                >
-                  <UInput
-                    v-model="
-                      registrationForm.student
-                        .libraryCardReleaseDate
-                    "
-                    type="date"
-                    class="w-full"
-                  />
-                </UFormField>
-              </div>
-
-              <UAlert
-                class="mt-4"
-                color="info"
-                variant="soft"
-                icon="i-lucide-info"
-                title="Recommended workflow"
-                description="New cards normally start as On Process. Change the status to Printed after production and Released when the physical card is given to the Student."
-              />
             </div>
-
-            <div class="rounded-2xl border border-primary/25 bg-primary/5 p-5">
-              <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                <div>
-                  <h3 class="font-semibold text-highlighted">Initial Membership</h3>
-                  <p class="mt-1 text-xs leading-5 text-muted">
-                    Academic-term dates are managed centrally and cannot be changed inside this registration form.
-                  </p>
-                </div>
-                <UButton
-                  to="/librarian/membership-term"
-                  label="Manage Term"
-                  icon="i-lucide-calendar-range"
-                  color="neutral"
-                  variant="outline"
-                  size="sm"
-                />
-              </div>
-
-              <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <div class="rounded-xl border border-default bg-default/70 p-4">
-                  <p class="text-xs font-semibold uppercase tracking-wide text-muted">Academic Year</p>
-                  <p class="mt-2 font-semibold text-highlighted">{{ activeMembershipTerm.academicYear }}</p>
-                </div>
-                <div class="rounded-xl border border-default bg-default/70 p-4">
-                  <p class="text-xs font-semibold uppercase tracking-wide text-muted">Semester</p>
-                  <p class="mt-2 font-semibold text-highlighted">{{ activeMembershipTerm.semester }}</p>
-                </div>
-                <div class="rounded-xl border border-default bg-default/70 p-4">
-                  <p class="text-xs font-semibold uppercase tracking-wide text-muted">Valid From</p>
-                  <p class="mt-2 font-semibold text-highlighted">{{ activeMembershipTerm.validFrom }}</p>
-                </div>
-                <div class="rounded-xl border border-default bg-default/70 p-4">
-                  <p class="text-xs font-semibold uppercase tracking-wide text-muted">Valid Until</p>
-                  <p class="mt-2 font-semibold text-highlighted">{{ activeMembershipTerm.validUntil }}</p>
-                </div>
-              </div>
-
-              <UAlert
-                v-if="activeMembershipTerm.status !== 'Open' || !activeMembershipTerm.registrationOpen"
-                class="mt-4"
-                color="warning"
-                variant="soft"
-                icon="i-lucide-calendar-x-2"
-                title="Student registration is closed"
-                description="Open the academic term before completing this registration."
-              />
-
-              <div class="mt-4 grid gap-4 md:grid-cols-2">
-                <UFormField
-                  name="membership.enrollmentReference"
-                  label="Enrollment Reference"
-                  hint="Optional"
-                  description="Reference number, receipt number, or document identifier when available."
-                >
-                  <UInput
-                    v-model="registrationForm.membership.enrollmentReference"
-                    placeholder="Leave blank when not applicable"
-                    class="w-full"
-                  />
-                </UFormField>
-
-                <UFormField
-                  name="membership.remarks"
-                  label="Remarks"
-                  hint="Optional"
-                >
-                  <UTextarea
-                    v-model="registrationForm.membership.remarks"
-                    :rows="2"
-                    placeholder="Additional notes about the registration"
-                    class="w-full"
-                  />
-                </UFormField>
-              </div>
-
-              <UFormField name="membership.enrollmentVerified" class="mt-4">
-                <UCheckbox
-                  v-model="registrationForm.membership.enrollmentVerified"
-                  label="I verified the Student's enrollment document for the active semester."
-                />
-              </UFormField>
+          </fieldset>
+          <UAlert v-if="registrationSaveError" color="error" variant="soft" title="Registration failed" :description="registrationSaveError" />
+          <div class="flex flex-wrap items-center justify-between gap-3 border-t border-default pt-4">
+            <UButton type="button" label="Clear form" color="neutral" variant="ghost" :disabled="submitting" @click="cancelRegistration" />
+            <div class="flex flex-wrap gap-2">
+              <UButton v-if="registrationStep > 0" type="button" label="Back" icon="i-lucide-arrow-left" color="neutral" variant="outline" :disabled="submitting" @click="previousRegistrationStep" />
+              <UButton v-if="registrationStep < registrationSteps.length - 1" type="button" label="Continue" trailing-icon="i-lucide-arrow-right" color="primary" :disabled="submitting || !referenceChoicesReady" @click="nextRegistrationStep" />
+              <UButton v-else type="submit" label="Register & generate card" icon="i-lucide-id-card" color="primary" :loading="submitting" :disabled="submitting || !referenceChoicesReady || activeMembershipTerm.status !== 'Open' || !activeMembershipTerm.registrationOpen" />
             </div>
+          </div>
+        </UForm>
+      </section>
+    </div>
 
-            <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-              <UButton label="Cancel" color="neutral" variant="outline" :disabled="submitting" @click="cancelRegistration" />
-              <UButton type="submit" label="Register & Generate Card" icon="i-lucide-id-card" color="primary" :loading="submitting" :disabled="!referenceChoicesReady" />
-            </div>
-          </UForm>
-        </div>
-      </template>
-    </UModal>
-
-    <UModal v-model:open="cardOpen" :ui="{ content: 'sm:max-w-6xl max-h-[94dvh] overflow-y-auto' }">
+    <UModal v-model:open="cardOpen" :dismissible="!portalCredentials" :ui="{ content: 'sm:max-w-6xl max-h-[94dvh] overflow-y-auto' }">
       <template #content>
         <div class="bg-default p-6 sm:p-8">
           <div class="mb-5 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
@@ -2422,11 +2492,10 @@ onBeforeUnmount(() => {
               />
 
               <UButton
+                :label="registrationOpen ? 'Register another' : 'Close'"
                 icon="i-lucide-x"
                 color="neutral"
-                variant="ghost"
-                square
-                aria-label="Close Library Card preview"
+                variant="outline"
                 @click="closeCardPreview"
               />
             </div>
@@ -2518,7 +2587,7 @@ onBeforeUnmount(() => {
               variant="soft"
               icon="i-lucide-triangle-alert"
               title="Confidential credentials"
-              description="Do not place the temporary password on the public side of the Library Card. Give it privately to the Student and require an immediate password change."
+              description="Share credentials privately. Ask the student to change the temporary password."
             />
           </div>
 
@@ -2561,10 +2630,10 @@ onBeforeUnmount(() => {
             />
 
             <div class="grid gap-4 md:grid-cols-2">
-              <UFormField label="First Name"><UInput v-model="editForm.firstName" class="w-full" /></UFormField>
-            <UFormField label="Middle Name"><UInput v-model="editForm.middleName" class="w-full" /></UFormField>
-            <UFormField label="Last Name"><UInput v-model="editForm.lastName" class="w-full" /></UFormField>
-            <UFormField label="Suffix"><UInput v-model="editForm.suffix" class="w-full" /></UFormField>
+              <UFormField label="First Name"><StudentRestrictedInput kind="name" v-model="editForm.firstName" class="w-full" /></UFormField>
+            <UFormField label="Middle Name"><StudentRestrictedInput kind="name" v-model="editForm.middleName" class="w-full" /></UFormField>
+            <UFormField label="Last Name"><StudentRestrictedInput kind="name" v-model="editForm.lastName" class="w-full" /></UFormField>
+            <UFormField label="Suffix"><StudentRestrictedInput kind="suffix" v-model="editForm.suffix" class="w-full" /></UFormField>
             <UFormField
               label="Educational Level"
             >
@@ -2613,14 +2682,11 @@ onBeforeUnmount(() => {
             </UFormField>
 
             <UFormField label="Section">
-              <UInput
-                v-model="editForm.section"
-                class="w-full"
-              />
+              <USelect :model-value="editForm.section || '__unassigned__'" :items="editSectionOptions" value-key="value" @update:model-value="updateEditSection" class="w-full" />
             </UFormField>
 
             <UFormField label="Email">
-              <UInput
+              <StudentRestrictedInput kind="email"
                 v-model="editForm.email"
                 type="email"
                 class="w-full"
@@ -2628,7 +2694,7 @@ onBeforeUnmount(() => {
             </UFormField>
 
             <UFormField label="Contact Number">
-              <UInput
+              <StudentRestrictedInput kind="contactNo"
                 v-model="editForm.contactNo"
                 class="w-full"
               />
@@ -2638,7 +2704,7 @@ onBeforeUnmount(() => {
               label="Address"
               class="md:col-span-2"
             >
-              <UTextarea
+              <StudentRestrictedInput kind="address" multiline
                 v-model="editForm.address"
                 :rows="2"
                 class="w-full"

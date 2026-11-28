@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import StudentRestrictedInput from "~/components/shared/StudentRestrictedInput.vue";
+import { studentProfileInputErrors } from "~/utils/student-input-rules";
+import { sectionOptions, sectionFromSelection, validStudentSection, compactYearSection } from "~/utils/student-registration-format";
 import AppDataSkeleton from "~/components/shared/AppDataSkeleton.vue";
 import AppSkipLink from "~/components/shared/AppSkipLink.vue";
 import type { FormError, FormSubmitEvent } from "@nuxt/ui";
@@ -41,6 +44,31 @@ const credentialHelpSuccessOpen = ref(false);
 const registrationPhoto = ref<CroppedStudentPhoto | null>(null);
 const showPassword = ref(false);
 const showConfirmPassword = ref(false);
+const registrationStep = ref(0);
+const registrationStepErrors = ref<FormError[]>([]);
+const registrationSteps = ["Student details", "Library card photo", "Membership & account"];
+function stepForError(name: string | undefined) {
+  if (name === "photo") return 1;
+  if (name?.startsWith("student.")) return 0;
+  return 2;
+}
+function advanceRegistration() {
+  const errors = registrationErrors(registration).filter(error => stepForError(error.name) <= registrationStep.value);
+  registrationStepErrors.value = errors;
+  if (errors.length) { registrationStep.value = Math.min(...errors.map(error => stepForError(error.name))); return; }
+  registrationStep.value = Math.min(2, registrationStep.value + 1);
+}
+function previousRegistration() {
+  registrationStepErrors.value = [];
+  registrationStep.value = Math.max(0, registrationStep.value - 1);
+}
+function handleRegistrationError(event: { errors: FormError[] }) {
+  registrationStepErrors.value = event.errors;
+  if (event.errors.length) registrationStep.value = Math.min(...event.errors.map(error => stepForError(error.name)));
+}
+function validateRegistrationStep(state: PublicStudentRegistrationInput) {
+  return registrationErrors(state).filter(error => stepForError(error.name) <= registrationStep.value);
+}
 
 const registration = reactive<PublicStudentRegistrationInput>({
   student: {
@@ -123,17 +151,17 @@ const portalUsername = computed(() =>
 function syncRegistrationChoices() {
   const levels = libraryOptions.educationalLevels.value;
   if (!levels.some((item) => item.value === registration.student.educationalLevelCode)) {
-    registration.student.educationalLevelCode = levels[0]?.value ?? "";
+    registration.student.educationalLevelCode = "";
   }
 
   const programs = libraryOptions.programsForEducationalLevel(registration.student.educationalLevelCode);
   if (!programs.some((item) => item.value === registration.student.programCode)) {
-    registration.student.programCode = programs[0]?.value ?? "";
+    registration.student.programCode = "";
   }
 
   const years = libraryOptions.yearLevelsForEducationalLevel(registration.student.educationalLevelCode, registration.student.programCode);
   if (!years.some((item) => item.value === registration.student.yearLevelCode)) {
-    registration.student.yearLevelCode = years[0]?.value ?? "";
+    registration.student.yearLevelCode = "";
   }
 }
 
@@ -148,7 +176,7 @@ watch(
 );
 
 function registrationErrors(state: PublicStudentRegistrationInput): FormError[] {
-  const errors: FormError[] = [];
+  const errors: FormError[] = studentProfileInputErrors({ ...state.student });
   if (!registrationAvailable.value) {
     errors.push({
       name: "membership.term",
@@ -156,9 +184,6 @@ function registrationErrors(state: PublicStudentRegistrationInput): FormError[] 
     });
   }
   const requiredFields: Array<[string, string, unknown]> = [
-    ["student.studentNo", "Student number is required.", state.student.studentNo],
-    ["student.firstName", "First name is required.", state.student.firstName],
-    ["student.lastName", "Last name is required.", state.student.lastName],
     ["student.programCode", "Course or program is required.", state.student.programCode],
     ["student.educationalLevelCode", "Educational level is required.", state.student.educationalLevelCode],
     ["student.yearLevelCode", "Year or grade level is required.", state.student.yearLevelCode],
@@ -169,16 +194,21 @@ function registrationErrors(state: PublicStudentRegistrationInput): FormError[] 
   for (const [name, message, value] of requiredFields) {
     if (!String(value ?? "").trim()) errors.push({ name, message });
   }
+  if (!validStudentSection(state.student.section)) errors.push({ name: "student.section", message: "Select one section letter (A–Z)." });
+  if (state.student.educationalLevelCode && !educationalLevelOptions.value.some(item => item.value === state.student.educationalLevelCode)) errors.push({ name: "student.educationalLevelCode", message: "Select an available educational level." });
+  if (state.student.programCode && !programOptions.value.some(item => item.value === state.student.programCode)) errors.push({ name: "student.programCode", message: "Select an available program." });
+  if (state.student.yearLevelCode && !yearOptions.value.some(item => item.value === state.student.yearLevelCode)) errors.push({ name: "student.yearLevelCode", message: "Select an available year or grade level." });
+  if (state.student.sex && !sexOptions.some(item => item.value === state.student.sex)) errors.push({ name: "student.sex", message: "Select a valid sex option." });
   if (!registrationPhoto.value) {
     errors.push({
       name: "photo",
       message: "Upload and crop the Student Library Card photo.",
     });
   }
-  if (state.account.password.length > 0 && state.account.password.length < 12) {
+  if (state.account.password.length > 0 && (state.account.password.length < 12 || state.account.password.length > 128)) {
     errors.push({
       name: "account.password",
-      message: "Password must contain at least 12 characters.",
+      message: "Password must contain 12 to 128 characters.",
     });
   }
   if (state.account.password !== state.account.confirmPassword) {
@@ -236,6 +266,8 @@ async function loadRegistrationChoices(force = false) {
 }
 
 function resetRegistrationForm() {
+  registrationStep.value = 0;
+  registrationStepErrors.value = [];
   const previewUrl = registrationPhoto.value?.previewUrl;
   if (previewUrl?.startsWith("blob:")) {
     URL.revokeObjectURL(previewUrl);
@@ -293,6 +325,7 @@ async function proceedAfterCredentialHelp() {
 async function submitRegistration(
   event: FormSubmitEvent<PublicStudentRegistrationInput>,
 ) {
+  if (registrationStep.value < 2) { advanceRegistration(); return; }
   if (
     submitting.value ||
     !access.value ||
@@ -450,25 +483,19 @@ onMounted(() => {
         <UForm
           v-if="activeView === 'registration'"
           :state="registration"
-          :validate="registrationErrors"
+          :validate="validateRegistrationStep"
           class="space-y-6"
-          @submit="submitRegistration"
+          @submit="submitRegistration" @error="handleRegistrationError"
         >
-          <section class="sncbt-form-section">
-            <div class="mb-5">
-              <h3 class="text-xl font-bold text-highlighted">Student Library Card Photo</h3>
-              <p class="mt-1 text-sm text-muted">Upload a clear, recent, front-facing photo and complete the 1:1 crop.</p>
+          <nav aria-label="Registration progress" class="grid grid-cols-3 gap-2 rounded-xl border border-default bg-default p-3">
+            <div v-for="(label, index) in registrationSteps" :key="label" :aria-current="registrationStep === index ? 'step' : undefined" class="rounded-lg px-2 py-2 text-sm" :class="registrationStep === index ? 'bg-primary/10 font-semibold text-primary' : 'text-muted'">
+              {{ index + 1 }}. {{ label }}
             </div>
-            <UFormField name="photo">
-              <StudentPhotoEditor
-                v-model="registrationPhoto"
-                required
-                :disabled="submitting"
-                title="Student Photo"
-                description="This photo will appear on the digital and printed Student Library Card after Librarian approval."
-              />
-            </UFormField>
-          </section>
+          </nav>
+          <div v-if="registrationStepErrors.length" role="alert" class="rounded-lg border border-error/25 bg-error/5 p-3 text-sm text-error">
+            <p class="font-medium">Check the following fields:</p>
+            <ul class="mt-1 list-disc pl-5"><li v-for="(error, index) in registrationStepErrors.filter(error => stepForError(error.name) === registrationStep)" :key="index">{{ error.message }}</li></ul>
+          </div>
 
           <div v-if="registrationChoicesError" class="space-y-2">
             <UAlert
@@ -488,31 +515,47 @@ onMounted(() => {
             />
           </div>
 
-          <section class="sncbt-form-section">
+          <section v-show="registrationStep === 0" class="sncbt-form-section">
             <h3 class="text-xl font-bold text-highlighted">Student Information</h3>
             <p class="mt-1 text-sm text-muted">Enter information that matches your school records.</p>
             <div class="mt-5 grid gap-4 md:grid-cols-2">
               <UFormField name="student.studentNo" label="Student Number" required>
-                <UInput v-model="registration.student.studentNo" class="w-full" placeholder="Example: 26-000321" />
+                <StudentRestrictedInput kind="studentNo" v-model="registration.student.studentNo"  class="w-full" placeholder="Example: 26-000321" />
               </UFormField>
               <UFormField name="student.sex" label="Sex">
                 <USelect v-model="registration.student.sex" :items="sexOptions" class="w-full" />
               </UFormField>
-              <UFormField name="student.firstName" label="First Name" required><UInput v-model="registration.student.firstName" class="w-full" /></UFormField>
-              <UFormField name="student.middleName" label="Middle Name"><UInput v-model="registration.student.middleName" class="w-full" /></UFormField>
-              <UFormField name="student.lastName" label="Last Name" required><UInput v-model="registration.student.lastName" class="w-full" /></UFormField>
-              <UFormField name="student.suffix" label="Suffix"><UInput v-model="registration.student.suffix" class="w-full" placeholder="Jr., III" /></UFormField>
-              <UFormField name="student.educationalLevelCode" label="Educational Level" required><USelect v-model="registration.student.educationalLevelCode" :items="educationalLevelOptions" :disabled="libraryOptions.loading.value" class="w-full" /></UFormField>
+              <UFormField name="student.firstName" label="First Name" required><StudentRestrictedInput kind="name" v-model="registration.student.firstName"  class="w-full" /></UFormField>
+              <UFormField name="student.middleName" label="Middle Name"><StudentRestrictedInput kind="name" v-model="registration.student.middleName"  class="w-full" /></UFormField>
+              <UFormField name="student.lastName" label="Last Name" required><StudentRestrictedInput kind="name" v-model="registration.student.lastName"  class="w-full" /></UFormField>
+              <UFormField name="student.suffix" label="Suffix"><StudentRestrictedInput kind="suffix" v-model="registration.student.suffix"  class="w-full" placeholder="Jr., III" /></UFormField>
+              <UFormField name="student.educationalLevelCode" label="Educational Level" required><USelect v-model="registration.student.educationalLevelCode" :items="educationalLevelOptions" placeholder="Select educational level" :disabled="libraryOptions.loading.value" class="w-full" /></UFormField>
               <UFormField name="student.programCode" label="Course / Program" required><USelectMenu v-model="registration.student.programCode" :items="programOptions" value-key="value" label-key="label" placeholder="Search programs" :disabled="libraryOptions.loading.value || !registration.student.educationalLevelCode" class="w-full" /></UFormField>
-              <UFormField name="student.yearLevelCode" label="Year / Grade Level" required><USelect v-model="registration.student.yearLevelCode" :items="yearOptions" :disabled="libraryOptions.loading.value || !registration.student.programCode" class="w-full" /></UFormField>
-              <UFormField name="student.section" label="Section"><UInput v-model="registration.student.section" class="w-full" /></UFormField>
-              <UFormField name="student.email" label="Email Address" required><UInput v-model="registration.student.email" type="email" class="w-full" /></UFormField>
-              <UFormField name="student.contactNo" label="Contact Number"><UInput v-model="registration.student.contactNo" class="w-full" /></UFormField>
-              <UFormField name="student.address" label="Home Address" class="md:col-span-2"><UTextarea v-model="registration.student.address" :rows="3" class="w-full" /></UFormField>
+              <UFormField name="student.yearLevelCode" label="Year / Grade Level" required><USelect v-model="registration.student.yearLevelCode" :items="yearOptions" placeholder="Select year or grade" :disabled="libraryOptions.loading.value || !registration.student.programCode" class="w-full" /></UFormField>
+              <UFormField name="student.section" label="Section"><USelect :model-value="registration.student.section || '__unassigned__'" :items="sectionOptions" value-key="value" @update:model-value="value => { registration.student.section = sectionFromSelection(value) }" class="w-full" /><p v-if="registration.student.section && registration.student.yearLevelCode" class="mt-1 text-xs text-muted">Year & section: {{ compactYearSection(Number(registration.student.yearLevelCode), registration.student.section) }}</p></UFormField>
+              <UFormField name="student.email" label="Email Address" required><StudentRestrictedInput kind="email" v-model="registration.student.email" type="email" class="w-full" /></UFormField>
+              <UFormField name="student.contactNo" label="Contact Number"><StudentRestrictedInput kind="contactNo" v-model="registration.student.contactNo" placeholder="09XXXXXXXXX" type="tel" autocomplete="tel" class="w-full" /></UFormField>
+              <UFormField name="student.address" label="Home Address" class="md:col-span-2"><StudentRestrictedInput kind="address" multiline v-model="registration.student.address"  :rows="3" class="w-full" /></UFormField>
             </div>
           </section>
 
-          <section class="sncbt-form-section border-primary/25 bg-primary/5">
+          <section v-show="registrationStep === 1" class="sncbt-form-section">
+            <div class="mb-5">
+              <h3 class="text-xl font-bold text-highlighted">Student Library Card Photo</h3>
+              <p class="mt-1 text-sm text-muted">Upload a clear, recent, front-facing photo and complete the 1:1 crop.</p>
+            </div>
+            <UFormField name="photo">
+              <StudentPhotoEditor
+                v-model="registrationPhoto"
+                required
+                :disabled="submitting"
+                title="Student Photo"
+                description="This photo will appear on the digital and printed Student Library Card after Librarian approval."
+              />
+            </UFormField>
+          </section>
+
+          <section v-show="registrationStep === 2" class="sncbt-form-section border-primary/25 bg-primary/5">
             <h3 class="text-xl font-bold text-highlighted">Student Portal Account</h3>
             <p class="mt-1 text-sm text-muted">Your Student number is automatically used as your username and cannot be changed during registration.</p>
             <div class="mt-5 grid gap-4 md:grid-cols-2">
@@ -538,7 +581,7 @@ onMounted(() => {
             <UAlert class="mt-4" color="info" variant="soft" icon="i-lucide-shield-check" title="Password requirements" description="Use 12 or more characters with uppercase, lowercase, number, and symbol. Do not include your Student number or email name." />
           </section>
 
-          <section class="sncbt-form-section">
+          <section v-show="registrationStep === 2" class="sncbt-form-section">
             <h3 class="text-xl font-bold text-highlighted">Initial Library Membership</h3>
             <div class="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
               <div class="rounded-xl border border-default p-4"><p class="text-xs uppercase text-muted">Academic Year</p><p class="mt-2 font-semibold">{{ access.membership.academicYear }}</p></div>
@@ -548,13 +591,16 @@ onMounted(() => {
             </div>
           </section>
 
-          <section class="sncbt-form-section">
+          <section v-show="registrationStep === 2" class="sncbt-form-section">
             <UFormField name="privacyNoticeAccepted"><UCheckbox v-model="registration.privacyNoticeAccepted" label="I understand that the information and photo will be used for Library membership, account verification, and Library Card processing." /></UFormField>
             <UFormField name="termsAccepted" class="mt-4"><UCheckbox v-model="registration.termsAccepted" label="I confirm that the submitted information is complete and matches my school records." /></UFormField>
           </section>
 
-          <div class="flex justify-end">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <UButton type="button" label="Back" icon="i-lucide-arrow-left" color="neutral" variant="outline" :disabled="registrationStep === 0 || submitting" @click="previousRegistration" />
+            <UButton v-if="registrationStep < 2" type="button" label="Continue" trailing-icon="i-lucide-arrow-right" :disabled="submitting || !registrationAvailable || !registrationChoicesAvailable" @click="advanceRegistration" />
             <UButton
+              v-else
               type="submit"
               label="Submit Registration for Approval"
               icon="i-lucide-send"
