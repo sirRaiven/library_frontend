@@ -37,6 +37,7 @@ const initialReservationSearch =
     : "";
 
 const search = ref(initialReservationSearch);
+const appliedSearch = ref(initialReservationSearch);
 const statusFilter = ref(initialReservationStatus);
 const page = ref(1);
 const pageSize = ref(10);
@@ -54,7 +55,10 @@ const queueSummary = ref({
   expiringCount: 0,
 });
 
-const isLoading = ref(false);
+const isLoading = ref(true);
+const listError = ref(false);
+let listRequest = 0;
+const hasSummary = ref(false);
 const isCreateOpen = ref(false);
 const isSaving = ref(false);
 const updatingReservationId =
@@ -89,6 +93,7 @@ const isSearchingBooks = ref(false);
 const isLookingUpBookBarcode = ref(false);
 
 const remarks = ref("");
+const createErrors = ref<string[]>([]);
 
 function dateInputValue(date: Date): string {
   return date.toISOString().slice(0, 10);
@@ -107,9 +112,36 @@ const expirationDate = ref(
 
 const statusOptions = [...reservationStatusOptions];
 
-const activeCount = computed(() => queueSummary.value.activeCount);
-const readyCount = computed(() => queueSummary.value.readyCount);
-const expiringCount = computed(() => queueSummary.value.expiringCount);
+const quickFilters = computed(() => [
+  { status: "All" as const, label: "All reservations", count: queueSummary.value.totalCount },
+  { status: "Pending" as const, label: "Pending", count: queueSummary.value.pendingCount },
+  { status: "Ready for Pickup" as const, label: "Ready for pickup", count: queueSummary.value.readyCount },
+]);
+
+function hasBook(reservation: ManagedReservation): boolean {
+  return Boolean(reservation.book?.documentId?.trim());
+}
+
+function hasMember(reservation: ManagedReservation): boolean {
+  return Boolean(reservation.member?.documentId?.trim()) &&
+    ["Student", "Faculty"].includes(reservation.member.type);
+}
+
+function canCheckout(reservation: ManagedReservation): boolean {
+  return Boolean(reservation.checkout?.required) && hasBook(reservation) && hasMember(reservation);
+}
+
+function canUpdateReservation(reservation: ManagedReservation, status: ReservationStatus): boolean {
+  // Incomplete records can still be cancelled; they must not be approved or issued.
+  return status === "Cancelled" || (hasBook(reservation) && hasMember(reservation));
+}
+
+const rangeLabel = computed(() => {
+  if (!total.value || !reservations.value.length) return "0 reservations";
+  const start = (page.value - 1) * pageSize.value + 1;
+  const end = Math.min(start + reservations.value.length - 1, total.value);
+  return `${start}–${end} of ${total.value} reservations`;
+});
 
 const statusConfirmationTitle = computed(() => {
   const action = pendingStatusAction.value;
@@ -127,7 +159,7 @@ const statusConfirmationDescription = computed(() => {
     action.nextStatus === "Cancelled"
       ? "cancel"
       : `change the status to ${action.nextStatus}`;
-  return `You are about to ${actionText} for ${reservation.reservationNo}. This change will immediately appear in the member's portal.`;
+  return `Confirm that you want to ${actionText} for ${reservation.reservationNo}.`;
 });
 
 const selectedBookCount = computed(
@@ -147,6 +179,7 @@ const canCreateReservation = computed(
     Boolean(expirationDate.value) &&
     reservationMember.value?.canBorrow !==
       false &&
+    !isLookingUpMember.value && !isSearchingBooks.value && !isLookingUpBookBarcode.value &&
     !isSaving.value,
 );
 
@@ -155,12 +188,9 @@ function formatDate(value?: string): string {
     return "—";
   }
 
-  return new Intl.DateTimeFormat(
-    "en-PH",
-    {
-      dateStyle: "medium",
-    },
-  ).format(new Date(value));
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeZone: "Asia/Manila" }).format(date);
 }
 
 function statusColor(
@@ -201,6 +231,7 @@ function statusColor(
 }
 
 function resetCreateForm() {
+  createErrors.value = [];
   memberBarcode.value = "";
   reservationMember.value = null;
   bookSearch.value = "";
@@ -224,19 +255,25 @@ async function loadReservations(
     showLoading = true,
   } = options;
 
-  if (showLoading) {
-    isLoading.value = true;
-  }
+  const request = ++listRequest;
+  listError.value = false;
+  if (showLoading) isLoading.value = true;
 
   try {
     const result =
       await circulation.listReservations({
-        search: search.value.trim(),
+        search: appliedSearch.value,
         status: statusFilter.value,
         page: page.value,
         pageSize: pageSize.value,
       });
 
+    if (request !== listRequest) return false;
+    // A status change can remove the last item on a page.
+    if (page.value > Math.max(1, result.meta.pagination.pageCount)) {
+      page.value = Math.max(1, result.meta.pagination.pageCount);
+      return await loadReservations(options);
+    }
     reservations.value = result.data;
     total.value =
       result.meta.pagination.total;
@@ -246,6 +283,7 @@ async function loadReservations(
     const fallbackActive = result.data.filter((item) =>
       ["Pending", "Approved", "Ready for Pickup"].includes(item.status),
     ).length;
+    hasSummary.value = Boolean(result.meta.summary);
     queueSummary.value = result.meta.summary ?? {
       totalCount: result.meta.pagination.total,
       activeCount: fallbackActive,
@@ -256,6 +294,9 @@ async function loadReservations(
 
     return true;
   } catch (error) {
+    if (request !== listRequest) return false;
+    listError.value = true;
+    hasSummary.value = false;
     if (notifyOnError) {
       toast.add({
         title: "Reservations unavailable",
@@ -268,9 +309,7 @@ async function loadReservations(
 
     return false;
   } finally {
-    if (showLoading) {
-      isLoading.value = false;
-    }
+    if (request === listRequest) isLoading.value = false;
   }
 }
 
@@ -279,7 +318,7 @@ async function lookupReservationMember() {
     .trim()
     .toUpperCase();
 
-  if (!barcode || isLookingUpMember.value) {
+  if (!barcode || isLookingUpMember.value || isSaving.value) {
     return;
   }
 
@@ -336,7 +375,7 @@ async function searchBooksForReservation() {
 
   if (
     term.length < 2 ||
-    isSearchingBooks.value
+    isSearchingBooks.value || isSaving.value
   ) {
     return;
   }
@@ -589,6 +628,7 @@ async function createReservation() {
     reservationMember.value;
 
   isSaving.value = true;
+  createErrors.value = [];
 
   const booksToCreate = [
     ...selectedBooks.value,
@@ -658,6 +698,7 @@ async function createReservation() {
 
     selectedBooks.value =
       failed.map((item) => item.book);
+    createErrors.value = failed.map(item => `${item.book.title}: ${item.message}`);
 
     toast.add({
       title:
@@ -698,6 +739,7 @@ function defaultCheckoutDueDate(
 function openReservedCheckout(
   reservation: ManagedReservation,
 ) {
+  if (!canCheckout(reservation) || updatingReservationId.value || isCheckingOut.value) return;
   selectedCheckoutReservation.value = reservation;
   checkoutCopyBarcode.value = "";
   checkoutDueDate.value = defaultCheckoutDueDate(
@@ -723,7 +765,7 @@ async function confirmReservedCheckout() {
     .trim()
     .toUpperCase();
 
-  if (!reservation || !copyBarcode || isCheckingOut.value) {
+  if (!reservation || !canCheckout(reservation) || !copyBarcode || !checkoutDueDate.value || isCheckingOut.value) {
     return;
   }
 
@@ -797,7 +839,7 @@ function availableActions(
   if (status === "Approved") {
     return [
       {
-        label: "Ready for Pickup",
+        label: "Mark ready",
         status: "Ready for Pickup",
         icon: "i-lucide-package-check",
         color: "info",
@@ -829,7 +871,7 @@ function requestStatusUpdate(
   reservation: ManagedReservation,
   nextStatus: ReservationStatus,
 ) {
-  if (updatingReservationId.value) return;
+  if (updatingReservationId.value || isCheckingOut.value || !canUpdateReservation(reservation, nextStatus)) return;
   pendingStatusAction.value = { reservation, nextStatus };
   isStatusConfirmOpen.value = true;
 }
@@ -884,18 +926,32 @@ async function confirmStatusUpdate() {
 }
 
 function submitSearch() {
+  appliedSearch.value = search.value.trim().slice(0, 120);
   page.value = 1;
   void loadReservations();
 }
 
-watch(statusFilter, () => {
+function selectStatus(value: unknown) {
+  const status = reservationStatusOptions.find(option => option === value);
+  if (!status || statusFilter.value === status) return;
+  statusFilter.value = status;
   page.value = 1;
   void loadReservations();
-});
+}
 
-watch(page, () => {
+function resetFilters() {
+  search.value = "";
+  appliedSearch.value = "";
+  statusFilter.value = "All";
+  page.value = 1;
   void loadReservations();
-});
+}
+
+function changePage(value: number) {
+  if (value === page.value) return;
+  page.value = value;
+  void loadReservations();
+}
 
 watch(isCreateOpen, (open) => {
   if (!open) {
@@ -910,406 +966,131 @@ onMounted(() => {
 
 <template>
   <UContainer class="sncbt-page-shell sncbt-staff-page sncbt-specialist-page">
-    <div
-      class="sncbt-staff-content mx-auto max-w-[1600px] space-y-6"
-    >
+    <div class="sncbt-staff-content mx-auto max-w-[1600px] space-y-4">
       <LibrarianPageHeader
-        eyebrow="Circulation"
+        eyebrow="Library Services"
         title="Reservations"
-        description="Create and manage title-level reservations for Students and Faculty, track pickup status, and keep the waiting queue organized."
         icon="i-lucide-calendar-check-2"
       >
         <template #actions>
-          <UBadge color="info" variant="soft" class="self-center">Title-level queue</UBadge>
-          <UButton label="New Reservation" icon="i-lucide-calendar-plus" color="primary" @click="() => { isCreateOpen = true }" />
+          <UButton label="New reservation" icon="i-lucide-calendar-plus" color="primary" @click="isCreateOpen = true" />
         </template>
       </LibrarianPageHeader>
 
-      <div
-        class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
-      >
-        <UCard class="sncbt-metric-card block">
-          <div
-            class="flex items-center gap-4"
-          >
-            <div
-              class="flex size-11 items-center justify-center rounded-xl bg-info/10 text-info"
-            >
-              <UIcon
-                name="i-lucide-calendar-days"
-                class="size-5"
-              />
-            </div>
-
-            <div>
-              <p
-                class="text-2xl font-bold text-highlighted"
-              >
-                {{ queueSummary.totalCount }}
-              </p>
-              <p class="text-sm text-muted">
-                Total records
-              </p>
-            </div>
-          </div>
-        </UCard>
-
-        <UCard class="sncbt-metric-card block">
-          <div
-            class="flex items-center gap-4"
-          >
-            <div
-              class="flex size-11 items-center justify-center rounded-xl bg-warning/10 text-warning"
-            >
-              <UIcon
-                name="i-lucide-clock"
-                class="size-5"
-              />
-            </div>
-
-            <div>
-              <p
-                class="text-2xl font-bold text-highlighted"
-              >
-                {{ activeCount }}
-              </p>
-              <p class="text-sm text-muted">
-                Active reservations
-              </p>
-            </div>
-          </div>
-        </UCard>
-
-        <UCard class="sncbt-metric-card block">
-          <div
-            class="flex items-center gap-4"
-          >
-            <div
-              class="flex size-11 items-center justify-center rounded-xl bg-success/10 text-success"
-            >
-              <UIcon
-                name="i-lucide-package-check"
-                class="size-5"
-              />
-            </div>
-
-            <div>
-              <p
-                class="text-2xl font-bold text-highlighted"
-              >
-                {{ readyCount }}
-              </p>
-              <p class="text-sm text-muted">
-                Ready for pickup
-              </p>
-            </div>
-          </div>
-        </UCard>
-
-        <UCard class="sncbt-metric-card block">
-          <div
-            class="flex items-center gap-4"
-          >
-            <div
-              class="flex size-11 items-center justify-center rounded-xl bg-error/10 text-error"
-            >
-              <UIcon
-                name="i-lucide-timer-off"
-                class="size-5"
-              />
-            </div>
-
-            <div>
-              <p
-                class="text-2xl font-bold text-highlighted"
-              >
-                {{ expiringCount }}
-              </p>
-              <p class="text-sm text-muted">
-                Expiring soon
-              </p>
-            </div>
-          </div>
-        </UCard>
-      </div>
-
-      <UCard>
+      <UCard :ui="{ body: 'p-0 sm:p-0', header: 'p-4 sm:p-4', footer: 'p-4 sm:p-4' }">
         <template #header>
-          <div
-            class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between"
-          >
-            <div>
-              <h2
-                class="font-semibold text-highlighted"
+          <div class="space-y-4">
+            <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Quick reservation filters">
+              <UButton
+                v-for="filter in quickFilters"
+                :key="filter.status"
+                :color="statusFilter === filter.status ? 'primary' : 'neutral'"
+                :variant="statusFilter === filter.status ? 'soft' : 'ghost'"
+                :aria-pressed="statusFilter === filter.status"
+                @click="selectStatus(filter.status)"
               >
-                Reservation Queue
-              </h2>
-              <p class="text-sm text-muted">
-                Search, filter, and update the
-                current queue.
-              </p>
+                {{ filter.label }}
+                <span v-if="hasSummary && !isLoading" class="tabular-nums text-xs">{{ filter.count }}</span>
+              </UButton>
             </div>
-
-            <div
-              class="flex flex-col gap-3 sm:flex-row"
-            >
-              <form
-                class="flex min-w-0 gap-2"
-                @submit.prevent="submitSearch"
-              >
-                <UInput
-                  v-model="search"
-                  icon="i-lucide-search"
-                  placeholder="Search member, book, or number"
-                  aria-label="Search reservations"
-                  class="w-full sm:w-72"
-                />
-
-                <UButton
-                  type="submit"
-                  icon="i-lucide-search"
-                  color="neutral"
-                  variant="soft"
-                  square
-                  aria-label="Search reservations"
-                />
+            <div class="flex flex-col gap-3 lg:flex-row lg:items-end">
+              <form class="flex min-w-0 flex-1 items-end gap-2" @submit.prevent="submitSearch">
+                <UFormField label="Search reservations" class="min-w-0 flex-1">
+                  <UInput v-model="search" icon="i-lucide-search" placeholder="Book, member or reservation number" maxlength="120" class="w-full" />
+                </UFormField>
+                <UButton type="submit" label="Search" color="neutral" variant="outline" :loading="isLoading" />
               </form>
-
-              <USelect
-                v-model="statusFilter"
-                :items="statusOptions"
-                icon="i-lucide-list-filter"
-                aria-label="Reservation status"
-                class="w-full sm:w-52"
-              />
+              <UFormField label="Status" class="w-full lg:w-48">
+                <USelect :model-value="statusFilter" :items="statusOptions" class="w-full" @update:model-value="selectStatus" />
+              </UFormField>
+              <div class="flex items-center gap-2">
+                <UButton v-if="search || appliedSearch || statusFilter !== 'All'" label="Reset" icon="i-lucide-filter-x" color="neutral" variant="ghost" @click="resetFilters" />
+                <UButton icon="i-lucide-refresh-cw" color="neutral" variant="outline" aria-label="Refresh reservations" :disabled="isLoading" @click="loadReservations()" />
+              </div>
             </div>
           </div>
         </template>
 
-        <div
-          v-if="isLoading"
-          class="space-y-3"
-        >
-          <USkeleton
-            v-for="item in 6"
-            :key="item"
-            class="h-20 w-full"
-          />
+        <div v-if="isLoading" class="space-y-3 p-4" role="status" aria-label="Loading reservations">
+          <USkeleton v-for="item in 6" :key="item" class="h-16 w-full" />
+        </div>
+        <div v-else-if="listError" class="p-6" role="alert">
+          <UAlert color="error" variant="soft" title="Unable to load reservations" description="Please try again." icon="i-lucide-circle-alert" />
+          <UButton class="mt-3" label="Try again" color="neutral" variant="outline" @click="loadReservations()" />
+        </div>
+        <div v-else-if="!reservations.length" class="flex flex-col items-center gap-3 px-4 py-12 text-center">
+          <UIcon name="i-lucide-calendar-check-2" class="size-8 text-muted" />
+          <h2 class="font-semibold text-highlighted">{{ appliedSearch || statusFilter !== 'All' ? 'No matching reservations' : 'No reservations yet' }}</h2>
+          <UButton v-if="appliedSearch || statusFilter !== 'All'" label="Clear filters" color="neutral" variant="outline" @click="resetFilters" />
+          <UButton v-else label="New reservation" icon="i-lucide-plus" @click="isCreateOpen = true" />
         </div>
 
-        <div
-          v-else-if="reservations.length === 0"
-          class="py-14 text-center"
-        >
-          <div
-            class="mx-auto flex size-14 items-center justify-center rounded-2xl bg-muted text-muted"
-          >
-            <UIcon
-              name="i-lucide-calendar-x-2"
-              class="size-7"
-            />
+        <div v-else class="divide-y divide-default" aria-label="Reservations list">
+          <div class="reservation-row hidden gap-x-4 bg-elevated/50 px-4 py-3 text-xs font-medium text-muted xl:grid" aria-hidden="true">
+            <span>Book / Reservation</span><span>Member</span><span>Pickup deadline</span><span>Status</span><span>Actions</span>
           </div>
-
-          <p
-            class="mt-4 font-semibold text-highlighted"
-          >
-            No reservations found
-          </p>
-          <p
-            class="mt-1 text-sm text-muted"
-          >
-            Create a reservation or adjust the
-            current filters.
-          </p>
-        </div>
-
-        <div
-          v-else
-          class="divide-y divide-default"
-        >
-          <article
-            v-for="reservation in reservations"
-            :key="reservation.documentId"
-            class="grid gap-4 py-5 lg:grid-cols-[9rem_minmax(0,1.2fr)_minmax(0,1fr)_10rem_auto]"
-          >
-            <div>
-              <p
-                class="font-mono text-sm font-bold text-highlighted"
-              >
-                {{
-                  reservation.reservationNo
-                }}
-              </p>
-              <p
-                class="mt-1 text-xs text-muted"
-              >
-                {{
-                  formatDate(
-                    reservation.reservationDate,
-                  )
-                }}
-              </p>
-            </div>
-
+          <article v-for="reservation in reservations" :key="reservation.documentId" class="reservation-row grid gap-x-4 gap-y-3 px-4 py-4 sm:grid-cols-2 xl:items-start">
             <div class="min-w-0">
-              <p
-                class="truncate font-semibold text-highlighted"
-              >
-                {{ reservation.book.title }}
-              </p>
-              <p
-                class="mt-1 truncate text-sm text-muted"
-              >
-                {{ reservation.book.author }}
-              </p>
-              <p
-                v-if="
-                  reservation.book.category
-                "
-                class="mt-2 text-xs text-muted"
-              >
-                {{
-                  reservation.book.category
-                }}
-              </p>
+              <p class="break-words font-semibold text-highlighted">{{ hasBook(reservation) ? reservation.book.title : 'Book record unavailable' }}</p>
+              <p v-if="hasBook(reservation) && reservation.book.author && reservation.book.author !== 'Unknown author'" class="mt-0.5 break-words text-xs text-muted">{{ reservation.book.author }}</p>
+              <p class="mt-1 break-words text-xs text-muted">{{ reservation.reservationNo }} · {{ formatDate(reservation.reservationDate) }}</p>
             </div>
-
             <div class="min-w-0">
-              <p
-                class="truncate text-sm font-medium text-highlighted"
-              >
-                {{
-                  reservation.member.fullName
-                }}
-              </p>
-              <p
-                class="mt-1 text-xs text-muted"
-              >
-                {{
-                  reservation.member.type
-                }}
-                ·
-                {{
-                  reservation.member
-                    .identifier
-                }}
-              </p>
+              <p class="text-xs text-muted xl:hidden">Member</p>
+              <p class="break-words text-sm font-medium text-highlighted">{{ hasMember(reservation) ? reservation.member.fullName : 'Member record unavailable' }}</p>
+              <p v-if="hasMember(reservation)" class="mt-0.5 break-words text-xs text-muted">{{ reservation.member.type }} · {{ reservation.member.identifier }}</p>
             </div>
-
             <div>
-              <p class="text-xs text-muted">
-                Expires
-              </p>
-              <p
-                class="mt-1 text-sm font-semibold text-highlighted"
-              >
-                {{
-                  formatDate(
-                    reservation.expirationDate,
-                  )
-                }}
-              </p>
-              <UBadge
-                :color="
-                  statusColor(
-                    reservation.status,
-                  )
-                "
-                variant="soft"
-                class="mt-2"
-              >
-                {{ reservation.status }}
-              </UBadge>
-
-              <p
-                v-if="reservation.checkout?.borrowTransaction"
-                class="mt-2 text-xs text-success"
-              >
-                Borrowed as
-                {{ reservation.checkout.borrowTransaction.borrowNo }}
-              </p>
+              <p class="text-xs text-muted xl:hidden">Pickup deadline</p>
+              <p class="text-sm text-highlighted">{{ formatDate(reservation.expirationDate) }}</p>
             </div>
-
-            <div
-              class="flex flex-wrap items-start gap-2 lg:justify-end"
-            >
+            <div class="min-w-0">
+              <UBadge :color="statusColor(reservation.status)" variant="soft">{{ reservation.status }}</UBadge>
+              <p v-if="reservation.checkout?.borrowTransaction" class="mt-1 break-words text-xs text-muted">Loan {{ reservation.checkout.borrowTransaction.borrowNo }}</p>
+              <p v-if="(!hasBook(reservation) || !hasMember(reservation)) && reservation.checkout?.required" class="mt-1 text-xs text-warning">Cannot issue book</p>
+              <p v-else-if="reservation.checkout?.legacyMissingBorrow" class="mt-1 text-xs text-warning">Loan not recorded</p>
+            </div>
+            <div class="flex min-w-0 flex-wrap items-start gap-2 sm:col-span-2 xl:col-span-1">
               <UButton
-                v-if="reservation.member.type === 'Student' && reservation.member.documentId"
-                :to="`/librarian/students/${encodeURIComponent(reservation.member.documentId)}/record`"
-                label="Student Record"
-                icon="i-lucide-notebook-tabs"
-                color="neutral"
-                variant="ghost"
-                size="sm"
-                :aria-label="`View Student Record for ${reservation.member.fullName}`"
-              />
-              <UButton
-                v-if="reservation.checkout?.required"
-                :label="
-                  reservation.checkout?.legacyMissingBorrow
-                    ? 'Create Missing Borrow Record'
-                    : 'Checkout Reserved Book'
-                "
-                icon="i-lucide-book-check"
-                color="primary"
-                variant="solid"
-                size="sm"
+                v-if="canCheckout(reservation)"
+                :label="reservation.checkout?.legacyMissingBorrow ? 'Record loan' : 'Issue book'"
+                icon="i-lucide-book-check" color="primary" size="sm"
                 :disabled="updatingReservationId !== null || isCheckingOut"
                 @click="openReservedCheckout(reservation)"
               />
-
+              <template v-for="action in availableActions(reservation.status)" :key="action.status">
+                <UButton
+                  v-if="canUpdateReservation(reservation, action.status)"
+                  :label="action.status === 'Cancelled' ? 'Cancel' : action.label"
+                  :icon="action.icon" :color="action.status === 'Cancelled' ? 'error' : 'primary'"
+                  :variant="action.status === 'Cancelled' ? 'ghost' : 'soft'" size="sm"
+                  :loading="updatingReservationId === reservation.documentId"
+                  :disabled="updatingReservationId !== null || isCheckingOut"
+                  @click="requestStatusUpdate(reservation, action.status)"
+                />
+              </template>
               <UButton
-                v-for="action in availableActions(
-                  reservation.status,
-                )"
-                :key="action.status"
-                :label="action.label"
-                :icon="action.icon"
-                :color="action.color"
-                variant="soft"
-                size="sm"
-                :loading="
-                  updatingReservationId ===
-                  reservation.documentId
-                "
-                :disabled="
-                  updatingReservationId !==
-                  null
-                "
-                @click="
-                  requestStatusUpdate(
-                    reservation,
-                    action.status,
-                  )
-                "
+                v-if="hasMember(reservation) && reservation.member.type === 'Student' && reservation.member.documentId"
+                :to="`/librarian/students/${encodeURIComponent(reservation.member.documentId)}/record`"
+                label="Student record" icon="i-lucide-notebook-tabs" color="neutral" variant="ghost" size="sm"
+                :aria-label="`View student record for ${reservation.member.fullName}`"
               />
+              <span v-if="!canCheckout(reservation) && !availableActions(reservation.status).some(action => canUpdateReservation(reservation, action.status)) && !(hasMember(reservation) && reservation.member.type === 'Student')" class="text-sm text-muted">—</span>
             </div>
           </article>
         </div>
 
         <template #footer>
-          <div
-            class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
-          >
-            <p class="text-sm text-muted">
-              Showing
-              {{ reservations.length }} of
-              {{ total }} reservations
-            </p>
-
-            <UPagination
-              v-if="pageCount > 1"
-              v-model:page="page"
-              :total="total"
-              :items-per-page="pageSize"
-            />
+          <div v-if="!listError && !isLoading" class="flex flex-wrap items-center justify-between gap-3">
+            <p class="text-sm text-muted" aria-live="polite">{{ rangeLabel }}</p>
+            <UPagination v-if="pageCount > 1" :page="page" :total="total" :items-per-page="pageSize" @update:page="changePage" />
           </div>
         </template>
       </UCard>
     </div>
   </UContainer>
 
-  <UModal v-model:open="isCheckoutOpen">
+  <UModal v-model:open="isCheckoutOpen" :dismissible="!isCheckingOut" title="Issue reserved book">
     <template #content>
       <div class="p-6">
         <div class="flex items-start gap-4">
@@ -1320,12 +1101,12 @@ onMounted(() => {
             <h2 class="text-lg font-bold text-highlighted">
               {{
                 selectedCheckoutReservation?.checkout?.legacyMissingBorrow
-                  ? "Create Missing Borrow Record"
-                  : "Checkout Reserved Book"
+                  ? "Record loan"
+                  : "Issue reserved book"
               }}
             </h2>
             <p class="mt-1 text-sm text-muted">
-              Scan one available physical copy of the reserved title. The system will create the missing Borrow Transaction and connect it to the reservation.
+              Scan an available copy of this book.
             </p>
           </div>
         </div>
@@ -1347,8 +1128,8 @@ onMounted(() => {
             </label>
             <div class="flex flex-col gap-2 sm:flex-row">
               <UInput
-                v-model="checkoutCopyBarcode"
-                placeholder="Scan control or accession number"
+                v-model="checkoutCopyBarcode" :disabled="isCheckingOut"
+                placeholder="Scan or enter barcode"
                 icon="i-lucide-barcode"
                 size="lg"
                 autocomplete="off"
@@ -1372,23 +1153,24 @@ onMounted(() => {
 
           <div class="grid gap-4 sm:grid-cols-2">
             <UFormField label="Due date" required>
-              <UInput v-model="checkoutDueDate" type="date" />
+              <UInput v-model="checkoutDueDate" :disabled="isCheckingOut" type="date" />
             </UFormField>
-            <UFormField label="Transaction remarks">
+            <UFormField label="Note">
               <UInput
-                v-model="checkoutRemarks"
-                placeholder="Optional checkout note"
+                v-model="checkoutRemarks" :disabled="isCheckingOut"
+                placeholder="Optional"
                 icon="i-lucide-message-square-text"
               />
             </UFormField>
           </div>
 
           <UAlert
-            color="info"
+            v-if="selectedCheckoutReservation?.checkout?.legacyMissingBorrow"
+            color="warning"
             variant="soft"
             icon="i-lucide-info"
-            title="Checkout completes the reservation"
-            description="The system will verify member eligibility, create the Borrow Transaction, mark the physical copy as Borrowed, and then set the reservation to Completed."
+            title="This creates a new loan."
+            description="Proceed only if the member is receiving this book now."
           />
         </div>
 
@@ -1401,7 +1183,7 @@ onMounted(() => {
             @click="() => { isCheckoutOpen = false; }"
           />
           <UButton
-            label="Confirm Checkout"
+            label="Confirm loan"
             icon="i-lucide-book-check"
             color="primary"
             :loading="isCheckingOut"
@@ -1413,7 +1195,7 @@ onMounted(() => {
     </template>
   </UModal>
 
-  <UModal v-model:open="isStatusConfirmOpen">
+  <UModal v-model:open="isStatusConfirmOpen" :dismissible="!updatingReservationId" title="Confirm reservation update">
     <template #content>
       <div class="p-6">
         <div class="flex items-start gap-4">
@@ -1468,6 +1250,7 @@ onMounted(() => {
 
   <UModal
     v-model:open="isCreateOpen"
+    title="New reservation"
     :dismissible="!isSaving"
     :ui="{
       content:
@@ -1485,13 +1268,7 @@ onMounted(() => {
             >
               Create Reservation
             </h2>
-            <p
-              class="mt-1 text-sm text-muted"
-            >
-              Verify the member, select one or
-              more book titles, and set the pickup
-              expiration.
-            </p>
+            
           </div>
 
           <UButton
@@ -1507,7 +1284,7 @@ onMounted(() => {
 
         <div class="mt-6 space-y-6">
           <section
-            class="rounded-2xl border border-default p-5"
+            class="rounded-lg border border-default p-4"
           >
             <div
               class="flex items-center gap-3"
@@ -1546,6 +1323,7 @@ onMounted(() => {
               >
                 <UInput
                   v-model="memberBarcode"
+                  :disabled="isSaving"
                   icon="i-lucide-id-card"
                   placeholder="Member barcode"
                   autocomplete="off"
@@ -1564,7 +1342,7 @@ onMounted(() => {
                     isSaving
                   "
                   title="Scan Member Barcode"
-                  button-label="Scan Member"
+                  button-label="Use camera"
                   ready-description="Place the Student Library Card or Faculty ID barcode inside the guide."
                   processing-label="Verifying member"
                   processing-description="Please wait while the member record and reservation eligibility are checked."
@@ -1578,7 +1356,7 @@ onMounted(() => {
 
                 <UButton
                   type="submit"
-                  label="Verify Member"
+                  label="Find member"
                   icon="i-lucide-user-check"
                   color="primary"
                   :loading="
@@ -1592,10 +1370,7 @@ onMounted(() => {
                 />
               </div>
 
-              <p class="text-xs text-muted">
-                Use a physical scanner, the camera,
-                or enter the member barcode manually.
-              </p>
+
             </form>
 
             <div
@@ -1659,7 +1434,7 @@ onMounted(() => {
           </section>
 
           <section
-            class="rounded-2xl border border-default p-5"
+            class="rounded-lg border border-default p-4"
           >
             <div
               class="flex items-center gap-3"
@@ -1682,9 +1457,7 @@ onMounted(() => {
                 <p
                   class="text-xs text-muted"
                 >
-                  Select one or more titles. A
-                  scanned physical-copy barcode is
-                  matched to its book title.
+                  Select books to reserve.
                 </p>
               </div>
             </div>
@@ -1700,8 +1473,9 @@ onMounted(() => {
               >
                 <UInput
                   v-model="bookSearch"
+                  :disabled="isSaving"
                   icon="i-lucide-search"
-                  placeholder="Title, author, ISBN, or physical book barcode"
+                  placeholder="Title, author or ISBN"
                   :loading="
                     isSearchingBooks ||
                     isLookingUpBookBarcode
@@ -1722,7 +1496,7 @@ onMounted(() => {
                     isSaving
                   "
                   title="Scan Physical Book Barcode"
-                  button-label="Scan Book"
+                  button-label="Use camera"
                   ready-description="Place the physical book control-number or accession-number barcode inside the guide."
                   processing-label="Finding book title"
                   processing-description="Please wait while the physical copy is matched with its book title."
@@ -1736,7 +1510,7 @@ onMounted(() => {
 
                 <UButton
                   type="submit"
-                  label="Search Books"
+                  label="Search"
                   icon="i-lucide-search"
                   color="info"
                   :loading="
@@ -1744,17 +1518,13 @@ onMounted(() => {
                   "
                   :disabled="
                     bookSearch.trim().length < 2 ||
-                    isLookingUpBookBarcode
+                    isLookingUpBookBarcode || isSaving
                   "
                   class="shrink-0"
                 />
               </div>
 
-              <p class="text-xs text-muted">
-                Search by title, author, or ISBN, or
-                scan any physical copy to select its
-                title.
-              </p>
+
             </form>
 
             <div
@@ -1770,20 +1540,7 @@ onMounted(() => {
                   >
                     Selected Books
                   </p>
-                  <p
-                    class="text-xs text-muted"
-                  >
-                    {{
-                      selectedBookCount
-                    }}
-                    {{
-                      selectedBookCount === 1
-                        ? "title"
-                        : "titles"
-                    }}
-                    will receive separate reservation
-                    records.
-                  </p>
+
                 </div>
 
                 <UBadge
@@ -1845,15 +1602,14 @@ onMounted(() => {
                 v-for="book in bookResults"
                 :key="book.documentId"
                 type="button"
-                class="rounded-xl border p-4 text-left transition"
+                class="rounded-lg border p-3 text-left transition-colors motion-reduce:transition-none"
                 :class="
                   isBookSelected(book)
                     ? 'border-success bg-success/5 ring-2 ring-success/20'
                     : 'border-default hover:bg-elevated'
                 "
-                :aria-pressed="
-                  isBookSelected(book)
-                "
+                :aria-pressed="isBookSelected(book)"
+                :disabled="isSaving"
                 @click="
                   toggleReservationBook(
                     book,
@@ -1911,7 +1667,7 @@ onMounted(() => {
           </section>
 
           <section
-            class="rounded-2xl border border-default p-5"
+            class="rounded-lg border border-default p-4"
           >
             <div
               class="flex items-center gap-3"
@@ -1931,12 +1687,7 @@ onMounted(() => {
                 >
                   Pickup Details
                 </h3>
-                <p
-                  class="text-xs text-muted"
-                >
-                  Apply the same expiration and
-                  remarks to all selected titles.
-                </p>
+
               </div>
             </div>
 
@@ -1944,11 +1695,12 @@ onMounted(() => {
               class="mt-4 grid gap-4 sm:grid-cols-2"
             >
               <UFormField
-                label="Expiration date"
+                label="Pickup deadline"
                 required
               >
                 <UInput
                   v-model="expirationDate"
+                  :disabled="isSaving"
                   type="date"
                   icon="i-lucide-calendar-days"
                   class="w-full"
@@ -1961,8 +1713,9 @@ onMounted(() => {
               >
                 <UInput
                   v-model="remarks"
+                  :disabled="isSaving"
                   icon="i-lucide-message-square-text"
-                  placeholder="Pickup or queue note"
+                  placeholder="Optional note"
                   class="w-full"
                 />
               </UFormField>
@@ -1970,6 +1723,12 @@ onMounted(() => {
           </section>
         </div>
 
+        <div v-if="createErrors.length" class="mt-4 rounded-lg border border-error/30 p-3 text-sm" role="alert">
+          <p class="font-medium text-error">Unable to reserve the following books</p>
+          <ul class="mt-2 list-disc space-y-1 pl-5 text-muted">
+            <li v-for="(message, index) in createErrors" :key="index">{{ message }}</li>
+          </ul>
+        </div>
         <div
           class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end"
         >
@@ -1996,3 +1755,11 @@ onMounted(() => {
     </template>
   </UModal>
 </template>
+
+<style scoped>
+@media (min-width: 1280px) {
+  .reservation-row {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(6.5rem, .65fr) minmax(7rem, .7fr) minmax(9.5rem, 1fr);
+  }
+}
+</style>
