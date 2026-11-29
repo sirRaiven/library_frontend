@@ -86,6 +86,7 @@ const navigationItems = computed<NavigationMenuItem[][]>(() => [
     { label: "Library Administration", type: "label" },
     { label: "Library Operations", icon: "i-lucide-chart-no-axes-combined", to: "/admin/operations", active: active("/admin/operations") },
     { label: "Data Management", icon: "i-lucide-database-zap", to: "/admin/data-management", active: active("/admin/data-management") },
+    { label: "Data Integrity", icon: "i-lucide-shield-check", to: "/admin/data-integrity", active: active("/admin/data-integrity") },
     { label: "Library Settings", icon: "i-lucide-settings-2", to: "/admin/settings", active: active("/admin/settings") },
   ],
   [
@@ -136,6 +137,9 @@ function pageInformation() {
   }
   if (path.startsWith("/admin/settings")) {
     return { title: "Library Settings", icon: "i-lucide-settings-2" };
+  }
+  if (path.startsWith("/admin/data-integrity")) {
+    return { title: "Data Integrity", icon: "i-lucide-shield-check" };
   }
   if (path.startsWith("/admin/data-management")) {
     return { title: "Data Management", icon: "i-lucide-database-zap" };

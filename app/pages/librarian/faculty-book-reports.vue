@@ -1,7 +1,13 @@
 <script setup lang="ts">
 import RecordArchiveAction from "~/components/librarian/RecordArchiveAction.vue";
-import { localLibraryReport, type LibrarianExportChoice } from "~/utils/librarian-export-choices";
-import type { FacultyBookReport, FacultyReportStatus } from "~/composables/useFacultyPortal";
+import {
+  localLibraryReport,
+  type LibrarianExportChoice,
+} from "~/utils/librarian-export-choices";
+import type {
+  FacultyBookReport,
+  FacultyReportStatus,
+} from "~/composables/useFacultyPortal";
 
 definePageMeta({
   layout: "librarian",
@@ -20,31 +26,60 @@ const status = ref("All");
 const usageStatus = ref("All");
 const page = ref(1);
 const pagination = reactive({ page: 1, pageSize: 20, pageCount: 1, total: 0 });
-const summary = reactive({ total: 0, submitted: 0, lost: 0, replacementSubmitted: 0, resolved: 0 });
+const summary = reactive({
+  total: 0,
+  submitted: 0,
+  lost: 0,
+  replacementSubmitted: 0,
+  resolved: 0,
+});
 const selected = ref<FacultyBookReport | null>(null);
 const reviewOpen = ref(false);
-const reviewForm = reactive<{ reportStatus: FacultyReportStatus; notes: string }>({
+const reviewForm = reactive<{
+  reportStatus: FacultyReportStatus;
+  notes: string;
+}>({
   reportStatus: "Acknowledged",
   notes: "",
 });
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
-const statusItems = ["All", "Submitted", "Acknowledged", "Replacement Verified", "Resolved", "Cancelled"];
-const usageItems = ["All", "In Use - Good", "In Use - Needs Attention", "Lost - Will Replace", "Replacement Submitted", "Ready for Library Return"];
+const statusItems = [
+  "All",
+  "Submitted",
+  "Acknowledged",
+  "Replacement Verified",
+  "Resolved",
+  "Cancelled",
+];
+const usageItems = [
+  "All",
+  "In Use - Good",
+  "In Use - Needs Attention",
+  "Lost - Will Replace",
+  "Replacement Submitted",
+  "Ready for Library Return",
+];
 const reviewItems = [
   { label: "Acknowledged", value: "Acknowledged" as FacultyReportStatus },
-  { label: "Replacement Verified", value: "Replacement Verified" as FacultyReportStatus },
+  {
+    label: "Replacement Verified",
+    value: "Replacement Verified" as FacultyReportStatus,
+  },
   { label: "Resolved", value: "Resolved" as FacultyReportStatus },
   { label: "Cancelled", value: "Cancelled" as FacultyReportStatus },
 ];
 
 const availableReviewItems = computed(() => {
   if (!selected.value) return reviewItems;
-  if (selected.value.usageStatus === "Replacement Submitted") return reviewItems;
+  if (selected.value.usageStatus === "Replacement Submitted")
+    return reviewItems;
   if (selected.value.usageStatus === "Lost - Will Replace") {
-    return reviewItems.filter(item => ["Acknowledged", "Cancelled"].includes(item.value));
+    return reviewItems.filter((item) =>
+      ["Acknowledged", "Cancelled"].includes(item.value),
+    );
   }
-  return reviewItems.filter(item => item.value !== "Replacement Verified");
+  return reviewItems.filter((item) => item.value !== "Replacement Verified");
 });
 
 function absoluteUrl(value?: string | null) {
@@ -63,7 +98,8 @@ function normalize(record: FacultyBookReport): FacultyBookReport {
           cover: record.book.cover
             ? {
                 ...record.book.cover,
-                url: absoluteUrl(record.book.cover.url) ?? record.book.cover.url,
+                url:
+                  absoluteUrl(record.book.cover.url) ?? record.book.cover.url,
               }
             : null,
         }
@@ -81,7 +117,8 @@ function formatDate(value: string | null | undefined) {
 }
 
 function statusColor(value: string) {
-  if (value === "Resolved" || value === "Replacement Verified") return "success" as const;
+  if (value === "Resolved" || value === "Replacement Verified")
+    return "success" as const;
   if (value === "Cancelled") return "neutral" as const;
   if (value === "Submitted") return "warning" as const;
   return "primary" as const;
@@ -89,7 +126,8 @@ function statusColor(value: string) {
 
 function usageColor(value: string) {
   if (value === "Lost - Will Replace") return "error" as const;
-  if (value === "Replacement Submitted" || value === "In Use - Needs Attention") return "warning" as const;
+  if (value === "Replacement Submitted" || value === "In Use - Needs Attention")
+    return "warning" as const;
   if (value === "In Use - Good") return "success" as const;
   return "primary" as const;
 }
@@ -108,7 +146,8 @@ async function load() {
       query: {
         search: search.value.trim() || undefined,
         status: status.value !== "All" ? status.value : undefined,
-        usageStatus: usageStatus.value !== "All" ? usageStatus.value : undefined,
+        usageStatus:
+          usageStatus.value !== "All" ? usageStatus.value : undefined,
         page: page.value,
         pageSize: pagination.pageSize,
       },
@@ -154,7 +193,8 @@ async function saveReview() {
   ) {
     toast.add({
       title: "Add a closing note",
-      description: "Explain how the report was completed or why it was cancelled.",
+      description:
+        "Explain how the report was completed or why it was cancelled.",
       color: "warning",
       icon: "i-lucide-message-square-warning",
     });
@@ -212,47 +252,124 @@ onBeforeUnmount(() => {
   if (searchTimer) clearTimeout(searchTimer);
 });
 
-const reportChoices: LibrarianExportChoice[] = [{
-  label: "Faculty Book Status Reports",
-  scope: "Includes the reports on this page.",
-  load: () => localLibraryReport(
-    "Faculty Book Status Reports",
-    [{ label: "Reported", format: "datetime" }, "Faculty Member", "Book", "Book Status", "Review Status"],
-    records.value.map(row => [row.reportedAt, row.faculty?.fullName, row.book?.title, row.usageStatus, row.reportStatus]),
-  ),
-}];
+const reportChoices: LibrarianExportChoice[] = [
+  {
+    label: "Faculty Book Status Reports",
+    scope: "Includes the reports on this page.",
+    load: () =>
+      localLibraryReport(
+        "Faculty Book Status Reports",
+        [
+          { label: "Reported", format: "datetime" },
+          "Faculty Member",
+          "Book",
+          "Book Status",
+          "Review Status",
+        ],
+        records.value.map((row) => [
+          row.reportedAt,
+          row.faculty?.fullName,
+          row.book?.title,
+          row.usageStatus,
+          row.reportStatus,
+        ]),
+      ),
+  },
+];
 </script>
 
 <template>
-  <div class="sncbt-page-shell sncbt-staff-page sncbt-specialist-page space-y-6">
+  <div
+    class="sncbt-page-shell sncbt-staff-page sncbt-specialist-page space-y-6"
+  >
     <LibrarianPageHeader
-        :report-choices="reportChoices"
-        :report-disabled="loading"
+      :report-choices="reportChoices"
+      :report-disabled="loading"
       eyebrow="Faculty Accountability"
       title="Faculty Book Reports"
       description="Review Faculty book condition updates, lost-book reports, and replacement submissions."
       icon="i-lucide-clipboard-check"
     >
       <template #actions>
-          <UButton :to="{ path: '/librarian/archive', query: { domain: 'faculty-reports', scope: 'archived' } }" label="View Archive" icon="i-lucide-archive" color="neutral" variant="outline" />
-        <UButton label="Faculty Directory" icon="i-lucide-briefcase-business" to="/librarian/faculty" color="neutral" variant="outline" />
+        <UButton
+          :to="{
+            path: '/librarian/archive',
+            query: { domain: 'faculty-reports', scope: 'archived' },
+          }"
+          label="View Archive"
+          icon="i-lucide-archive"
+          color="neutral"
+          variant="outline"
+        />
+        <UButton
+          label="Faculty Directory"
+          icon="i-lucide-briefcase-business"
+          to="/librarian/faculty"
+          color="neutral"
+          variant="outline"
+        />
       </template>
     </LibrarianPageHeader>
 
-    <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-5" aria-label="Faculty book report summary">
-      <LibrarianMetricCard label="All Reports" :value="summary.total" description="Faculty accountability records" icon="i-lucide-clipboard-list" tone="primary" />
-      <LibrarianMetricCard label="Awaiting Review" :value="summary.submitted" description="Reports waiting for Librarian review" icon="i-lucide-clock-3" tone="warning" />
-      <LibrarianMetricCard label="Lost Books" :value="summary.lost" description="Books reported lost" icon="i-lucide-book-x" tone="error" />
-      <LibrarianMetricCard label="Replacement Submitted" :value="summary.replacementSubmitted" description="Replacement copies awaiting verification" icon="i-lucide-package-check" tone="info" />
-      <LibrarianMetricCard label="Resolved" :value="summary.resolved" description="Completed accountability cases" icon="i-lucide-circle-check-big" tone="success" />
+    <section
+      class="grid gap-4 sm:grid-cols-2 xl:grid-cols-5"
+      aria-label="Faculty book report summary"
+    >
+      <LibrarianMetricCard
+        label="All Reports"
+        :value="summary.total"
+        description="Faculty accountability records"
+        icon="i-lucide-clipboard-list"
+        tone="primary"
+      />
+      <LibrarianMetricCard
+        label="Awaiting Review"
+        :value="summary.submitted"
+        description="Reports waiting for Librarian review"
+        icon="i-lucide-clock-3"
+        tone="warning"
+      />
+      <LibrarianMetricCard
+        label="Lost Books"
+        :value="summary.lost"
+        description="Books reported lost"
+        icon="i-lucide-book-x"
+        tone="error"
+      />
+      <LibrarianMetricCard
+        label="Replacement Submitted"
+        :value="summary.replacementSubmitted"
+        description="Replacement copies awaiting verification"
+        icon="i-lucide-package-check"
+        tone="info"
+      />
+      <LibrarianMetricCard
+        label="Resolved"
+        :value="summary.resolved"
+        description="Completed accountability cases"
+        icon="i-lucide-circle-check-big"
+        tone="success"
+      />
     </section>
 
     <UCard :ui="{ root: 'ring-1 ring-default', body: 'p-4 sm:p-5' }">
       <div class="grid gap-3 lg:grid-cols-[1.5fr_1fr_1fr_auto]">
-        <UInput v-model="search" icon="i-lucide-search" placeholder="Search report, Faculty, book, or copy number" class="w-full" />
+        <UInput
+          v-model="search"
+          icon="i-lucide-search"
+          placeholder="Search report, Faculty, book, or copy number"
+          class="w-full"
+        />
         <USelect v-model="status" :items="statusItems" class="w-full" />
         <USelect v-model="usageStatus" :items="usageItems" class="w-full" />
-        <UButton label="Refresh" icon="i-lucide-refresh-cw" color="neutral" variant="outline" :loading="loading" @click="load" />
+        <UButton
+          label="Refresh"
+          icon="i-lucide-refresh-cw"
+          color="neutral"
+          variant="outline"
+          :loading="loading"
+          @click="load"
+        />
       </div>
     </UCard>
 
@@ -261,77 +378,204 @@ const reportChoices: LibrarianExportChoice[] = [{
     </div>
 
     <section v-else-if="records.length" class="space-y-4">
-      <UCard v-for="record in records" :key="record.documentId" :ui="{ root: 'ring-1 ring-default', body: 'p-5 sm:p-6' }">
+      <UCard
+        v-for="record in records"
+        :key="record.documentId"
+        :ui="{ root: 'ring-1 ring-default', body: 'p-5 sm:p-6' }"
+      >
         <div class="grid gap-5 xl:grid-cols-[1fr_18rem_auto] xl:items-start">
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2">
-              <UBadge :label="record.usageStatus" :color="usageColor(record.usageStatus)" variant="soft" />
-              <UBadge :label="record.reportStatus" :color="statusColor(record.reportStatus)" variant="outline" />
-              <span class="font-mono text-xs text-muted">{{ record.reportNo }}</span>
+              <UBadge
+                :label="record.usageStatus"
+                :color="usageColor(record.usageStatus)"
+                variant="soft"
+              />
+              <UBadge
+                :label="record.reportStatus"
+                :color="statusColor(record.reportStatus)"
+                variant="outline"
+              />
+              <span class="font-mono text-xs text-muted">{{
+                record.reportNo
+              }}</span>
             </div>
-            <h2 class="mt-3 text-lg font-semibold text-highlighted">{{ record.book?.title || 'Borrowed book' }}</h2>
-            <p class="mt-1 text-sm text-muted">{{ record.book?.author || 'Author unavailable' }}</p>
+            <h2 class="mt-3 text-lg font-semibold text-highlighted">
+              {{ record.book?.title || "Borrowed book" }}
+            </h2>
+            <p class="mt-1 text-sm text-muted">
+              {{ record.book?.author || "Author unavailable" }}
+            </p>
             <dl class="mt-4 grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
-              <div><dt class="text-muted">Faculty</dt><dd class="mt-1 font-medium text-highlighted">{{ record.faculty?.fullName || 'Unknown' }}</dd></div>
-              <div><dt class="text-muted">Department</dt><dd class="mt-1 font-medium text-highlighted">{{ record.faculty?.department || 'Not recorded' }}</dd></div>
-              <div><dt class="text-muted">Physical copy</dt><dd class="mt-1 font-medium text-highlighted">{{ record.copy?.controlNumber || record.copy?.accessionNumber || 'Not available' }}</dd></div>
-              <div><dt class="text-muted">Submitted</dt><dd class="mt-1 font-medium text-highlighted">{{ formatDate(record.reportedAt) }}</dd></div>
+              <div>
+                <dt class="text-muted">Faculty</dt>
+                <dd class="mt-1 font-medium text-highlighted">
+                  {{ record.faculty?.fullName || "Unknown" }}
+                </dd>
+              </div>
+              <div>
+                <dt class="text-muted">Department</dt>
+                <dd class="mt-1 font-medium text-highlighted">
+                  {{ record.faculty?.department || "Not recorded" }}
+                </dd>
+              </div>
+              <div>
+                <dt class="text-muted">Physical copy</dt>
+                <dd class="mt-1 font-medium text-highlighted">
+                  {{
+                    record.copy?.controlNumber ||
+                    record.copy?.accessionNumber ||
+                    "Not available"
+                  }}
+                </dd>
+              </div>
+              <div>
+                <dt class="text-muted">Submitted</dt>
+                <dd class="mt-1 font-medium text-highlighted">
+                  {{ formatDate(record.reportedAt) }}
+                </dd>
+              </div>
             </dl>
           </div>
 
           <div class="rounded-2xl border border-default bg-elevated/40 p-4">
-            <p class="text-xs font-semibold uppercase tracking-wide text-muted">Faculty note</p>
-            <p class="mt-2 text-sm leading-6 text-highlighted">{{ record.facultyNotes || 'No additional note.' }}</p>
+            <p class="text-xs font-semibold uppercase tracking-wide text-muted">
+              Faculty note
+            </p>
+            <p class="mt-2 text-sm leading-6 text-highlighted">
+              {{ record.facultyNotes || "No additional note." }}
+            </p>
             <template v-if="record.librarianNotes">
               <div class="my-3 border-t border-default" />
-              <p class="text-xs font-semibold uppercase tracking-wide text-muted">Librarian note</p>
-              <p class="mt-2 text-sm leading-6 text-highlighted">{{ record.librarianNotes }}</p>
+              <p
+                class="text-xs font-semibold uppercase tracking-wide text-muted"
+              >
+                Librarian note
+              </p>
+              <p class="mt-2 text-sm leading-6 text-highlighted">
+                {{ record.librarianNotes }}
+              </p>
             </template>
           </div>
 
           <div class="flex xl:justify-end">
-            <RecordArchiveAction domain="faculty-reports" :document-id="record.documentId" :title="record.reportNo" :eligible="['Resolved', 'Cancelled'].includes(record.reportStatus)" @archived="page !== 1 ? page = 1 : load()" />
-            <UButton label="Review Report" icon="i-lucide-clipboard-pen" class="w-full xl:w-auto" @click="beginReview(record)" />
+            <RecordArchiveAction
+              domain="faculty-reports"
+              :document-id="record.documentId"
+              :title="record.reportNo || 'Faculty book report'"
+              :eligible="
+                ['Resolved', 'Cancelled'].includes(record.reportStatus)
+              "
+              @archived="page !== 1 ? (page = 1) : load()"
+            />
+            <UButton
+              label="Review Report"
+              icon="i-lucide-clipboard-pen"
+              class="w-full xl:w-auto"
+              @click="beginReview(record)"
+            />
           </div>
         </div>
       </UCard>
     </section>
 
-    <UCard v-else :ui="{ root: 'ring-1 ring-default', body: 'p-12 text-center' }">
-      <UIcon name="i-lucide-clipboard-check" class="mx-auto size-12 text-dimmed" />
-      <h2 class="mt-4 text-lg font-semibold text-highlighted">No matching Faculty reports</h2>
-      <p class="mt-2 text-sm text-muted">Reports will appear when a Faculty member updates the condition or replacement status of a borrowed book.</p>
+    <UCard
+      v-else
+      :ui="{ root: 'ring-1 ring-default', body: 'p-12 text-center' }"
+    >
+      <UIcon
+        name="i-lucide-clipboard-check"
+        class="mx-auto size-12 text-dimmed"
+      />
+      <h2 class="mt-4 text-lg font-semibold text-highlighted">
+        No matching Faculty reports
+      </h2>
+      <p class="mt-2 text-sm text-muted">
+        Reports will appear when a Faculty member updates the condition or
+        replacement status of a borrowed book.
+      </p>
     </UCard>
 
     <div v-if="pagination.pageCount > 1" class="flex justify-center">
-      <UPagination v-model:page="page" :total="pagination.total" :items-per-page="pagination.pageSize" />
+      <UPagination
+        v-model:page="page"
+        :total="pagination.total"
+        :items-per-page="pagination.pageSize"
+      />
     </div>
 
-    <UModal v-model:open="reviewOpen" :dismissible="!reviewing" :ui="{ content: 'sm:max-w-2xl' }">
+    <UModal
+      v-model:open="reviewOpen"
+      :dismissible="!reviewing"
+      :ui="{ content: 'sm:max-w-2xl' }"
+    >
       <template #content>
         <div v-if="selected" class="bg-default">
           <div class="border-b border-default p-6">
             <div class="flex items-start justify-between gap-4">
               <div>
-                <UBadge :label="selected.usageStatus" :color="usageColor(selected.usageStatus)" variant="soft" />
-                <h2 class="mt-3 text-xl font-bold text-highlighted">Review {{ selected.reportNo }}</h2>
-                <p class="mt-1 text-sm text-muted">{{ selected.faculty?.fullName }} · {{ selected.book?.title }}</p>
+                <UBadge
+                  :label="selected.usageStatus"
+                  :color="usageColor(selected.usageStatus)"
+                  variant="soft"
+                />
+                <h2 class="mt-3 text-xl font-bold text-highlighted">
+                  Review {{ selected.reportNo }}
+                </h2>
+                <p class="mt-1 text-sm text-muted">
+                  {{ selected.faculty?.fullName }} · {{ selected.book?.title }}
+                </p>
               </div>
-              <UButton icon="i-lucide-x" color="neutral" variant="ghost" square aria-label="Close Faculty report review" :disabled="reviewing" @click="() => { reviewOpen = false; }" />
+              <UButton
+                icon="i-lucide-x"
+                color="neutral"
+                variant="ghost"
+                square
+                aria-label="Close Faculty report review"
+                :disabled="reviewing"
+                @click="
+                  () => {
+                    reviewOpen = false;
+                  }
+                "
+              />
             </div>
           </div>
 
           <div class="space-y-5 p-6">
             <div class="rounded-2xl border border-default bg-elevated/40 p-4">
-              <p class="text-xs font-semibold uppercase tracking-wide text-muted">Faculty explanation</p>
-              <p class="mt-2 text-sm leading-6 text-highlighted">{{ selected.facultyNotes || 'No explanation was provided.' }}</p>
+              <p
+                class="text-xs font-semibold uppercase tracking-wide text-muted"
+              >
+                Faculty explanation
+              </p>
+              <p class="mt-2 text-sm leading-6 text-highlighted">
+                {{ selected.facultyNotes || "No explanation was provided." }}
+              </p>
             </div>
 
             <UFormField label="Review status" required>
-              <USelect v-model="reviewForm.reportStatus" :items="availableReviewItems" value-key="value" label-key="label" class="w-full" />
+              <USelect
+                v-model="reviewForm.reportStatus"
+                :items="availableReviewItems"
+                value-key="value"
+                label-key="label"
+                class="w-full"
+              />
             </UFormField>
-            <UFormField label="Librarian note" :required="['Resolved', 'Cancelled'].includes(reviewForm.reportStatus)" hint="Explain the verification, replacement, or next action">
-              <UTextarea v-model="reviewForm.notes" :rows="4" class="w-full" placeholder="Example: Replacement copy received, inspected, and registered as a new physical copy." />
+            <UFormField
+              label="Librarian note"
+              :required="
+                ['Resolved', 'Cancelled'].includes(reviewForm.reportStatus)
+              "
+              hint="Explain the verification, replacement, or next action"
+            >
+              <UTextarea
+                v-model="reviewForm.notes"
+                :rows="4"
+                class="w-full"
+                placeholder="Example: Replacement copy received, inspected, and registered as a new physical copy."
+              />
             </UFormField>
 
             <UAlert
@@ -341,10 +585,20 @@ const reportChoices: LibrarianExportChoice[] = [{
               icon="i-lucide-package-check"
               color="success"
               variant="soft"
-              :actions="[{ label: 'Open Book Copies', to: '/librarian/books/copies', color: 'neutral', variant: 'outline' }]"
+              :actions="[
+                {
+                  label: 'Open Book Copies',
+                  to: '/librarian/books/copies',
+                  color: 'neutral',
+                  variant: 'outline',
+                },
+              ]"
             />
             <UAlert
-              v-else-if="reviewForm.reportStatus === 'Resolved' && selected.usageStatus === 'Replacement Submitted'"
+              v-else-if="
+                reviewForm.reportStatus === 'Resolved' &&
+                selected.usageStatus === 'Replacement Submitted'
+              "
               title="This closes the Faculty replacement responsibility"
               description="Use Resolved only after the new physical copy has been accepted and registered. The borrowing record will become Replaced, while the original copy remains Lost."
               icon="i-lucide-circle-check-big"
@@ -353,9 +607,26 @@ const reportChoices: LibrarianExportChoice[] = [{
             />
           </div>
 
-          <div class="flex flex-col-reverse gap-2 border-t border-default p-6 sm:flex-row sm:justify-end">
-            <UButton label="Cancel" color="neutral" variant="outline" :disabled="reviewing" @click="() => { reviewOpen = false; }" />
-            <UButton label="Save Review" icon="i-lucide-save" :loading="reviewing" @click="saveReview" />
+          <div
+            class="flex flex-col-reverse gap-2 border-t border-default p-6 sm:flex-row sm:justify-end"
+          >
+            <UButton
+              label="Cancel"
+              color="neutral"
+              variant="outline"
+              :disabled="reviewing"
+              @click="
+                () => {
+                  reviewOpen = false;
+                }
+              "
+            />
+            <UButton
+              label="Save Review"
+              icon="i-lucide-save"
+              :loading="reviewing"
+              @click="saveReview"
+            />
           </div>
         </div>
       </template>
