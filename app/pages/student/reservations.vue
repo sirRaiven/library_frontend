@@ -519,7 +519,7 @@ onMounted(async () => {
             />
           </div>
           <p class="text-xs text-muted">
-            Search activity is recorded only after submission. Individual keystrokes are not collected.
+            Search is applied when you submit your filters.
           </p>
         </form>
 

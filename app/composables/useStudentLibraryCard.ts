@@ -1,4 +1,3 @@
-import { appLogger } from "~/utils/app-logger";
 
 import type {
   LibraryCardDesign,
@@ -80,7 +79,6 @@ export interface StudentLibraryCardData {
   usageNotice: string[];
 }
 
-type LibraryCardActivity = "download" | "print";
 
 function statusCode(error: unknown): number | undefined {
   const value = error as {
@@ -147,23 +145,6 @@ export function useStudentLibraryCard() {
     }
   }
 
-  async function recordActivity(action: LibraryCardActivity) {
-    try {
-      await auth.authFetch(
-        "/api/student-portal/library-card/activity",
-        {
-          method: "POST",
-          headers: requestHeaders(),
-          body: {
-            data: { action },
-          },
-        },
-      );
-    } catch (caught) {
-      if (await handleUnauthorized(caught)) return;
-      appLogger.warn("Unable to record Library Card activity.", caught);
-    }
-  }
 
   function reset() {
     card.value = null;
@@ -175,7 +156,6 @@ export function useStudentLibraryCard() {
     loading,
     error,
     load,
-    recordActivity,
     reset,
   };
 }

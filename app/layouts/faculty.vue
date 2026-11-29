@@ -175,19 +175,11 @@ onMounted(async () => {
 
   try {
     await monitoring.start();
-    await monitoring.recordPageView(route.path, pageTitle.value);
   } catch (error) {
     appLogger.warn("Unable to initialize Faculty portal monitoring.", error);
   }
 });
 
-watch(
-  () => route.fullPath,
-  async () => {
-    await nextTick();
-    void monitoring.recordPageView(route.path, pageTitle.value);
-  },
-);
 </script>
 
 <template>

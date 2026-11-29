@@ -24,7 +24,6 @@ const allowedCategories: PortalHistoryCategory[] = [
   "reservation",
   "fine",
   "visit",
-  "account",
 ];
 const allowedScopes: PortalHistoryScope[] = ["all", "mine"];
 const allowedSorts: PortalHistorySort[] = ["newest", "oldest"];
@@ -69,7 +68,6 @@ const categoryItems = [
   { label: "Reservations", value: "reservation" },
   { label: "Fines and Payments", value: "fine" },
   { label: "Library Visits", value: "visit" },
-  { label: "My Account Activity", value: "account" },
 ];
 
 const scopeItems = [

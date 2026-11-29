@@ -53,7 +53,6 @@ export function usePortalMonitoring() {
   const data = useState<PortalMonitoringSession | null>("portal-monitoring-session-data", () => null);
   const starting = useState<boolean>("portal-monitoring-starting", () => false);
   const error = useState<string>("portal-monitoring-error", () => "");
-  const lastPageRecord = useState<string>("portal-monitoring-last-page", () => "");
 
   const supported = computed(() =>
     auth.isStudent.value ||
@@ -104,25 +103,6 @@ export function usePortalMonitoring() {
   }
 
 
-  async function recordPageView(route: string, title: string) {
-    if (!import.meta.client || !supported.value || maintenance.enabled.value || !route) return;
-    const signature = `${sessionKey.value ?? "none"}:${route}`;
-    if (lastPageRecord.value === signature) return;
-    lastPageRecord.value = signature;
-    try {
-      await auth.authFetch("/api/system-monitoring/activity/page-view", {
-        method: "POST",
-        body: {
-          route,
-          title,
-          sessionKey: sessionKey.value,
-          deviceKey: ensureDeviceKey(),
-        },
-      });
-    } catch (caught) {
-      appLogger.warn("Unable to record the portal page activity.", caught);
-    }
-  }
 
   async function end() {
     const key = sessionKey.value;
@@ -138,7 +118,6 @@ export function usePortalMonitoring() {
     } finally {
       sessionKey.value = null;
       data.value = null;
-      lastPageRecord.value = "";
     }
   }
 
@@ -150,7 +129,6 @@ export function usePortalMonitoring() {
     error,
     supported,
     start,
-    recordPageView,
     end,
   };
 }

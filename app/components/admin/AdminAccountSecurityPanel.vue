@@ -221,7 +221,7 @@ onMounted(loadSecurity);
         <div>
           <h2 class="text-lg font-bold text-highlighted">Account Security and Sessions</h2>
           <p class="mt-1 text-sm text-muted">
-            Review sign-in sessions, recognized devices, and recent authentication activity.
+            Review sign-in sessions and recognized devices.
           </p>
         </div>
         <div class="flex flex-wrap gap-2">
@@ -288,13 +288,6 @@ onMounted(loadSecurity);
           :description="formatDate(security.summary.lastSuccessfulLoginAt)"
           icon="i-lucide-log-in"
           tone="success"
-        />
-        <AdminMetricCard
-          label="Failed Sign-ins"
-          :value="security.summary.failedLoginCount30Days"
-          :description="security.summary.lastFailedLoginAt ? `Last: ${formatDate(security.summary.lastFailedLoginAt)}` : 'No failed sign-in recorded in the available activity history.'"
-          icon="i-lucide-shield-alert"
-          :tone="security.summary.failedLoginCount30Days ? 'warning' : 'neutral'"
         />
       </div>
 
@@ -403,31 +396,6 @@ onMounted(loadSecurity);
         </section>
       </div>
 
-      <section class="mt-6 rounded-2xl border border-default p-4 sm:p-5">
-        <div>
-          <h3 class="font-bold text-highlighted">Recent Security Activity</h3>
-          <p class="mt-1 text-xs text-muted">Authentication, account, and security events recorded for this account.</p>
-        </div>
-        <div v-if="security.recentSecurityActivity.length" class="mt-4 divide-y divide-default">
-          <div
-            v-for="activity in security.recentSecurityActivity.slice(0, 8)"
-            :key="activity.id"
-            class="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between"
-          >
-            <div class="min-w-0">
-              <div class="flex flex-wrap items-center gap-2">
-                <p class="font-medium text-highlighted">{{ activity.description }}</p>
-                <AdminStatusBadge :label="activity.outcome" />
-              </div>
-              <p class="mt-1 text-xs text-muted">{{ activity.eventCode }} · {{ activity.category }}</p>
-            </div>
-            <p class="shrink-0 text-xs text-muted">{{ formatDate(activity.occurredAt) }}</p>
-          </div>
-        </div>
-        <p v-else class="mt-4 rounded-xl border border-dashed border-default px-5 py-8 text-center text-sm text-muted">
-          No recent authentication or security activity is available for this account.
-        </p>
-      </section>
     </template>
   </UCard>
 

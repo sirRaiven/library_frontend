@@ -75,7 +75,7 @@ export interface AdminAccountSecurityData {
     blockedDevices: number;
     lastSuccessfulLoginAt: string | null;
     lastFailedLoginAt: string | null;
-    failedLoginCount30Days: number;
+    failedLoginCount30Days: number | null;
   };
   authenticationSessions: AdminAuthenticationSession[];
   trackedSessions: AdminTrackedSession[];
@@ -105,7 +105,7 @@ function emptySecurity(userId = 0): AdminAccountSecurityData {
       blockedDevices: 0,
       lastSuccessfulLoginAt: null,
       lastFailedLoginAt: null,
-      failedLoginCount30Days: 0,
+      failedLoginCount30Days: null,
     },
     authenticationSessions: [],
     trackedSessions: [],
@@ -141,7 +141,7 @@ function normalizeSecurity(value: unknown, userId = 0): AdminAccountSecurityData
       blockedDevices: Number(summary.blockedDevices || 0),
       lastSuccessfulLoginAt: summary.lastSuccessfulLoginAt || null,
       lastFailedLoginAt: summary.lastFailedLoginAt || null,
-      failedLoginCount30Days: Number(summary.failedLoginCount30Days || 0),
+      failedLoginCount30Days: summary.failedLoginCount30Days == null ? null : Number(summary.failedLoginCount30Days),
     },
     authenticationSessions: Array.isArray(input.authenticationSessions)
       ? input.authenticationSessions.map((session: any) => ({

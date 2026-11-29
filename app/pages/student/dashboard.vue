@@ -312,7 +312,7 @@ onMounted(refresh);
             Your Library overview
           </h1>
           <p class="mt-2 max-w-2xl text-sm leading-6 text-muted sm:text-base">
-            Keep track of your borrowed books, reservations, Library Card, and account activity from one place.
+            Keep track of your borrowed books, reservations, Library Card, and library transactions from one place.
           </p>
 
           <div class="mt-5 flex flex-wrap gap-2">

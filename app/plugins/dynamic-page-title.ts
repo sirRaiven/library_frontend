@@ -70,7 +70,6 @@ const PAGE_TITLE_RULES: PageTitleRule[] = [
   { pattern: /^\/(?:student|faculty)\/reservations\/?$/, title: "My Reservations" },
   { pattern: /^\/admin\/dashboard\/?$/, title: "Dashboard" },
   { pattern: /^\/admin\/accounts-review\/?$/, title: "Account Review" },
-  { pattern: /^\/admin\/activity\/?$/, title: "Activity Log" },
   { pattern: /^\/admin\/sessions\/?$/, title: "Sessions" },
   { pattern: /^\/admin\/devices\/?$/, title: "Devices" },
   { pattern: /^\/admin\/monitoring-reports\/?$/, title: "Reports" },

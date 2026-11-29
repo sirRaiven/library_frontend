@@ -72,7 +72,6 @@ interface StudentBookResponse {
   data: StudentBookRecord;
 }
 
-type CollectionActivity = "view" | "search" | undefined;
 
 function defaultFilters(): StudentBookFilters {
   return {
@@ -190,7 +189,6 @@ export function useStudentBooks() {
 
   async function loadBooks(
     nextFilters: Partial<StudentBookFilters> = {},
-    activity?: CollectionActivity,
   ): Promise<StudentBookRecord[]> {
     filters.value = {
       ...filters.value,
@@ -214,7 +212,6 @@ export function useStudentBooks() {
             sort: filters.value.sort,
             page: filters.value.page,
             pageSize: filters.value.pageSize,
-            activity,
           },
         },
       );

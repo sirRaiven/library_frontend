@@ -492,7 +492,6 @@ onMounted(async () => {
 
   try {
     await monitoring.start();
-    await monitoring.recordPageView(route.path, pageTitle.value);
   } catch (error) {
     appLogger.warn("Unable to initialize Librarian portal monitoring.", error);
   }
@@ -503,13 +502,6 @@ onBeforeUnmount(() => {
   notificationCenter.stopPolling();
 });
 
-watch(
-  () => route.fullPath,
-  async () => {
-    await nextTick();
-    void monitoring.recordPageView(route.path, pageTitle.value);
-  },
-);
 </script>
 
 <template>

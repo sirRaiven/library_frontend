@@ -1,7 +1,7 @@
 export interface AdminMonitoringSummary {
   generatedAt: string;
-  activityToday: number;
-  failedOrDeniedToday: number;
+  activityToday: number | null;
+  failedOrDeniedToday: number | null;
   activeAuthenticationSessions: number;
   activeTrackedSessions: number;
   suspiciousTrackedSessions: number;
@@ -22,8 +22,8 @@ export interface AdminUserMonitoringSummary {
   account: MonitoringAccount;
   profileType: "Student" | "Faculty" | "Librarian" | "Administrator" | string;
   accountStatus: "Active" | "Blocked" | "Unconfirmed" | string;
-  activityThirtyDays: number;
-  failedOrDeniedThirtyDays: number;
+  activityThirtyDays: number | null;
+  failedOrDeniedThirtyDays: number | null;
   activeAuthenticationSessions: number;
   activeTrackedSessions: number;
   knownDevices: number;
@@ -88,8 +88,6 @@ export interface AdminDeviceRecord {
 }
 
 export type AdminMonitoringReportType =
-  | "login-history"
-  | "failed-access"
   | "active-session-register"
   | "device-register"
   | "session-revocations"
@@ -150,12 +148,6 @@ export function useAdminMonitoring() {
     return response.data;
   }
 
-  async function activity(filters: Record<string, unknown>) {
-    return await auth.authFetch<PagedResponse<AdminActivityRecord>>(
-      "/api/admin-monitoring/activity",
-      { query: queryObject(filters) },
-    );
-  }
 
   async function sessions(filters: Record<string, unknown>) {
     return await auth.authFetch<PagedResponse<AdminSessionRecord>>(
@@ -215,7 +207,6 @@ export function useAdminMonitoring() {
   return {
     summary,
     userSummary,
-    activity,
     sessions,
     devices,
     report,

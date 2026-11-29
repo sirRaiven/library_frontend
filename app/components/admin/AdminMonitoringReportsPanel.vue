@@ -10,7 +10,7 @@ const usersApi = useAdminUsers();
 const auth = useAuth();
 const toast = useToast();
 
-const reportType = ref<AdminMonitoringReportType>("login-history");
+const reportType = ref<AdminMonitoringReportType>("active-session-register");
 const profileType = ref("All");
 const selectedUserId = ref(0);
 const accountSearch = ref("");
@@ -25,8 +25,6 @@ const dateFrom = ref(thirtyDaysAgo.toISOString().slice(0, 10));
 const dateTo = ref(today.toISOString().slice(0, 10));
 
 const reportItems = [
-  { label: "User Login History", value: "login-history" },
-  { label: "Failed and Denied Access", value: "failed-access" },
   { label: "Active Session Register", value: "active-session-register" },
   { label: "User Device Register", value: "device-register" },
   { label: "Session Revocation Report", value: "session-revocations" },
@@ -44,12 +42,6 @@ const userItems = ref<Array<{ label: string; value: number }>>([
 ]);
 
 const selectedReportDescription = computed(() => {
-  if (reportType.value === "login-history") {
-    return "Successful portal sign-ins, sign-outs, and blocked-device access attempts.";
-  }
-  if (reportType.value === "failed-access") {
-    return "Failed or denied activities that may require administrative review.";
-  }
   if (reportType.value === "active-session-register") {
     return "Current sign-in sessions and active portal sessions.";
   }

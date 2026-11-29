@@ -1,7 +1,7 @@
 <script setup lang="ts">
 const props = defineProps<{
   userId: number;
-  active: "overview" | "activity" | "sessions" | "devices";
+  active: "overview" | "sessions" | "devices";
 }>();
 
 const items = computed(() => [
@@ -10,12 +10,6 @@ const items = computed(() => [
     label: "Overview",
     icon: "i-lucide-user-round-cog",
     to: `/admin/users/${props.userId}`,
-  },
-  {
-    key: "activity" as const,
-    label: "Activity",
-    icon: "i-lucide-activity",
-    to: `/admin/users/${props.userId}/activity`,
   },
   {
     key: "sessions" as const,
@@ -34,7 +28,7 @@ const items = computed(() => [
 
 <template>
   <UCard :ui="{ body: 'p-2 sm:p-2' }">
-    <nav class="grid gap-2 sm:grid-cols-2 xl:grid-cols-4" aria-label="User monitoring sections">
+    <nav class="grid gap-2 sm:grid-cols-2 xl:grid-cols-3" aria-label="User monitoring sections">
       <UButton
         v-for="item in items"
         :key="item.key"

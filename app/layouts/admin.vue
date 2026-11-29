@@ -104,7 +104,6 @@ const navigationItems = computed<NavigationMenuItem[][]>(() => [
   ],
   [
     { label: "System & Security", type: "label" },
-    { label: "Activity Log", icon: "i-lucide-activity", to: "/admin/activity", active: active("/admin/activity") },
     { label: "Sessions", icon: "i-lucide-monitor-dot", to: "/admin/sessions", active: active("/admin/sessions") },
     { label: "Devices", icon: "i-lucide-monitor-smartphone", to: "/admin/devices", active: active("/admin/devices") },
     { label: "System & Maintenance", icon: "i-lucide-server-cog", to: "/admin/system-health", active: active("/admin/system-health") },
@@ -114,9 +113,6 @@ const navigationItems = computed<NavigationMenuItem[][]>(() => [
 function pageInformation() {
   const path = route.path;
 
-  if (/^\/admin\/users\/[^/]+\/activity/.test(path)) {
-    return { title: "Account Activity", icon: "i-lucide-activity" };
-  }
   if (/^\/admin\/users\/[^/]+\/sessions/.test(path)) {
     return { title: "Account Sessions", icon: "i-lucide-monitor-dot" };
   }
@@ -155,9 +151,6 @@ function pageInformation() {
   }
   if (path.startsWith("/admin/reports")) {
     return { title: "Reports", icon: "i-lucide-file-chart-column-increasing" };
-  }
-  if (path.startsWith("/admin/activity")) {
-    return { title: "Activity Log", icon: "i-lucide-activity" };
   }
   if (path.startsWith("/admin/sessions")) {
     return { title: "Sessions", icon: "i-lucide-monitor-dot" };
@@ -235,7 +228,6 @@ onMounted(async () => {
   await auth.initialize();
   try {
     await monitoring.start();
-    await monitoring.recordPageView(route.path, pageTitle.value);
   } catch (error) {
     appLogger.warn("Unable to initialize Administrator portal monitoring.", error);
   }
@@ -245,13 +237,6 @@ onMounted(async () => {
 onBeforeUnmount(() => {
 });
 
-watch(
-  () => route.fullPath,
-  async () => {
-    await nextTick();
-    void monitoring.recordPageView(route.path, pageTitle.value);
-  },
-);
 </script>
 
 <template>

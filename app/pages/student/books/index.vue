@@ -96,9 +96,9 @@ async function syncRoute() {
   await router.replace({ query });
 }
 
-async function load(activity?: "view" | "search") {
+async function load() {
   try {
-    await collection.loadBooks(currentFilters(), activity);
+    await collection.loadBooks(currentFilters());
     page.value = collection.pagination.value.page;
   } catch (error) {
     toast.add({
@@ -113,7 +113,7 @@ async function load(activity?: "view" | "search") {
 async function submitSearch() {
   page.value = 1;
   await syncRoute();
-  await load("search");
+  await load();
 }
 
 async function clearFilters() {
@@ -124,7 +124,7 @@ async function clearFilters() {
   page.value = 1;
   collection.resetFilters();
   await syncRoute();
-  await load("search");
+  await load();
 }
 
 watch(page, async (value, previous) => {
