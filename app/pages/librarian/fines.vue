@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { localLibraryReport, type LibrarianExportChoice } from "~/utils/librarian-export-choices";
-import AppFilterBar from "~/components/shared/AppFilterBar.vue";
+import { calendarCells, monthBounds, moveCalendarMonth, overlaps, periodTone } from "~/utils/no-fine-calendar";
 import AppRecordCard from "~/components/shared/AppRecordCard.vue";
 import AppResponsiveDataView from "~/components/shared/AppResponsiveDataView.vue";
 import AppStatusBadge from "~/components/shared/AppStatusBadge.vue";
@@ -10,7 +10,6 @@ import type { FineCalendarEntry, FineCalendarInput, LibraryFineRecord } from "~/
 definePageMeta({ layout: "librarian", title: "Fines and Payments" });
 
 const finesApi = useLibraryFines();
-const librarySettings = useLibrarySettings();
 const auth = useAuth();
 const toast = useToast();
 
@@ -39,7 +38,7 @@ const summary = reactive({ unpaid: 0, paid: 0, cardReplacements: 0, outstandingA
 const paymentOpen = ref(false);
 const waiverOpen = ref(false);
 const selectedFine = ref<LibraryFineRecord | null>(null);
-const payment = reactive({ orNumber: "", paymentDate: new Date().toISOString().slice(0, 10), notes: "" });
+const payment = reactive({ orNumber: "", paymentDate: getPhilippineDateKey(), notes: "" });
 const paymentOrChecking = ref(false);
 const paymentOrAvailable = ref<boolean | null>(null);
 const paymentOrMessage = ref("");
@@ -57,9 +56,8 @@ const editingCalendar = ref<FineCalendarEntry | null>(null);
 const calendarForm = reactive({
   title: "",
   type: "School Event" as FineCalendarInput["type"],
-  startDate: new Date().toISOString().slice(0, 10),
-  endDate: new Date().toISOString().slice(0, 10),
-  resumeDate: "",
+  startDate: getPhilippineDateKey(),
+  endDate: getPhilippineDateKey(),
   reason: "",
 });
 
@@ -68,14 +66,6 @@ const fineColumns: TableColumn<LibraryFineRecord>[] = [
   { id: "member", header: "Library Member" },
   { id: "amount", header: "Amount" },
   { id: "payment", header: "Payment" },
-  { id: "actions", header: "Actions" },
-];
-
-const calendarColumns: TableColumn<FineCalendarEntry>[] = [
-  { id: "event", header: "Holiday / No-Fine Period" },
-  { id: "dates", header: "Dates" },
-  { id: "resume", header: "Fine Handling" },
-  { id: "status", header: "Status" },
   { id: "actions", header: "Actions" },
 ];
 
@@ -105,13 +95,6 @@ const calendarTypes: FineCalendarInput["type"][] = [
 
 const todayKey = ref(getPhilippineDateKey());
 
-const automaticHolidayCount = computed(() => calendar.value.filter((entry) => entry.automatic && entry.status === "Active").length);
-const regularHolidayCount = computed(() => calendar.value.filter((entry) => entry.type === "Regular Holiday" && entry.status === "Active").length);
-const specialNonWorkingCount = computed(() => calendar.value.filter((entry) => entry.type === "Special Non-Working Day" && entry.status === "Active").length);
-const specialWorkingCount = computed(() => calendar.value.filter((entry) => entry.type === "Special Working Day" && entry.status === "Active").length);
-const schoolAddedCount = computed(() => calendar.value.filter((entry) => !entry.automatic && entry.status === "Active").length);
-const upcomingNoFineCount = computed(() => calendar.value.filter((entry) => entry.status === "Active" && entry.affectsFines && entry.endDate >= todayKey.value).length);
-
 const sortedCalendar = computed(() => [...calendar.value].sort(compareCalendarEntries));
 
 const filteredCalendar = computed(() => {
@@ -136,7 +119,51 @@ const filteredCalendar = computed(() => {
   });
 });
 
-const nextNoFineDay = computed(() => sortedCalendar.value.find((entry) => entry.status === "Active" && entry.affectsFines && entry.endDate >= todayKey.value) ?? null);
+const calendarMode = ref<"month" | "list">("month");
+const calendarMonth = ref(Number(todayKey.value.slice(5, 7)));
+const selectedDay = ref("");
+const monthItems = Array.from({ length: 12 }, (_, index) => ({ label: new Intl.DateTimeFormat("en-PH", { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2026, index, 1))), value: index + 1 }));
+const visibleMonth = computed(() => monthBounds(Number(calendarYear.value), calendarMonth.value));
+const monthEntries = computed(() => filteredCalendar.value.filter(entry => overlaps(entry, visibleMonth.value.start, visibleMonth.value.end)).sort((a, b) => a.startDate.localeCompare(b.startDate) || a.title.localeCompare(b.title)));
+const monthCells = computed(() => calendarCells(Number(calendarYear.value), calendarMonth.value).map(cell => ({ ...cell, entries: cell.key ? monthEntries.value.filter(entry => overlaps(entry, cell.key)) : [] })));
+const visibleEntries = computed(() => calendarMode.value === "list" ? filteredCalendar.value : selectedDay.value ? monthEntries.value.filter(entry => overlaps(entry, selectedDay.value)) : monthEntries.value);
+const monthLabel = computed(() => `${monthItems[calendarMonth.value - 1]?.label ?? ""} ${calendarYear.value}`);
+const listHeading = computed(() => calendarMode.value === "list" ? `All dates in ${calendarYear.value}` : selectedDay.value ? dateLabel(selectedDay.value) : monthLabel.value);
+const calendarError = ref("");
+const fineError = ref("");
+const calendarLoadedYear = ref("");
+let calendarRequest = 0;
+let finesRequest = 0;
+
+function navigateMonth(delta: number) {
+  const next = moveCalendarMonth(Number(calendarYear.value), calendarMonth.value, delta);
+  if (!calendarYearItems.includes(String(next.year))) return;
+  calendarYear.value = String(next.year);
+  calendarMonth.value = next.month;
+}
+function goToToday() {
+  todayKey.value = getPhilippineDateKey();
+  calendarYear.value = todayKey.value.slice(0, 4);
+  calendarMonth.value = Number(todayKey.value.slice(5, 7));
+  selectedDay.value = todayKey.value;
+}
+function selectCalendarDay(day: string) {
+  selectedDay.value = selectedDay.value === day ? "" : day;
+}
+function addCalendarDay() {
+  const date = (calendarMode.value === "month" ? selectedDay.value : "") || (todayKey.value.startsWith(visibleMonth.value.start.slice(0, 7)) ? todayKey.value : visibleMonth.value.start);
+  openCalendar();
+  calendarForm.startDate = date;
+  calendarForm.endDate = date;
+}
+function calendarActions(entry: FineCalendarEntry) {
+  if (entry.status === "Removed") return [{ label: "Restore", icon: "i-lucide-rotate-ccw", disabled: saving.value, onSelect: () => restoreCalendar(entry) }];
+  return [
+    ...(!entry.automatic && entry.status === "Active" ? [{ label: "Edit", icon: "i-lucide-pencil", disabled: saving.value, onSelect: () => openCalendar(entry) }, { label: "Cancel period", icon: "i-lucide-calendar-x", disabled: saving.value, onSelect: () => openCancelCalendar(entry) }] : []),
+    ...(!entry.automatic && entry.status === "Cancelled" ? [{ label: "Edit and reactivate", icon: "i-lucide-pencil", disabled: saving.value, onSelect: () => openCalendar(entry) }] : []),
+    { label: "Remove", icon: "i-lucide-trash-2", color: "error" as const, disabled: saving.value, onSelect: () => openRemoveCalendar(entry) },
+  ];
+}
 
 const hasCalendarFilters = computed(() =>
   Boolean(calendarSearch.value.trim())
@@ -192,21 +219,6 @@ function compareCalendarEntries(a: FineCalendarEntry, b: FineCalendarEntry) {
   return dateNumber(a.startDate) - dateNumber(b.startDate);
 }
 
-function calendarDateHint(entry: FineCalendarEntry) {
-  const timing = calendarTiming(entry);
-  if (timing === "Current") return "Happening today";
-
-  if (timing === "Upcoming") {
-    const days = dateNumber(entry.startDate) - dateNumber(todayKey.value);
-    if (days === 1) return "Tomorrow";
-    return `In ${days} days`;
-  }
-
-  const days = dateNumber(todayKey.value) - dateNumber(entry.endDate);
-  if (days === 1) return "Ended yesterday";
-  return `Ended ${days} days ago`;
-}
-
 function clearCalendarFilters() {
   calendarSearch.value = "";
   calendarSource.value = "All entries";
@@ -235,15 +247,11 @@ function statusColor(value: string) {
   return "error";
 }
 
-function shiftDate(value: string, days: number) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return "";
-  const date = new Date(`${value}T00:00:00.000Z`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
-}
 
 async function loadFines() {
+  const request = ++finesRequest;
   loading.value = true;
+  fineError.value = "";
   try {
     const response = await finesApi.list({
       search: search.value.trim(),
@@ -252,24 +260,31 @@ async function loadFines() {
       page: page.value,
       pageSize,
     });
+    if (request !== finesRequest) return;
     records.value = response.data;
     Object.assign(pagination, response.meta.pagination);
     Object.assign(summary, response.meta.summary);
   } catch (error) {
-    toast.add({ title: "Unable to load fines", description: auth.getErrorMessage(error), color: "error", icon: "i-lucide-circle-alert" });
+    if (request === finesRequest) fineError.value = "Could not load fine records. Please try again.";
   } finally {
-    loading.value = false;
+    if (request === finesRequest) loading.value = false;
   }
 }
 
 async function loadCalendar() {
+  const request = ++calendarRequest;
+  const year = calendarYear.value;
   calendarLoading.value = true;
+  calendarError.value = "";
   try {
-    calendar.value = await finesApi.listCalendar({ year: calendarYear.value });
-  } catch (error) {
-    toast.add({ title: "Unable to load no-fine days", description: auth.getErrorMessage(error), color: "error", icon: "i-lucide-circle-alert" });
+    const entries = await finesApi.listCalendar({ year });
+    if (request !== calendarRequest || year !== calendarYear.value) return;
+    calendar.value = entries;
+    calendarLoadedYear.value = year;
+  } catch {
+    if (request === calendarRequest) calendarError.value = "Could not load the calendar. Please try again.";
   } finally {
-    calendarLoading.value = false;
+    if (request === calendarRequest) calendarLoading.value = false;
   }
 }
 
@@ -293,23 +308,11 @@ async function syncPhilippineHolidays() {
       return;
     }
 
-    const counts = result.classificationCounts;
-    const countDetails = counts
-      ? `${counts.regularHolidays} regular, ${counts.specialNonWorkingDays} special non-working, and ${counts.specialWorkingDays} special working day(s).`
-      : `${result.total ?? 0} official holiday date(s).`;
-
-    toast.add({
-      title: result.repairedIncompleteCalendar
-        ? "Holiday calendar repaired"
-        : "Holiday calendar refreshed",
-      description: `${countDetails} The official ${year} calendar is ready.${result.removed ? ` ${result.removed} outdated date(s) were removed.` : ""}`,
-      color: "success",
-      icon: "i-lucide-calendar-check",
-    });
+    toast.add({ title: "Holidays refreshed", color: "success", icon: "i-lucide-calendar-check" });
     await loadCalendar();
   } catch (error) {
     toast.add({
-      title: "Holiday synchronization failed",
+      title: "Unable to refresh holidays",
       description: auth.getErrorMessage(error),
       color: "error",
       icon: "i-lucide-cloud-alert",
@@ -327,7 +330,7 @@ function resetPaymentOrValidation() {
 function openPayment(record: LibraryFineRecord) {
   selectedFine.value = record;
   payment.orNumber = "";
-  payment.paymentDate = new Date().toISOString().slice(0, 10);
+  payment.paymentDate = getPhilippineDateKey();
   payment.notes = "";
   resetPaymentOrValidation();
   paymentOpen.value = true;
@@ -346,7 +349,7 @@ async function checkPaymentOrNumber() {
     payment.orNumber = result.orNumber;
     paymentOrAvailable.value = result.available;
     paymentOrMessage.value = result.available
-      ? "OR number is available and has not been recorded yet."
+      ? "Receipt number available."
       : `This OR number is already recorded${result.existingFineNo ? ` under ${result.existingFineNo}` : ""}. Use the actual cashier receipt for this payment.`;
     return result;
   } catch (error) {
@@ -409,8 +412,8 @@ async function waiveFine() {
 
 function resetCalendarForm() {
   editingCalendar.value = null;
-  const today = new Date().toISOString().slice(0, 10);
-  Object.assign(calendarForm, { title: "", type: "School Event", startDate: today, endDate: today, resumeDate: "", reason: "" });
+  const today = getPhilippineDateKey();
+  Object.assign(calendarForm, { title: "", type: "School Event", startDate: today, endDate: today, reason: "" });
 }
 
 function openCalendar(record?: FineCalendarEntry) {
@@ -423,7 +426,6 @@ function openCalendar(record?: FineCalendarEntry) {
       type: record.type,
       startDate: record.startDate,
       endDate: record.endDate,
-      resumeDate: record.resumeDate,
       reason: record.reason,
     });
   }
@@ -431,7 +433,7 @@ function openCalendar(record?: FineCalendarEntry) {
 }
 
 async function saveCalendar() {
-  if (!calendarForm.title.trim() || !calendarForm.startDate || !calendarForm.endDate) return;
+  if (!calendarForm.title.trim() || !calendarForm.startDate || !calendarForm.endDate || calendarForm.endDate < calendarForm.startDate || saving.value) return;
   saving.value = true;
   try {
     const input = {
@@ -439,7 +441,6 @@ async function saveCalendar() {
       type: calendarForm.type,
       startDate: calendarForm.startDate,
       endDate: calendarForm.endDate,
-      resumeDate: calendarForm.resumeDate || undefined,
       reason: calendarForm.reason.trim(),
     };
     if (editingCalendar.value) {
@@ -448,6 +449,12 @@ async function saveCalendar() {
       await finesApi.createCalendar(input);
     }
     calendarOpen.value = false;
+    if (calendarYearItems.includes(calendarForm.startDate.slice(0, 4))) {
+      calendarYear.value = calendarForm.startDate.slice(0, 4);
+      calendarMonth.value = Number(calendarForm.startDate.slice(5, 7));
+      await nextTick();
+      selectedDay.value = calendarForm.startDate;
+    }
     toast.add({ title: editingCalendar.value ? "No-fine period updated" : "No-fine period added", description: "Overdue-fine counting will skip the configured dates.", color: "success", icon: "i-lucide-calendar-check" });
     await loadCalendar();
   } catch (error) {
@@ -495,7 +502,7 @@ async function confirmRemoveCalendar() {
     removeCalendarOpen.value = false;
     toast.add({
       title: "Calendar entry removed",
-      description: "The entry will no longer affect fine calculations. It can be restored from the Removed filter.",
+      description: "You can restore it from the Removed filter.",
       color: "success",
       icon: "i-lucide-trash-2",
     });
@@ -523,25 +530,24 @@ async function restoreCalendar(record: FineCalendarEntry) {
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
 watch(search, () => {
   clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => { page.value = 1; void loadFines(); }, 350);
+  searchTimer = setTimeout(() => { if (page.value !== 1) page.value = 1; else void loadFines(); }, 350);
 });
-watch([status, type], () => { page.value = 1; void loadFines(); });
+watch([status, type], () => { clearTimeout(searchTimer); if (page.value !== 1) page.value = 1; else void loadFines(); });
 watch(page, () => void loadFines());
-watch(() => calendarForm.resumeDate, (value) => {
-  if (value) calendarForm.endDate = shiftDate(value, -1);
-});
-watch(activeView, (value) => { if (value === "calendar") void loadCalendar(); });
-watch(calendarYear, () => { if (activeView.value === "calendar") void loadCalendar(); });
 
-onMounted(() => { void Promise.all([loadFines(), loadCalendar(), librarySettings.load(true)]); });
+watch(activeView, (value) => { if (value === "calendar" && calendarLoadedYear.value !== calendarYear.value) void loadCalendar(); });
+watch([calendarYear, calendarMonth], () => { selectedDay.value = ""; }, { flush: "sync" });
+watch(calendarYear, () => { if (activeView.value === "calendar" && !saving.value) void loadCalendar(); });
+onBeforeUnmount(() => { clearTimeout(searchTimer); ++calendarRequest; ++finesRequest; });
+onMounted(() => { void loadFines(); });
 
 const calendarReport: LibrarianExportChoice = {
   label: "No-Fine Calendar",
-  scope: "Includes the calendar entries matching the current calendar filters.",
+  scope: "Includes dates matching the current calendar view and filters.",
   load: () => localLibraryReport(
     "No-Fine Calendar",
     ["Event", "Type", { label: "From", format: "date" }, { label: "To", format: "date" }, "Status"],
-    filteredCalendar.value.map(row => [row.title, row.type, row.startDate, row.endDate, row.status]),
+    visibleEntries.value.map(row => [row.title, row.type, row.startDate, row.endDate, row.status]),
   ),
 };
 </script>
@@ -551,58 +557,45 @@ const calendarReport: LibrarianExportChoice = {
     <div class="sncbt-staff-content mx-auto max-w-[1500px] space-y-6 mb-12">
       <LibrarianPageHeader
         :report-choices="activeView === 'calendar' ? [calendarReport] : []"
-        :report-disabled="activeView === 'calendar' && calendarLoading"
-        eyebrow="Fines & Payments"
-        :title="activeView === 'calendar' ? 'No-Fine Days' : 'Fines & Cashier Payments'"
-        :description="activeView === 'calendar'
-          ? 'Review official holidays and Library-approved no-fine dates used when calculating overdue charges.'
-          : 'Review fines, verify Cashier Official Receipts, and process Library Card replacement charges.'"
+        :report-disabled="activeView === 'calendar' && (calendarLoading || !!calendarError || calendarLoadedYear !== calendarYear)"
+        :title="activeView === 'calendar' ? 'No-Fine Days' : 'Fines & Payments'"
         :icon="activeView === 'calendar' ? 'i-lucide-calendar-off' : 'i-lucide-receipt-text'"
       >
         <template #actions>
           <div class="inline-flex w-full rounded-xl border border-default bg-elevated p-1 sm:w-auto">
-            <UButton class="flex-1 sm:flex-none" label="Fines & Payments" icon="i-lucide-philippine-peso" :variant="activeView === 'payments' ? 'solid' : 'ghost'" :color="activeView === 'payments' ? 'primary' : 'neutral'" @click="() => { activeView = 'payments'; }" />
-            <UButton class="flex-1 sm:flex-none" label="No-Fine Days" icon="i-lucide-calendar-off" :variant="activeView === 'calendar' ? 'solid' : 'ghost'" :color="activeView === 'calendar' ? 'primary' : 'neutral'" @click="() => { activeView = 'calendar'; }" />
+            <UButton class="flex-1 sm:flex-none" :aria-pressed="activeView === 'payments'" label="Fines & Payments" icon="i-lucide-philippine-peso" :variant="activeView === 'payments' ? 'solid' : 'ghost'" :color="activeView === 'payments' ? 'primary' : 'neutral'" @click="() => { activeView = 'payments'; }" />
+            <UButton class="flex-1 sm:flex-none" :aria-pressed="activeView === 'calendar'" label="No-Fine Days" icon="i-lucide-calendar-off" :variant="activeView === 'calendar' ? 'solid' : 'ghost'" :color="activeView === 'calendar' ? 'primary' : 'neutral'" @click="() => { activeView = 'calendar'; }" />
           </div>
         </template>
       </LibrarianPageHeader>
 
       <template v-if="activeView === 'payments'">
-        <UAlert
-          color="info"
-          variant="soft"
-          icon="i-lucide-info"
-          title="Cashier payment verification"
-          :description="`Current policy: ${money(librarySettings.settings.value.fines.overdueFinePerDay || 10)} per chargeable school day and ${money(librarySettings.settings.value.membership.libraryCardReplacementFee || 50)} for a Library Card replacement. Students and Faculty pay at the Cashier; the Librarian records the Official Receipt before a fine is marked Paid.`"
-        />
-
-        <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Fine and payment summary">
-          <LibrarianMetricCard label="Unpaid Fines" :value="summary.unpaid" description="Fine records still awaiting payment" icon="i-lucide-receipt-text" tone="warning" />
-          <LibrarianMetricCard label="Outstanding Amount" :value="money(summary.outstandingAmount)" description="Current unpaid assessed amount" icon="i-lucide-philippine-peso" tone="error" />
-          <LibrarianMetricCard label="Paid and Verified" :value="summary.paid" description="Payments verified using an Official Receipt" icon="i-lucide-badge-check" tone="success" />
-          <LibrarianMetricCard label="Card Replacements" :value="summary.cardReplacements" description="Recorded Library Card replacement charges" icon="i-lucide-id-card" tone="info" />
-        </section>
-
+        <UCard :ui="{ body: 'p-4 sm:p-5' }">
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div><p class="text-xs text-muted">Outstanding amount</p><p class="text-2xl font-semibold tabular-nums text-highlighted">{{ loading || fineError ? '—' : money(summary.outstandingAmount) }}</p></div>
+            <p class="text-sm text-muted">Payments are made at the Cashier. Verify the official receipt here.</p>
+          </div>
+        </UCard>
         <UCard>
           <template #header>
-            <AppFilterBar :title="`Fine Records · ${pagination.total}`">
-              <template #search>
-                <UInput v-model="search" icon="i-lucide-search" placeholder="Search fine, Student, OR, book, or reference" aria-label="Search fine records" class="w-full" />
-              </template>
-              <template #filters>
-                <div class="grid gap-2 sm:grid-cols-2">
-                  <USelect v-model="status" :items="statusItems" aria-label="Fine payment status" />
-                  <USelect v-model="type" :items="typeItems" aria-label="Fine type" />
+            <div class="space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="font-semibold text-highlighted">Fine records</h2>
+                <div class="flex flex-wrap gap-1" role="group" aria-label="Payment status">
+                  <UButton v-for="item in ['Unpaid', 'Paid', 'All']" :key="item" :label="item === 'All' ? 'All records' : loading || fineError ? item : item === 'Unpaid' ? `Unpaid (${summary.unpaid})` : `Paid (${summary.paid})`" :aria-pressed="status === item" :color="status === item ? 'primary' : 'neutral'" :variant="status === item ? 'soft' : 'ghost'" @click="status = item" />
                 </div>
-              </template>
-              <template #actions>
-                <UButton label="Refresh" icon="i-lucide-refresh-cw" color="neutral" variant="outline" :loading="loading" @click="loadFines" />
-              </template>
-            </AppFilterBar>
+              </div>
+              <div class="grid items-end gap-2 md:grid-cols-[minmax(0,1fr)_minmax(8rem,12rem)_minmax(10rem,14rem)_auto]">
+                <UFormField label="Search"><UInput v-model="search" icon="i-lucide-search" placeholder="Member, book or receipt" class="w-full" /></UFormField>
+                <UFormField label="Status"><USelect v-model="status" :items="statusItems" class="w-full" /></UFormField>
+                <UFormField label="Fine type"><USelect v-model="type" :items="typeItems" class="w-full" /></UFormField>
+                <UButton icon="i-lucide-refresh-cw" label="Refresh" color="neutral" variant="outline" :loading="loading" @click="loadFines" />
+              </div>
+            </div>
           </template>
-
-          <div v-if="loading" class="space-y-3"><USkeleton v-for="i in 5" :key="i" class="h-16 w-full" /></div>
-          <div v-else-if="records.length === 0" class="py-16 text-center"><UIcon name="i-lucide-receipt" class="mx-auto size-10 text-dimmed" /><h3 class="mt-3 font-semibold">No fine records found</h3></div>
+          <div v-if="loading" class="space-y-3" aria-label="Loading fine records"><USkeleton v-for="i in 5" :key="i" class="h-12 w-full" /></div>
+          <UAlert v-else-if="fineError" color="error" variant="soft" :title="fineError" :actions="[{ label: 'Try again', onClick: loadFines }]" />
+          <div v-else-if="records.length === 0" class="py-9 text-center"><UIcon name="i-lucide-receipt" class="mx-auto size-7 text-dimmed" /><h3 class="mt-2 font-semibold">{{ status === 'Unpaid' && !search && type === 'All' ? 'No unpaid fines' : 'No matching records' }}</h3><UButton v-if="status !== 'All' || search || type !== 'All'" label="Show all records" variant="link" @click="() => { search = ''; status = 'All'; type = 'All'; }" /></div>
           <AppResponsiveDataView v-else mobile-label="Fine records" desktop-label="Fine records table">
           <template #mobile>
             <div class="sncbt-mobile-record-list">
@@ -631,7 +624,7 @@ const calendarReport: LibrarianExportChoice = {
                     square
                     :aria-label="`View Student Record for ${fine.member.fullName}`"
                   />
-                  <UButton v-if="fine.status === 'Unpaid'" icon="i-lucide-badge-check" color="primary" variant="ghost" square aria-label="Verify Official Receipt" @click="openPayment(fine)" />
+                  <UButton v-if="fine.status === 'Unpaid'" icon="i-lucide-badge-check" color="primary" variant="ghost" square aria-label="Verify payment" @click="openPayment(fine)" />
                   <UButton v-if="fine.status === 'Unpaid'" icon="i-lucide-scale" color="neutral" variant="ghost" square aria-label="Waive fine" @click="openWaiver(fine)" />
                 </template>
               </AppRecordCard>
@@ -669,7 +662,7 @@ const calendarReport: LibrarianExportChoice = {
                               variant="ghost"
                               :aria-label="`View Student Record for ${row.original.member.fullName}`"
                             />
-                            <UButton v-if="row.original.status === 'Unpaid'" label="Verify OR" icon="i-lucide-badge-check" size="sm" color="primary" @click="openPayment(row.original)" />
+                            <UButton v-if="row.original.status === 'Unpaid'" label="Verify payment" icon="i-lucide-badge-check" size="sm" color="primary" @click="openPayment(row.original)" />
                             <UButton v-if="row.original.status === 'Unpaid'" label="Waive" icon="i-lucide-scale" size="sm" color="neutral" variant="outline" @click="openWaiver(row.original)" />
                           </div>
                         </template>
@@ -681,241 +674,96 @@ const calendarReport: LibrarianExportChoice = {
       </template>
 
       <template v-else>
-        <UAlert
-          color="info"
-          variant="soft"
-          icon="i-lucide-calendar-heart"
-          title="How the holiday calendar works"
-          description="Regular holidays, special non-working days, and approved school dates pause overdue-fine counting. Special working days are displayed for reference, but fines continue normally."
-        />
-
-        <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="No-fine calendar summary">
-          <LibrarianMetricCard
-            label="Next No-Fine Day"
-            :value="nextNoFineDay ? dateLabel(nextNoFineDay.startDate) : 'None scheduled'"
-            :description="nextNoFineDay?.title || 'No upcoming no-fine period is scheduled'"
-            icon="i-lucide-calendar-clock"
-            tone="primary"
-          />
-          <LibrarianMetricCard label="Upcoming or Ongoing" :value="upcomingNoFineCount" description="Active dates from today onward" icon="i-lucide-calendar-check-2" tone="success" />
-          <LibrarianMetricCard label="Official Holiday Dates" :value="automaticHolidayCount" :description="`${regularHolidayCount} regular · ${specialNonWorkingCount} special non-working · ${specialWorkingCount} special working`" icon="i-lucide-flag" tone="warning" />
-          <LibrarianMetricCard label="School-Added Dates" :value="schoolAddedCount" description="Events, suspensions, and closures" icon="i-lucide-school" tone="info" />
-        </section>
-
         <UCard>
           <template #header>
-            <div class="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-              <div>
-                <h2 class="text-lg font-semibold text-highlighted">Holiday and No-Fine Calendar</h2>
-                <p class="mt-1 text-sm text-muted">Official 2026 holidays follow Proclamation No. 1006 and the separate Eid proclamations. Nearest dates appear first.</p>
+            <div class="space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h2 class="font-semibold text-highlighted">Holiday calendar</h2>
+                  <div class="flex gap-1" role="group" aria-label="Calendar view">
+                    <UButton label="Calendar" icon="i-lucide-calendar-days" :aria-pressed="calendarMode === 'month'" :variant="calendarMode === 'month' ? 'soft' : 'ghost'" :color="calendarMode === 'month' ? 'primary' : 'neutral'" @click="calendarMode = 'month'" />
+                    <UButton label="List" icon="i-lucide-list" :aria-pressed="calendarMode === 'list'" :variant="calendarMode === 'list' ? 'soft' : 'ghost'" :color="calendarMode === 'list' ? 'primary' : 'neutral'" @click="calendarMode = 'list'" />
+                  </div>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <UButton label="Refresh holidays" icon="i-lucide-refresh-cw" color="neutral" variant="outline" :loading="holidaySyncing" :disabled="calendarLoading || saving" @click="syncPhilippineHolidays" />
+                  <UButton label="Add no-fine day" icon="i-lucide-plus" :disabled="saving" @click="addCalendarDay" />
+                </div>
               </div>
               <div class="flex flex-wrap items-center gap-2">
-                <USelect v-model="calendarYear" :items="calendarYearItems" class="w-32" aria-label="Calendar year" />
-                <UButton
-                  label="Refresh Holidays"
-                  icon="i-lucide-refresh-cw"
-                  color="neutral"
-                  variant="outline"
-                  :loading="holidaySyncing"
-                  @click="syncPhilippineHolidays"
-                />
-                <UButton label="Add No-Fine Day" icon="i-lucide-plus" color="primary" @click="openCalendar()" />
+                <UButton v-if="calendarMode === 'month'" icon="i-lucide-chevron-left" aria-label="Previous month" color="neutral" variant="outline" :disabled="calendarMonth === 1 && calendarYear === calendarYearItems[0]" @click="navigateMonth(-1)" />
+                <USelect v-if="calendarMode === 'month'" v-model="calendarMonth" :items="monthItems" aria-label="Month" class="w-32" />
+                <USelect v-model="calendarYear" :items="calendarYearItems" aria-label="Year" class="w-24" />
+                <UButton v-if="calendarMode === 'month'" icon="i-lucide-chevron-right" aria-label="Next month" color="neutral" variant="outline" :disabled="calendarMonth === 12 && calendarYear === calendarYearItems[calendarYearItems.length - 1]" @click="navigateMonth(1)" />
+                <UButton label="Today" color="neutral" variant="outline" @click="goToToday" />
+                <div class="min-w-40 flex-1"><UInput v-model="calendarSearch" icon="i-lucide-search" placeholder="Find holiday or event" aria-label="Find holiday or event" class="w-full" /></div>
+                <USelect v-model="calendarStatus" :items="calendarStatusItems" aria-label="Entry status" />
+              </div>
+              <details class="text-sm">
+                <summary class="cursor-pointer text-muted">More filters<span v-if="hasCalendarFilters"> · applied</span></summary>
+                <div class="mt-2 grid gap-2 sm:grid-cols-3">
+                  <UFormField label="Source"><USelect v-model="calendarSource" :items="calendarSourceItems" class="w-full" /></UFormField>
+                  <UFormField label="Type"><USelect v-model="calendarClassification" :items="calendarClassificationItems" class="w-full" /></UFormField>
+                  <UFormField label="Date range"><USelect v-model="calendarDateView" :items="calendarDateViewItems" class="w-full" /></UFormField>
+                </div>
+              </details>
+              <div v-if="hasCalendarFilters" class="flex items-center gap-2 text-xs text-muted">Showing matching dates only. <UButton label="Reset filters" size="xs" variant="link" @click="clearCalendarFilters" /></div>
+            </div>
+          </template>
+          <div v-if="calendarLoading" class="space-y-3" aria-label="Loading calendar"><USkeleton class="h-10 w-full" /><USkeleton class="h-64 w-full" /></div>
+          <UAlert v-else-if="calendarError" color="error" variant="soft" :title="calendarError" :actions="[{ label: 'Try again', onClick: loadCalendar }]" />
+          <div v-else-if="calendarLoadedYear === calendarYear" class="space-y-5">
+            <div v-if="calendarMode === 'month'" class="space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="text-lg font-semibold text-highlighted" aria-live="polite">{{ monthLabel }}</h3>
+                <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+                  <span class="flex items-center gap-1.5"><span class="size-2 rounded-full bg-success" /> No fines</span>
+                  <span class="flex items-center gap-1.5"><span class="size-2 rounded-full bg-warning" /> Fines continue</span>
+                  <span v-if="calendarStatus !== 'Active'" class="flex items-center gap-1.5"><span class="size-2 rounded-full bg-neutral-400" /> Inactive</span>
+                </div>
+              </div>
+              <div class="fine-month-grid rounded-lg border border-default overflow-hidden" role="group" :aria-label="`Calendar for ${monthLabel}`">
+                <div v-for="day in ['Sun','Mon','Tue','Wed','Thu','Fri','Sat']" :key="day" class="bg-elevated px-1 py-2 text-center text-xs font-medium text-muted">{{ day }}</div>
+                <template v-for="cell in monthCells" :key="cell.index">
+                  <div v-if="!cell.key" class="fine-day fine-day-empty bg-elevated/40" aria-hidden="true" />
+                  <button v-else type="button" class="fine-day text-left hover:bg-elevated focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2" :class="{ 'fine-selected': selectedDay === cell.key }" :aria-pressed="selectedDay === cell.key" :aria-current="cell.key === todayKey ? 'date' : undefined" :aria-label="`${dateLabel(cell.key)}${cell.entries.length ? ', ' + cell.entries.map(entry => entry.title + ' (' + (periodTone(entry) === 'paused' ? 'no fines' : periodTone(entry) === 'working' ? 'fines continue' : 'inactive') + ')').join(', ') : ', no listed events'}`" @click="selectCalendarDay(cell.key)">
+                    <span class="fine-day-number" :class="{ 'fine-today': cell.key === todayKey }">{{ cell.day }}</span>
+                    <span v-for="entry in cell.entries.slice(0, 2)" :key="entry.documentId" class="fine-event" :data-tone="periodTone(entry)"><span class="fine-event-dot" /><span class="fine-event-name">{{ entry.title }}</span></span>
+                    <span v-if="cell.entries.length > 2" class="text-xs text-muted">+{{ cell.entries.length - 2 }}</span>
+                  </button>
+                </template>
+              </div>
+              <p class="text-xs text-muted">Select a date to see its details. Weekends follow the existing school-day fine rules.</p>
+            </div>
+            <div class="rounded-lg border border-default">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-default px-4 py-3">
+                <div><h3 class="font-semibold text-highlighted">{{ listHeading }}</h3><p class="text-xs text-muted">{{ visibleEntries.length }} {{ visibleEntries.length === 1 ? 'entry' : 'entries' }}</p></div>
+                <UButton v-if="selectedDay && calendarMode === 'month'" label="Show month" size="sm" color="neutral" variant="outline" @click="selectedDay = ''" />
+              </div>
+              <div v-if="!visibleEntries.length" class="px-4 py-7 text-center text-sm text-muted">{{ hasCalendarFilters ? 'No matching dates.' : 'No events scheduled for this view.' }}</div>
+              <div v-for="entry in visibleEntries" :key="entry.documentId" class="flex flex-wrap items-start justify-between gap-3 border-b border-default px-4 py-3 last:border-b-0 sm:items-center">
+                <div class="min-w-0 flex-1 basis-40">
+                  <p class="break-words font-medium text-highlighted">{{ entry.title }}</p>
+                  <p class="mt-1 text-xs text-muted">{{ dateLabel(entry.startDate) }}<span v-if="entry.endDate !== entry.startDate"> – {{ dateLabel(entry.endDate) }}</span> · {{ entry.type }}</p>
+                  <p v-if="entry.reason && (!entry.automatic || entry.status === 'Removed')" class="mt-1 break-words text-xs text-muted">{{ entry.reason }}</p>
+                </div>
+                <div class="min-w-28 text-sm">
+                  <p :class="entry.status !== 'Active' ? 'text-muted' : entry.affectsFines ? 'text-success' : 'text-warning'">{{ entry.status !== 'Active' ? entry.status : entry.affectsFines ? 'No fines' : 'Fines continue' }}</p>
+                  <p v-if="entry.status === 'Active' && entry.affectsFines" class="text-xs text-muted">Resumes {{ dateLabel(entry.resumeDate) }}</p>
+                </div>
+                <UDropdownMenu :items="calendarActions(entry)"><UButton icon="i-lucide-ellipsis" variant="ghost" color="neutral" :aria-label="`Actions for ${entry.title}`" :disabled="saving" /></UDropdownMenu>
               </div>
             </div>
-          </template>
-
-          <div class="mb-5 rounded-2xl border border-default bg-elevated/50 p-4">
-            <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_13rem_14rem_14rem_12rem]">
-              <UInput
-                v-model="calendarSearch"
-                icon="i-lucide-search"
-                placeholder="Search holiday or school event"
-                aria-label="Search holiday and no-fine calendar"
-              />
-              <USelect v-model="calendarSource" :items="calendarSourceItems" aria-label="Entry source" />
-              <USelect v-model="calendarClassification" :items="calendarClassificationItems" aria-label="Holiday or event type" />
-              <USelect v-model="calendarDateView" :items="calendarDateViewItems" aria-label="Date filter" />
-              <USelect v-model="calendarStatus" :items="calendarStatusItems" aria-label="Status filter" />
-            </div>
-            <div class="mt-3 flex flex-col gap-2 text-sm sm:flex-row sm:items-center sm:justify-between">
-              <p class="text-muted">Showing {{ filteredCalendar.length }} of {{ calendar.length }} scheduled date(s)</p>
-              <UButton
-                v-if="hasCalendarFilters"
-                label="Clear Filters"
-                icon="i-lucide-filter-x"
-                size="sm"
-                color="neutral"
-                variant="ghost"
-                @click="clearCalendarFilters"
-              />
-            </div>
           </div>
-
-          <div v-if="calendarLoading" class="space-y-3">
-            <USkeleton v-for="i in 5" :key="i" class="h-16 w-full" />
-          </div>
-
-          <div v-else-if="filteredCalendar.length === 0" class="py-14 text-center">
-            <div class="mx-auto flex size-14 items-center justify-center rounded-2xl bg-elevated text-dimmed">
-              <UIcon name="i-lucide-calendar-search" class="size-7" />
-            </div>
-            <h3 class="mt-4 font-semibold text-highlighted">No matching holiday or no-fine dates</h3>
-            <p class="mx-auto mt-1 max-w-md text-sm text-muted">
-              {{ calendar.length ? 'Try changing or clearing the filters.' : `Refresh the ${calendarYear} holidays or add a school-specific date.` }}
-            </p>
-            <UButton
-              v-if="calendar.length && hasCalendarFilters"
-              label="Clear Filters"
-              icon="i-lucide-filter-x"
-              class="mt-4"
-              color="neutral"
-              variant="outline"
-              @click="clearCalendarFilters"
-            />
-          </div>
-
-          <AppResponsiveDataView v-else mobile-label="No-fine calendar" desktop-label="No-fine calendar table">
-          <template #mobile>
-            <div class="sncbt-mobile-record-list">
-              <AppRecordCard
-                v-for="entry in filteredCalendar"
-                :key="entry.documentId"
-                :title="entry.title"
-                :subtitle="`${dateLabel(entry.startDate)}${entry.endDate !== entry.startDate ? ` to ${dateLabel(entry.endDate)}` : ''}`"
-              >
-                <template #status>
-                  <AppStatusBadge :label="entry.status" :tone="entry.status === 'Active' ? 'success' : entry.status === 'Removed' ? 'error' : 'warning'" />
-                </template>
-                <template #meta>
-                  <span>{{ entry.automatic ? 'Official Holiday' : 'School-Added' }} · {{ entry.type }}</span>
-                  <span>{{ calendarDateHint(entry) }}</span>
-                  <span v-if="entry.status === 'Active' && entry.affectsFines">Fine counting resumes {{ dateLabel(entry.resumeDate) }}</span>
-                  <span v-else-if="entry.status === 'Active'">Fines continue</span>
-                </template>
-                <template #actions>
-                  <UButton v-if="entry.status === 'Removed'" icon="i-lucide-rotate-ccw" color="primary" variant="ghost" square aria-label="Restore no-fine period" :loading="saving" @click="restoreCalendar(entry)" />
-                  <UDropdownMenu v-else :items="[
-                    ...(!entry.automatic ? [{ label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => openCalendar(entry) }] : []),
-                    ...(!entry.automatic && entry.status === 'Active' ? [{ label: 'Cancel', icon: 'i-lucide-x', onSelect: () => openCancelCalendar(entry) }] : []),
-                    { label: 'Remove', icon: 'i-lucide-trash-2', color: 'error', onSelect: () => openRemoveCalendar(entry) }
-                  ]">
-                    <UButton icon="i-lucide-ellipsis" color="neutral" variant="ghost" square aria-label="No-fine period actions" />
-                  </UDropdownMenu>
-                </template>
-              </AppRecordCard>
-            </div>
-          </template>
-          <template #desktop>
-            <UTable :data="filteredCalendar" :columns="calendarColumns">
-                        <template #event-cell="{ row }">
-                          <div class="min-w-56">
-                            <p class="font-semibold text-highlighted">{{ row.original.title }}</p>
-                            <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
-                              <UBadge :color="row.original.automatic ? 'primary' : 'neutral'" variant="soft">
-                                {{ row.original.automatic ? 'Official Holiday' : 'School-Added' }}
-                              </UBadge>
-                              <UBadge
-                                :color="row.original.type === 'Special Working Day' ? 'warning' : 'neutral'"
-                                variant="subtle"
-                              >
-                                {{ row.original.type }}
-                              </UBadge>
-                            </div>
-                            <p
-                              v-if="row.original.reason && (!row.original.automatic || row.original.status === 'Removed')"
-                              class="mt-2 max-w-lg text-xs text-muted"
-                            >
-                              {{ row.original.reason }}
-                            </p>
-                          </div>
-                        </template>
-            
-                        <template #dates-cell="{ row }">
-                          <p class="font-medium text-highlighted">{{ dateLabel(row.original.startDate) }}</p>
-                          <p v-if="row.original.endDate !== row.original.startDate" class="text-xs text-muted">
-                            to {{ dateLabel(row.original.endDate) }}
-                          </p>
-                          <p
-                            class="mt-1 text-xs font-medium"
-                            :class="calendarTiming(row.original) === 'Current' ? 'text-success' : 'text-muted'"
-                          >
-                            {{ calendarDateHint(row.original) }}
-                          </p>
-                        </template>
-            
-                        <template #resume-cell="{ row }">
-                          <template v-if="row.original.status !== 'Active'">
-                            <p class="font-medium text-muted">Not applied</p>
-                            <p class="mt-1 text-xs text-muted">This entry does not affect fines</p>
-                          </template>
-                          <template v-else-if="!row.original.affectsFines">
-                            <p class="font-medium text-warning">Fines continue</p>
-                            <p class="mt-1 text-xs text-muted">Official special working day</p>
-                          </template>
-                          <template v-else>
-                            <p class="font-medium text-highlighted">{{ dateLabel(row.original.resumeDate) }}</p>
-                            <p class="mt-1 text-xs text-muted">Fine counting resumes</p>
-                          </template>
-                        </template>
-            
-                        <template #status-cell="{ row }">
-                          <UBadge :color="statusColor(row.original.status)" variant="soft">{{ row.original.status }}</UBadge>
-                        </template>
-            
-                        <template #actions-cell="{ row }">
-                          <div class="flex flex-wrap gap-2">
-                            <UButton
-                              v-if="row.original.status === 'Removed'"
-                              label="Restore"
-                              icon="i-lucide-rotate-ccw"
-                              size="sm"
-                              color="primary"
-                              variant="outline"
-                              :loading="saving"
-                              @click="restoreCalendar(row.original)"
-                            />
-                            <template v-else>
-                              <UButton
-                                v-if="!row.original.automatic"
-                                label="Edit"
-                                icon="i-lucide-pencil"
-                                size="sm"
-                                color="neutral"
-                                variant="outline"
-                                @click="openCalendar(row.original)"
-                              />
-                              <UButton
-                                v-if="!row.original.automatic && row.original.status === 'Active'"
-                                label="Cancel"
-                                icon="i-lucide-x"
-                                size="sm"
-                                color="warning"
-                                variant="ghost"
-                                @click="openCancelCalendar(row.original)"
-                              />
-                              <UButton
-                                label="Remove"
-                                icon="i-lucide-trash-2"
-                                size="sm"
-                                color="error"
-                                variant="ghost"
-                                @click="openRemoveCalendar(row.original)"
-                              />
-                            </template>
-                          </div>
-                        </template>
-                      </UTable>
-          </template>
-        </AppResponsiveDataView>
         </UCard>
       </template>
     </div>
 
-    <UModal v-model:open="paymentOpen" :ui="{ content: 'sm:max-w-lg' }"><template #content><div class="space-y-5 bg-default p-6"><div><h2 class="text-xl font-bold">Verify Cashier Payment</h2><p class="mt-1 text-sm text-muted">Record the Official Receipt before marking {{ selectedFine?.fineNo }} as Paid.</p></div><UAlert color="warning" variant="soft" icon="i-lucide-receipt-text" :title="selectedFine ? money(selectedFine.amount) : ''" description="Compare the OR with the Student or Faculty record before confirming." /><UFormField label="Official Receipt (OR) Number" required><UInput v-model="payment.orNumber" maxlength="120" autocomplete="off" spellcheck="false" placeholder="Enter unique cashier OR number" @update:model-value="resetPaymentOrValidation" @blur="checkPaymentOrNumber" /><p v-if="paymentOrChecking" class="mt-1 text-xs text-muted">Checking OR number…</p><p v-else-if="paymentOrMessage" class="mt-1 text-xs" :class="paymentOrAvailable === false ? 'text-error' : paymentOrAvailable === true ? 'text-success' : 'text-muted'">{{ paymentOrMessage }}</p></UFormField><UFormField label="Payment Date" required><UInput v-model="payment.paymentDate" type="date" /></UFormField><UFormField label="Verification Notes" hint="Optional"><UTextarea v-model="payment.notes" :rows="3" /></UFormField><div class="flex justify-end gap-2"><UButton label="Cancel" color="neutral" variant="ghost" @click="() => { paymentOpen = false; }" /><UButton label="Verify Payment" icon="i-lucide-badge-check" color="primary" :loading="saving || paymentOrChecking" :disabled="!payment.orNumber.trim() || paymentOrAvailable === false" @click="verifyPayment" /></div></div></template></UModal>
+    <UModal v-model:open="paymentOpen" :ui="{ content: 'sm:max-w-lg' }"><template #content><div class="space-y-5 bg-default p-6"><div><h2 class="text-xl font-bold">Verify payment</h2><p class="mt-1 text-sm text-muted">Check the receipt for {{ selectedFine?.fineNo }}.</p></div><UAlert color="warning" variant="soft" icon="i-lucide-receipt-text" :title="selectedFine ? money(selectedFine.amount) : ''" description="Compare the OR with the Student or Faculty record before confirming." /><UFormField label="Official Receipt (OR) Number" required><UInput v-model="payment.orNumber" maxlength="120" autocomplete="off" spellcheck="false" placeholder="Enter receipt number" @update:model-value="resetPaymentOrValidation" @blur="checkPaymentOrNumber" /><p v-if="paymentOrChecking" class="mt-1 text-xs text-muted">Checking OR number…</p><p v-else-if="paymentOrMessage" class="mt-1 text-xs" :class="paymentOrAvailable === false ? 'text-error' : paymentOrAvailable === true ? 'text-success' : 'text-muted'">{{ paymentOrMessage }}</p></UFormField><UFormField label="Payment Date" required><UInput v-model="payment.paymentDate" type="date" /></UFormField><UFormField label="Note" hint="Optional"><UTextarea v-model="payment.notes" :rows="3" /></UFormField><div class="flex justify-end gap-2"><UButton label="Cancel" color="neutral" variant="ghost" @click="() => { paymentOpen = false; }" /><UButton label="Verify Payment" icon="i-lucide-badge-check" color="primary" :loading="saving || paymentOrChecking" :disabled="!payment.orNumber.trim() || paymentOrAvailable === false" @click="verifyPayment" /></div></div></template></UModal>
 
-    <UModal v-model:open="waiverOpen" :ui="{ content: 'sm:max-w-lg' }"><template #content><div class="space-y-5 bg-default p-6"><div><h2 class="text-xl font-bold">Waive Fine</h2><p class="mt-1 text-sm text-muted">A reason is required and will be included in the audit trail.</p></div><UFormField label="Waiver Reason" required><UTextarea v-model="waiverReason" :rows="4" /></UFormField><div class="flex justify-end gap-2"><UButton label="Cancel" color="neutral" variant="ghost" @click="() => { waiverOpen = false; }" /><UButton label="Confirm Waiver" icon="i-lucide-scale" color="warning" :loading="saving" :disabled="!waiverReason.trim()" @click="waiveFine" /></div></div></template></UModal>
+    <UModal v-model:open="waiverOpen" :ui="{ content: 'sm:max-w-lg' }"><template #content><div class="space-y-5 bg-default p-6"><div><h2 class="text-xl font-bold">Waive Fine</h2><p class="mt-1 text-sm text-muted">Enter a reason for waiving this fine.</p></div><UFormField label="Waiver Reason" required><UTextarea v-model="waiverReason" :rows="4" /></UFormField><div class="flex justify-end gap-2"><UButton label="Cancel" color="neutral" variant="ghost" @click="() => { waiverOpen = false; }" /><UButton label="Confirm Waiver" icon="i-lucide-scale" color="warning" :loading="saving" :disabled="!waiverReason.trim()" @click="waiveFine" /></div></div></template></UModal>
 
-    <UModal v-model:open="calendarOpen" :ui="{ content: 'sm:max-w-xl' }"><template #content><div class="space-y-5 bg-default p-6"><div><h2 class="text-xl font-bold">{{ editingCalendar ? 'Update No-Fine Period' : 'Add No-Fine Period' }}</h2><p class="mt-1 text-sm text-muted">Use this for school events, class suspensions, disasters, or emergency closures. Official Philippine holidays are added automatically.</p></div><div class="grid gap-4 sm:grid-cols-2"><UFormField label="Title" required class="sm:col-span-2"><UInput v-model="calendarForm.title" placeholder="Example: Typhoon class suspension" /></UFormField><UFormField label="Type" required><USelect v-model="calendarForm.type" :items="calendarTypes" /></UFormField><UFormField label="Start Date" required><UInput v-model="calendarForm.startDate" type="date" /></UFormField><UFormField label="End Date" required><UInput v-model="calendarForm.endDate" type="date" /></UFormField><UFormField label="Resume Fine Counting" hint="Optional — the no-fine period ends on the previous date"><UInput v-model="calendarForm.resumeDate" type="date" /></UFormField><UFormField label="Reason or Details" hint="Optional" class="sm:col-span-2"><UTextarea v-model="calendarForm.reason" :rows="3" /></UFormField></div><div class="flex justify-end gap-2"><UButton label="Cancel" color="neutral" variant="ghost" @click="() => { calendarOpen = false; }" /><UButton label="Save Period" icon="i-lucide-save" color="primary" :loading="saving" :disabled="!calendarForm.title.trim() || !calendarForm.startDate || !calendarForm.endDate" @click="saveCalendar" /></div></div></template></UModal>
+    <UModal v-model:open="calendarOpen" :ui="{ content: 'sm:max-w-xl' }"><template #content><div class="space-y-5 bg-default p-6"><div><h2 class="text-xl font-bold">{{ editingCalendar ? 'Update No-Fine Period' : 'Add No-Fine Period' }}</h2><p class="mt-1 text-sm text-muted">Add school events, suspensions or closures.</p></div><div class="grid gap-4 sm:grid-cols-2"><UFormField label="Title" required class="sm:col-span-2"><UInput v-model="calendarForm.title" placeholder="Example: Typhoon class suspension" /></UFormField><UFormField label="Type" required><USelect v-model="calendarForm.type" :items="calendarTypes" /></UFormField><UFormField label="Start Date" required><UInput v-model="calendarForm.startDate" type="date" /></UFormField><UFormField label="End Date" required><UInput v-model="calendarForm.endDate" type="date" /></UFormField><p v-if="calendarForm.startDate && calendarForm.endDate && calendarForm.endDate < calendarForm.startDate" class="text-sm text-error sm:col-span-2" role="alert">End date must be on or after the start date.</p><UFormField label="Note" hint="Optional" class="sm:col-span-2"><UTextarea v-model="calendarForm.reason" :rows="3" /></UFormField></div><div class="flex justify-end gap-2"><UButton label="Cancel" color="neutral" variant="ghost" @click="() => { calendarOpen = false; }" /><UButton label="Save dates" icon="i-lucide-save" color="primary" :loading="saving" :disabled="!calendarForm.title.trim() || !calendarForm.startDate || !calendarForm.endDate || calendarForm.endDate < calendarForm.startDate" @click="saveCalendar" /></div></div></template></UModal>
 
     <UModal v-model:open="cancelCalendarOpen" :ui="{ content: 'sm:max-w-lg' }">
       <template #content>
@@ -964,7 +812,7 @@ const calendarReport: LibrarianExportChoice = {
             icon="i-lucide-trash-2"
             :title="calendarToRemove.title"
             :description="calendarToRemove.automatic
-              ? 'This official holiday will remain removed after future holiday refreshes unless it is restored.'
+              ? 'This holiday stays removed until you restore it.'
               : `${dateLabel(calendarToRemove.startDate)} to ${dateLabel(calendarToRemove.endDate)}`"
           />
           <UFormField label="Reason for Removal" required>
@@ -986,3 +834,23 @@ const calendarReport: LibrarianExportChoice = {
     </UModal>
   </UContainer>
 </template>
+
+<style scoped>
+.fine-month-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.fine-day { min-width: 0; min-height: 96px; padding: 6px; border-top: 1px solid var(--ui-border); border-right: 1px solid var(--ui-border); display: flex; flex-direction: column; gap: 3px; align-items: stretch; }
+.fine-day:nth-child(7n) { border-right: 0; }
+.fine-selected { box-shadow: inset 0 0 0 2px var(--ui-primary); background: var(--ui-bg-elevated); }
+.fine-day-number { width: 25px; height: 25px; display: grid; place-items: center; border-radius: 50%; font-size: 13px; font-weight: 500; }
+.fine-today { background: var(--ui-primary); color: var(--ui-bg); font-weight: 700; }
+.fine-event { display: flex; align-items: center; gap: 4px; min-width: 0; border-radius: 4px; padding: 2px 4px; font-size: 11px; line-height: 16px; background: var(--ui-bg-elevated); color: var(--ui-text-muted); }
+.fine-event[data-tone="paused"] { color: var(--ui-success); }
+.fine-event[data-tone="working"] { color: var(--ui-warning); }
+.fine-event-dot { width: 6px; height: 6px; flex: 0 0 6px; background: currentColor; border-radius: 50%; }
+.fine-event-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 639px) {
+  .fine-day { min-height: 54px; align-items: center; padding: 3px 1px; gap: 2px; }
+  .fine-event { padding: 1px; background: transparent; }
+  .fine-event-name { display: none; }
+  .fine-day-number { width: 22px; height: 22px; font-size: 12px; }
+}
+</style>
