@@ -1,5 +1,6 @@
 
 <script setup lang="ts">
+import RecordArchiveAction from "~/components/librarian/RecordArchiveAction.vue";
 import AppRecordCard from "~/components/shared/AppRecordCard.vue";
 import AppResponsiveDataView from "~/components/shared/AppResponsiveDataView.vue";
 import AppStatusBadge from "~/components/shared/AppStatusBadge.vue";
@@ -407,7 +408,7 @@ onMounted(() => {
         icon="i-lucide-scan-line"
       >
         <template #actions>
-          <UButton :to="{ path: '/librarian/archive', query: { domain: 'visits', scope: 'active' } }" label="Archive" icon="i-lucide-archive" color="neutral" variant="outline" />
+          <UButton :to="{ path: '/librarian/archive', query: { domain: 'visits', scope: 'archived' } }" label="View Archive" icon="i-lucide-archive" color="neutral" variant="outline" />
         </template>
       </LibrarianPageHeader>
       <LibrarianWorkspaceTabs v-model="workspace" work-label="Record Time-In" records-label="Visit Records">
@@ -761,6 +762,7 @@ onMounted(() => {
                       <span class="font-mono">{{ visit.barcode }}</span>
                     </template>
                     <template #actions>
+<RecordArchiveAction domain="visits" :document-id="visit.documentId" :title="visit.memberName" @archived="page !== 1 ? page = 1 : loadVisits()" />
                       <UButton
                         v-if="studentRecordPath(visit)"
                         :to="studentRecordPath(visit) ?? undefined"
@@ -939,6 +941,7 @@ onMounted(() => {
                           </template>
 
                           <template #actions-cell="{ row }">
+<RecordArchiveAction domain="visits" :document-id="row.original.documentId" :title="row.original.memberName" @archived="page !== 1 ? page = 1 : loadVisits()" />
                             <UButton
                               v-if="studentRecordPath(row.original)"
                               :to="studentRecordPath(row.original) ?? undefined"

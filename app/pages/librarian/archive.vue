@@ -79,11 +79,11 @@ onMounted(load);
     <UCard>
       <div class="space-y-4">
         <div class="flex items-center gap-5 border-b border-default" role="group" aria-label="Record status">
-          <button type="button" :aria-pressed="scope === 'archived'" class="border-b-2 px-1 pb-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" :class="scope === 'archived' ? 'border-primary text-primary' : 'border-transparent text-muted hover:text-highlighted'" @click="changeScope('archived')">Archived</button>
-          <button type="button" :aria-pressed="scope === 'active'" class="border-b-2 px-1 pb-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" :class="scope === 'active' ? 'border-primary text-primary' : 'border-transparent text-muted hover:text-highlighted'" @click="changeScope('active')">Active records</button>
+          <button type="button" :disabled="dialog || saving" :aria-pressed="scope === 'archived'" class="border-b-2 px-1 pb-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" :class="scope === 'archived' ? 'border-primary text-primary' : 'border-transparent text-muted hover:text-highlighted'" @click="changeScope('archived')">Archived</button>
+          <button type="button" :disabled="dialog || saving" :aria-pressed="scope === 'active'" class="border-b-2 px-1 pb-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" :class="scope === 'active' ? 'border-primary text-primary' : 'border-transparent text-muted hover:text-highlighted'" @click="changeScope('active')">Active records</button>
         </div>
         <div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-          <UFormField label="Record category" class="sm:col-span-2"><USelect :model-value="domain" :items="[...categories]" value-key="value" class="w-full" @update:model-value="changeDomain" /></UFormField>
+          <UFormField label="Record category" class="sm:col-span-2"><USelect :model-value="domain" :disabled="dialog || saving" :items="[...categories]" value-key="value" class="w-full" @update:model-value="changeDomain" /></UFormField>
           <UFormField label="Search records"><UInput v-model="search" placeholder="Search records" icon="i-lucide-search" class="w-full" @keydown.enter.prevent="searchRecords" /></UFormField>
           <UButton label="Search" icon="i-lucide-search" color="neutral" variant="outline" @click="searchRecords" />
         </div>
@@ -96,11 +96,9 @@ onMounted(load);
             <div class="min-w-0 flex-1"><p class="font-medium text-highlighted break-words">{{ row.title }}</p><p class="text-sm text-muted break-words">{{ row.subtitle }}</p></div>
             <UBadge v-if="!row.archived" color="neutral" variant="soft">{{ row.status }}</UBadge>
             <div class="flex flex-wrap gap-2">
-              <UButton v-if="!row.archived" :disabled="!row.canArchive" :title="row.canArchive ? undefined : 'Complete this record first'" label="Archive" icon="i-lucide-archive" color="neutral" variant="outline" @click="openAction(row, 'archive')" />
-              <template v-else>
-                <UButton label="Restore" icon="i-lucide-archive-restore" color="neutral" variant="outline" @click="openAction(row, 'restore')" />
-                <UButton v-if="row.canDelete" label="Delete" icon="i-lucide-trash-2" color="error" variant="ghost" @click="openAction(row, 'purge')" />
-              </template>
+              <UDropdownMenu :items="row.archived ? [[{ label: 'Restore', icon: 'i-lucide-archive-restore', onSelect: () => openAction(row, 'restore') }], ...(row.canDelete ? [[{ label: 'Delete permanently', icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => openAction(row, 'purge') }]] : [])] : [[{ label: 'Archive record', icon: 'i-lucide-archive', disabled: !row.canArchive, onSelect: () => openAction(row, 'archive') }]]">
+                <UButton icon="i-lucide-ellipsis" color="neutral" variant="ghost" square aria-label="Record actions" />
+              </UDropdownMenu>
             </div>
           </div>
         </div>

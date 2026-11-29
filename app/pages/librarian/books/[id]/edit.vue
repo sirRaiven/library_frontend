@@ -288,7 +288,6 @@ async function saveBook(
             publisher: form.publisher.trim() || null,
             edition: form.edition.trim() || null,
             description: form.description.trim() || null,
-            record_status: form.recordStatus,
           },
         },
       },
@@ -487,15 +486,6 @@ const reportChoices: LibrarianExportChoice[] = [{
               <UInput v-model="form.isbn" size="lg" class="w-full" />
             </UFormField>
 
-            <UFormField name="recordStatus" label="Record status" required>
-              <USelect
-                v-model="form.recordStatus"
-                :items="['Active', 'Archived']"
-                disabled
-                size="lg"
-                class="w-full"
-              />
-            </UFormField>
 
             <UFormField name="publisher" label="Publisher" hint="Optional">
               <UInput v-model="form.publisher" size="lg" class="w-full" />

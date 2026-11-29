@@ -80,6 +80,7 @@ export function useLibraryFines() {
   const auth = useAuth();
 
   async function list(input: {
+    activeRecords?: boolean;
     search?: string;
     status?: string;
     type?: string;

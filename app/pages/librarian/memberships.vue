@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RecordArchiveAction from "~/components/librarian/RecordArchiveAction.vue";
 import AppFilterBar from "~/components/shared/AppFilterBar.vue";
 import AppRecordCard from "~/components/shared/AppRecordCard.vue";
 import AppResponsiveDataView from "~/components/shared/AppResponsiveDataView.vue";
@@ -334,7 +335,7 @@ onMounted(async () => {
         icon="i-lucide-id-card"
       >
         <template #actions>
-          <UButton :to="{ path: '/librarian/archive', query: { domain: 'memberships', scope: 'active' } }" label="Archive" icon="i-lucide-archive" color="neutral" variant="outline" />
+          <UButton :to="{ path: '/librarian/archive', query: { domain: 'memberships', scope: 'archived' } }" label="View Archive" icon="i-lucide-archive" color="neutral" variant="outline" />
           <UButton to="/librarian/membership-term" label="Membership Term" icon="i-lucide-calendar-range" color="neutral" variant="outline" />
         </template>
       </LibrarianPageHeader>
@@ -647,6 +648,7 @@ onMounted(async () => {
                       <span>{{ membership.enrollmentVerified ? 'Enrollment verified' : 'Enrollment not verified' }}</span>
                     </template>
                     <template #actions>
+<RecordArchiveAction domain="memberships" :document-id="membership.documentId" :title="membership.membershipNo" :eligible="['Expired', 'Cancelled'].includes(membership.storedStatus)" @archived="page !== 1 ? page = 1 : loadMemberships()" />
                       <UButton
                         :to="`/librarian/students/${encodeURIComponent(membership.student.documentId)}/record`"
                         label="Student Record"
@@ -682,6 +684,7 @@ onMounted(async () => {
                             <p class="text-xs text-muted">{{ row.original.enrollmentVerified ? "Enrollment verified" : "Not verified" }}</p>
                           </template>
                           <template #actions-cell="{ row }">
+<RecordArchiveAction domain="memberships" :document-id="row.original.documentId" :title="row.original.membershipNo" :eligible="['Expired', 'Cancelled'].includes(row.original.storedStatus)" @archived="page !== 1 ? page = 1 : loadMemberships()" />
                             <UButton
                               :to="`/librarian/students/${encodeURIComponent(row.original.student.documentId)}/record`"
                               label="Student Record"

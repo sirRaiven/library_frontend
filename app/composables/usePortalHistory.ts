@@ -13,6 +13,7 @@ export type PortalHistorySort = "newest" | "oldest";
 export type PortalHistoryScope = "all" | "mine";
 
 export interface PortalHistoryFilters {
+  activeRecords?: boolean;
   search?: string;
   category?: PortalHistoryCategory;
   dateFrom?: string;
@@ -24,6 +25,7 @@ export interface PortalHistoryFilters {
 }
 
 export interface PortalHistoryEntry {
+  documentId?: string | null;
   id: string;
   category: Exclude<PortalHistoryCategory, "all">;
   occurredAt: string;
@@ -110,6 +112,7 @@ export function usePortalHistory(audience: PortalHistoryAudience) {
       const query = new URLSearchParams();
 
       if (filters.search?.trim()) query.set("search", filters.search.trim());
+      if (filters.activeRecords && audience === "librarian") query.set("activeRecords", "true");
       if (filters.category) query.set("category", filters.category);
       if (filters.dateFrom) query.set("dateFrom", filters.dateFrom);
       if (filters.dateTo) query.set("dateTo", filters.dateTo);

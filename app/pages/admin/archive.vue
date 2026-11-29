@@ -5,6 +5,7 @@ import type { AdminDataCatalog, AdminDeletionImpact, AdminManagedRecord } from "
 
 definePageMeta({ layout: "admin", middleware: ["admin"], title: "Archive" });
 
+const route = useRoute();
 const auth = useAuth();
 const api = useAdminDataManagement();
 const toast = useToast();
@@ -17,6 +18,7 @@ const actionLoading = ref(false);
 const page = ref(1);
 const meta = reactive({ page: 1, pageSize: 25, pageCount: 1, total: 0 });
 const selected = ref<AdminManagedRecord | null>(null);
+let listRequest = 0;
 const restoreOpen = ref(false);
 const deleteOpen = ref(false);
 const restoreReason = ref("");
@@ -37,23 +39,27 @@ const deleteReady = computed(() => Boolean(
 
 async function loadCatalog() {
   catalog.value = await api.catalog();
-  if (!domainKey.value) domainKey.value = domains.value.find(item => item.counts.archived > 0)?.key ?? domains.value[0]?.key ?? "";
+  if (!domainKey.value) domainKey.value = domains.value.find(item => item.key === route.query.domain)?.key ?? domains.value.find(item => item.counts.archived > 0)?.key ?? domains.value[0]?.key ?? "";
 }
 async function loadRecords() {
   if (!domainKey.value) return;
+  const request = ++listRequest;
   loading.value = true;
+  records.value = [];
   try {
     const response = await api.list(domainKey.value, { scope: "archived", search: search.value, page: page.value, pageSize: 25 });
+    if (request !== listRequest) return;
     records.value = response.data;
     Object.assign(meta, response.meta);
+    if (page.value > Math.max(1, meta.pageCount)) page.value = Math.max(1, meta.pageCount);
   } catch (error) {
     toast.add({ title: "Unable to load archive", description: auth.getErrorMessage(error), color: "error" });
-  } finally { loading.value = false; }
+  } finally { if (request === listRequest) loading.value = false; }
 }
-async function refresh() { await loadCatalog(); await loadRecords(); }
+async function refresh() { try { await loadCatalog(); await loadRecords(); } catch (error) { loading.value = false; toast.add({ title: "Unable to load archive", description: auth.getErrorMessage(error), color: "error" }); } }
 function openRestore(record: AdminManagedRecord) {
   selected.value = record;
-  restoreReason.value = "";
+  restoreReason.value = "Restored from Administrator Archive";
   restoreOpen.value = true;
 }
 async function openDelete(record: AdminManagedRecord) {
@@ -103,22 +109,23 @@ watch(search, () => { clearTimeout(timer); timer = setTimeout(() => { page.value
 watch(domainKey, () => { page.value = 1; search.value = ""; void loadRecords(); });
 watch(page, () => void loadRecords());
 onMounted(refresh);
+onBeforeUnmount(() => { clearTimeout(timer); listRequest++; });
 </script>
 
 <template>
   <div class="sncbt-page-shell sncbt-staff-page space-y-6" :aria-busy="loading || actionLoading">
     <AdminPageHeader title="Archive" description="Restore archived records or permanently remove them after reviewing every affected dependency." icon="i-lucide-archive">
       <template #actions>
-        <UButton to="/admin/data-management" icon="i-lucide-database-zap" color="neutral" variant="outline" label="Manage Active Data" />
+        <UButton :to="{ path: '/admin/data-management', query: { domain: domainKey } }" icon="i-lucide-database-zap" color="neutral" variant="outline" label="Manage Active Data" />
       </template>
     </AdminPageHeader>
 
-    <UAlert color="warning" variant="soft" icon="i-lucide-triangle-alert" title="Permanent deletion is destructive" description="Administrators can permanently delete archived records. Related records are resolved automatically in dependency-safe order. Audit Trail entries are retained." />
+    <p class="text-sm text-muted">Permanent deletion requires dependency review and confirmation. Protected history cannot be deleted.</p>
 
     <UCard>
       <div class="grid gap-4 md:grid-cols-[minmax(220px,320px)_1fr]">
         <UFormField label="Data category">
-          <USelect v-model="domainKey" :items="domains.map(d => ({ label: `${d.label} (${d.counts.archived})`, value: d.key }))" value-key="value" label-key="label" class="w-full" aria-label="Select archived data category" />
+          <USelect v-model="domainKey" :disabled="restoreOpen || deleteOpen || actionLoading" :items="domains.map(d => ({ label: `${d.label} (${d.counts.archived})`, value: d.key }))" value-key="value" label-key="label" class="w-full" aria-label="Select archived data category" />
         </UFormField>
         <UFormField label="Search archived records">
           <UInput v-model="search" icon="i-lucide-search" placeholder="Search this archive…" class="w-full" aria-label="Search archived records" />
@@ -137,8 +144,8 @@ onMounted(refresh);
         compact
       />
     </UCard>
-    <div v-else class="grid gap-3">
-      <UCard v-for="record in records" :key="record.documentId">
+    <UCard v-else :ui="{ body: 'divide-y divide-default p-4' }">
+      <div v-for="record in records" :key="record.documentId" class="py-3 first:pt-0 last:pb-0">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2">
@@ -149,12 +156,11 @@ onMounted(refresh);
             <p v-if="record.meta.length" class="mt-2 text-xs text-muted">{{ record.meta.join(' · ') }}</p>
           </div>
           <div class="flex flex-wrap gap-2">
-            <UButton label="Restore" icon="i-lucide-archive-restore" color="neutral" variant="outline" @click="openRestore(record)" />
-            <UButton label="Delete Permanently" icon="i-lucide-trash-2" color="error" variant="soft" @click="openDelete(record)" />
+            <UDropdownMenu :items="[[{ label: 'Restore', icon: 'i-lucide-archive-restore', onSelect: () => openRestore(record) }], [{ label: 'Delete Permanently', icon: 'i-lucide-trash-2', color: 'error', onSelect: () => openDelete(record) }]]"><UButton icon="i-lucide-ellipsis" color="neutral" variant="ghost" square aria-label="Archived record actions" /></UDropdownMenu>
           </div>
         </div>
-      </UCard>
-    </div>
+      </div>
+    </UCard>
 
     <div v-if="meta.pageCount > 1" class="flex justify-center">
       <UPagination v-model:page="page" :total="meta.total" :items-per-page="meta.pageSize" />
@@ -169,12 +175,9 @@ onMounted(refresh);
           icon="i-lucide-archive-restore"
           tone="success"
         >
-          <UFormField label="Reason" required description="At least 8 characters. This is recorded in the Audit Trail.">
-            <UTextarea v-model="restoreReason" :rows="3" placeholder="Explain why this record should be restored" class="w-full" />
-          </UFormField>
           <template #actions>
             <UButton label="Cancel" color="neutral" variant="outline" :disabled="actionLoading" @click="() => { restoreOpen = false; }" />
-            <UButton label="Restore Record" icon="i-lucide-archive-restore" color="success" :loading="actionLoading" :disabled="restoreReason.trim().length < 8" @click="restoreRecord" />
+            <UButton label="Restore Record" icon="i-lucide-archive-restore" color="success" :loading="actionLoading"  @click="restoreRecord" />
           </template>
         </AppDialogFrame>
       </template>

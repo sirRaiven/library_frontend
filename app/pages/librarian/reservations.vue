@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RecordArchiveAction from "~/components/librarian/RecordArchiveAction.vue";
 import type {
   CirculationMember,
   ManagedReservation,
@@ -973,7 +974,7 @@ onMounted(() => {
         icon="i-lucide-calendar-check-2"
       >
         <template #actions>
-          <UButton :to="{ path: '/librarian/archive', query: { domain: 'reservations', scope: 'active' } }" label="Archive" icon="i-lucide-archive" color="neutral" variant="outline" />
+          <UButton :to="{ path: '/librarian/archive', query: { domain: 'reservations', scope: 'archived' } }" label="View Archive" icon="i-lucide-archive" color="neutral" variant="outline" />
           <UButton label="New reservation" icon="i-lucide-calendar-plus" color="primary" @click="isCreateOpen = true" />
         </template>
       </LibrarianPageHeader>
@@ -1076,7 +1077,7 @@ onMounted(() => {
                 label="Student record" icon="i-lucide-notebook-tabs" color="neutral" variant="ghost" size="sm"
                 :aria-label="`View student record for ${reservation.member.fullName}`"
               />
-              <UButton v-if="reservation.documentId && (['Completed', 'Cancelled', 'Expired'].includes(reservation.status))" :to="{ path: '/librarian/archive', query: { domain: 'reservations', scope: 'active', target: reservation.documentId } }" icon="i-lucide-archive" color="neutral" variant="ghost" size="sm" square aria-label="Archive record" title="Archive record" />
+              <RecordArchiveAction domain="reservations" :document-id="reservation.documentId" :title="reservation.reservationNo" :eligible="['Completed', 'Cancelled', 'Expired'].includes(reservation.status)" @archived="loadReservations()" />
               <span v-if="!['Completed', 'Cancelled', 'Expired'].includes(reservation.status) && !canCheckout(reservation) && !availableActions(reservation.status).some(action => canUpdateReservation(reservation, action.status)) && !(hasMember(reservation) && reservation.member.type === 'Student')" class="text-sm text-muted">—</span>
             </div>
           </article>

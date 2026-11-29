@@ -22,6 +22,7 @@ definePageMeta({
 type RecordScope = "active" | "archived";
 type MainView = "managed" | "protected";
 
+const route = useRoute();
 const auth = useAuth();
 const api = useAdminDataManagement();
 const toast = useToast();
@@ -40,6 +41,7 @@ const search = ref("");
 const page = ref(1);
 const pageSize = 25;
 const records = ref<AdminManagedRecord[]>([]);
+let listRequest = 0;
 const pagination = reactive({ page: 1, pageSize, pageCount: 1, total: 0 });
 
 const viewOpen = ref(false);
@@ -79,21 +81,6 @@ const canPermanentlyDelete = computed(() =>
   Boolean(catalog.value?.permissions.canPermanentlyDelete),
 );
 
-const scopeItems = computed(() => [
-  {
-    label: "Active Records",
-    value: "active" as const,
-    icon: "i-lucide-database",
-    count: selectedDomain.value?.counts.active ?? 0,
-  },
-  {
-    label: "Archived Records",
-    value: "archived" as const,
-    icon: "i-lucide-archive",
-    count: selectedDomain.value?.counts.archived ?? 0,
-  },
-]);
-
 function statusTone(status: string) {
   const value = status.trim().toLowerCase();
   if (["active", "available", "current"].includes(value)) return "success" as const;
@@ -125,7 +112,8 @@ async function loadCatalog() {
   try {
     catalog.value = await api.catalog();
     if (!selectedDomainKey.value) {
-      selectedDomainKey.value = catalog.value.managed[0]?.key ?? "";
+      const requested = route.query.domain;
+      selectedDomainKey.value = catalog.value.managed.find(d => d.key === requested)?.key ?? catalog.value.managed[0]?.key ?? "";
     }
   } catch (error) {
     loadError.value = auth.getErrorMessage(error);
@@ -140,7 +128,9 @@ async function loadRecords() {
     return;
   }
 
+  const request = ++listRequest;
   recordsLoading.value = true;
+  records.value = [];
   loadError.value = "";
   try {
     const response = await api.list(selectedDomainKey.value, {
@@ -149,12 +139,14 @@ async function loadRecords() {
       page: page.value,
       pageSize,
     });
+    if (request !== listRequest) return;
     records.value = response.data;
     Object.assign(pagination, response.meta);
+    if (page.value > Math.max(1, pagination.pageCount)) page.value = Math.max(1, pagination.pageCount);
   } catch (error) {
     loadError.value = auth.getErrorMessage(error);
   } finally {
-    recordsLoading.value = false;
+    if (request === listRequest) recordsLoading.value = false;
   }
 }
 
@@ -252,7 +244,7 @@ function openEdit(record: AdminManagedRecord) {
 
 function openArchive(record: AdminManagedRecord) {
   selectedRecord.value = record;
-  archiveReason.value = "";
+  archiveReason.value = "Archived from Administrator Data Management";
   archiveOpen.value = true;
 }
 
@@ -482,6 +474,7 @@ onMounted(async () => {
   await loadCatalog();
   await loadRecords();
 });
+onBeforeUnmount(() => { clearTimeout(searchTimer); listRequest++; });
 </script>
 
 <template>
@@ -489,7 +482,7 @@ onMounted(async () => {
     <AdminPageHeader
       eyebrow="Library Administration"
       title="Data Management"
-      description="Govern catalog, identity, circulation, finance, notification, and security records from one archive-first workspace. Specialized editing still opens the established workflow so existing business rules are not bypassed."
+      description="Manage active records. Restore or permanently delete eligible records in Archive."
       icon="i-lucide-database-zap"
     >
       <template #actions>
@@ -522,48 +515,10 @@ onMounted(async () => {
       :actions="[{ label: 'Try again', onClick: refreshAll }]"
     />
 
-    <UAlert
-      color="info"
-      variant="soft"
-      icon="i-lucide-shield-check"
-      title="Archive before permanent deletion"
-      description="Use this workspace for active records. Archived records can be restored or permanently deleted from the dedicated Archive page, where dependency impact is reviewed before deletion."
-    />
-
-    <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Data-management summary">
-      <AdminMetricCard
-        label="Managed Records"
-        :value="totalManagedRecords"
-        icon="i-lucide-database"
-        tone="primary"
-        description="Records covered by Admin archive and retention governance"
-        :loading="catalogLoading"
-      />
-      <AdminMetricCard
-        label="Archived Records"
-        :value="totalArchivedRecords"
-        icon="i-lucide-archive"
-        tone="warning"
-        description="Recoverable records awaiting restore or retention review"
-        :loading="catalogLoading"
-      />
-      <AdminMetricCard
-        label="Protected System Records"
-        :value="protectedRecordCount"
-        icon="i-lucide-shield-lock"
-        tone="info"
-        description="Immutable or singleton records intentionally excluded from permanent deletion"
-        :loading="catalogLoading"
-      />
-      <AdminMetricCard
-        label="Permanent Delete"
-        :value="'Archive only'"
-        icon="i-lucide-trash-2"
-        tone="warning"
-        description="Permanent deletion is available only from Archive"
-        :loading="catalogLoading"
-      />
-    </section>
+    <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted">
+      <span><strong class="text-highlighted">{{ totalManagedRecords }}</strong> managed</span><span><strong class="text-highlighted">{{ totalArchivedRecords }}</strong> archived</span><span><strong class="text-highlighted">{{ protectedRecordCount }}</strong> protected</span>
+      <UButton :to="{ path: '/admin/archive', query: { domain: selectedDomainKey } }" label="View Archive" icon="i-lucide-archive" color="neutral" variant="outline" size="sm" />
+    </div>
 
     <div class="inline-flex rounded-xl border border-default bg-default p-1 shadow-sm" role="tablist" aria-label="Data management views">
       <UButton
@@ -587,49 +542,7 @@ onMounted(async () => {
     </div>
 
     <template v-if="mainView === 'managed'">
-      <section class="space-y-3" aria-labelledby="managed-categories-heading">
-        <div class="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h2 id="managed-categories-heading" class="text-base font-semibold text-highlighted">Manage a data category</h2>
-            <p class="mt-1 text-sm text-muted">Choose a category. Archive/restore/delete governance is centralized here. When a record already has a dedicated editor, the Edit action opens that workflow instead of duplicating or bypassing its business rules.</p>
-          </div>
-        </div>
-
-        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          <button
-            v-for="domain in managedDomains"
-            :key="domain.key"
-            type="button"
-            class="sncbt-surface sncbt-card-interactive relative overflow-hidden rounded-xl border p-4 text-left transition"
-            :class="selectedDomainKey === domain.key ? 'border-primary/50 ring-2 ring-primary/15' : 'border-default hover:border-primary/25'"
-            :aria-pressed="selectedDomainKey === domain.key"
-            @click="selectDomain(domain.key)"
-          >
-            <div class="flex items-start gap-3">
-              <div class="sncbt-icon-tile flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/15">
-                <UIcon :name="domain.icon" class="size-5" />
-              </div>
-              <div class="min-w-0 flex-1">
-                <div class="flex items-start justify-between gap-3">
-                  <div>
-                    <p class="font-semibold text-highlighted">{{ domain.label }}</p>
-                    <p class="mt-1 line-clamp-2 text-xs leading-5 text-muted">{{ domain.description }}</p>
-                  </div>
-                  <UIcon
-                    v-if="selectedDomainKey === domain.key"
-                    name="i-lucide-circle-check"
-                    class="size-5 shrink-0 text-primary"
-                  />
-                </div>
-                <div class="mt-3 flex flex-wrap gap-2 text-xs">
-                  <span class="rounded-md bg-success/10 px-2 py-1 font-medium text-success">{{ domain.counts.active }} active</span>
-                  <span class="rounded-md bg-warning/10 px-2 py-1 font-medium text-warning">{{ domain.counts.archived }} archived</span>
-                </div>
-              </div>
-            </div>
-          </button>
-        </div>
-      </section>
+      <UCard><UFormField label="Data category"><USelect :model-value="selectedDomainKey" :disabled="actionLoading || archiveOpen || editOpen || createOpen || viewOpen || restoreOpen || deleteOpen" :items="managedDomains.map(d => ({ label: `${d.label} (${d.counts.active} active)`, value: d.key }))" value-key="value" class="w-full" @update:model-value="selectDomain" /></UFormField></UCard>
 
       <UCard v-if="selectedDomain" class="overflow-hidden">
         <template #header>
@@ -645,16 +558,7 @@ onMounted(async () => {
             </div>
 
             <div class="flex flex-wrap gap-2">
-              <UButton
-                v-for="item in scopeItems"
-                :key="item.value"
-                :label="`${item.label} (${item.count})`"
-                :icon="item.icon"
-                :color="scope === item.value ? 'primary' : 'neutral'"
-                :variant="scope === item.value ? 'soft' : 'outline'"
-                :aria-pressed="scope === item.value"
-                @click="() => { scope = item.value; }"
-              />
+              <UButton :to="{ path: '/admin/archive', query: { domain: selectedDomainKey } }" :label="`View Archive (${selectedDomain.counts.archived})`" icon="i-lucide-archive" color="neutral" variant="outline" />
             </div>
           </div>
         </template>
@@ -931,11 +835,11 @@ onMounted(async () => {
       </template>
     </UModal>
 
-    <UModal v-model:open="archiveOpen" :ui="{ content: 'sm:max-w-lg' }">
+    <UModal v-model:open="archiveOpen" :dismissible="!actionLoading" :ui="{ content: 'sm:max-w-lg' }">
       <template #content>
         <AppDialogFrame
           v-if="selectedRecord"
-          title="Archive this record?"
+          title="Archive record"
           :description="`${selectedRecord.title} will move to Archived Records. This action is reversible.`"
           icon="i-lucide-archive"
           tone="warning"
@@ -947,12 +851,9 @@ onMounted(async () => {
             title="The record is not deleted"
             description="Archive removes the record from normal active use while keeping it available for restoration and dependency review."
           />
-          <UFormField label="Archive reason" required description="At least 8 characters. This is recorded in the Audit Trail.">
-            <UTextarea v-model="archiveReason" :rows="4" placeholder="Explain why this record should be archived" class="w-full" />
-          </UFormField>
           <template #actions>
             <UButton label="Cancel" color="neutral" variant="outline" :disabled="actionLoading" @click="() => { archiveOpen = false; }" />
-            <UButton label="Archive Record" icon="i-lucide-archive" color="warning" :loading="actionLoading" :disabled="archiveReason.trim().length < 8" @click="confirmArchive" />
+            <UButton label="Archive Record" icon="i-lucide-archive" color="primary" :loading="actionLoading"  @click="confirmArchive" />
           </template>
         </AppDialogFrame>
       </template>

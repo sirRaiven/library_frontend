@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RecordArchiveAction from "~/components/librarian/RecordArchiveAction.vue";
 import { localLibraryReport, type LibrarianExportChoice } from "~/utils/librarian-export-choices";
 import { calendarCells, monthBounds, moveCalendarMonth, overlaps, periodTone } from "~/utils/no-fine-calendar";
 import AppRecordCard from "~/components/shared/AppRecordCard.vue";
@@ -254,6 +255,7 @@ async function loadFines() {
   fineError.value = "";
   try {
     const response = await finesApi.list({
+      activeRecords: true,
       search: search.value.trim(),
       status: status.value,
       type: type.value,
@@ -562,7 +564,7 @@ const calendarReport: LibrarianExportChoice = {
         :icon="activeView === 'calendar' ? 'i-lucide-calendar-off' : 'i-lucide-receipt-text'"
       >
         <template #actions>
-          <UButton v-if="activeView === 'payments'" :to="{ path: '/librarian/archive', query: { domain: 'fines', scope: 'active' } }" label="Archive" icon="i-lucide-archive" color="neutral" variant="outline" />
+          <UButton v-if="activeView === 'payments'" :to="{ path: '/librarian/archive', query: { domain: 'fines', scope: 'archived' } }" label="View Archive" icon="i-lucide-archive" color="neutral" variant="outline" />
           <div class="inline-flex w-full rounded-xl border border-default bg-elevated p-1 sm:w-auto">
             <UButton class="flex-1 sm:flex-none" :aria-pressed="activeView === 'payments'" label="Fines & Payments" icon="i-lucide-philippine-peso" :variant="activeView === 'payments' ? 'solid' : 'ghost'" :color="activeView === 'payments' ? 'primary' : 'neutral'" @click="() => { activeView = 'payments'; }" />
             <UButton class="flex-1 sm:flex-none" :aria-pressed="activeView === 'calendar'" label="No-Fine Days" icon="i-lucide-calendar-off" :variant="activeView === 'calendar' ? 'solid' : 'ghost'" :color="activeView === 'calendar' ? 'primary' : 'neutral'" @click="() => { activeView = 'calendar'; }" />
@@ -625,7 +627,7 @@ const calendarReport: LibrarianExportChoice = {
                     square
                     :aria-label="`View Student Record for ${fine.member.fullName}`"
                   />
-                  <UButton v-if="fine.documentId && (['Paid', 'Waived', 'Cancelled'].includes(fine.status))" :to="{ path: '/librarian/archive', query: { domain: 'fines', scope: 'active', target: fine.documentId } }" icon="i-lucide-archive" color="neutral" variant="ghost" size="sm" square aria-label="Archive record" title="Archive record" />
+                  <RecordArchiveAction domain="fines" :document-id="fine.documentId" :title="fine.fineNo" :eligible="['Paid', 'Waived', 'Cancelled'].includes(fine.status)" @archived="page !== 1 ? page = 1 : loadFines()" />
                   <UButton v-if="fine.status === 'Unpaid'" icon="i-lucide-badge-check" color="primary" variant="ghost" square aria-label="Verify payment" @click="openPayment(fine)" />
                   <UButton v-if="fine.status === 'Unpaid'" icon="i-lucide-scale" color="neutral" variant="ghost" square aria-label="Waive fine" @click="openWaiver(fine)" />
                 </template>
@@ -664,7 +666,7 @@ const calendarReport: LibrarianExportChoice = {
                               variant="ghost"
                               :aria-label="`View Student Record for ${row.original.member.fullName}`"
                             />
-                            <UButton v-if="row.original.documentId && (['Paid', 'Waived', 'Cancelled'].includes(row.original.status))" :to="{ path: '/librarian/archive', query: { domain: 'fines', scope: 'active', target: row.original.documentId } }" icon="i-lucide-archive" color="neutral" variant="ghost" size="sm" square aria-label="Archive record" title="Archive record" />
+                            <RecordArchiveAction domain="fines" :document-id="row.original.documentId" :title="row.original.fineNo" :eligible="['Paid', 'Waived', 'Cancelled'].includes(row.original.status)" @archived="page !== 1 ? page = 1 : loadFines()" />
                             <UButton v-if="row.original.status === 'Unpaid'" label="Verify payment" icon="i-lucide-badge-check" size="sm" color="primary" @click="openPayment(row.original)" />
                             <UButton v-if="row.original.status === 'Unpaid'" label="Waive" icon="i-lucide-scale" size="sm" color="neutral" variant="outline" @click="openWaiver(row.original)" />
                           </div>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RecordArchiveAction from "~/components/librarian/RecordArchiveAction.vue";
 import AppResponsiveDataView from "~/components/shared/AppResponsiveDataView.vue";
 import type { PortalHistoryEntry } from "~/composables/usePortalHistory";
 import { libraryReportDate } from "~/utils/librarian-export-choices";
@@ -48,7 +49,7 @@ function copyReference(record: PortalHistoryEntry) {
 async function loadPage(page: number) {
   if (loading.value || !props.active) return;
   try {
-    await load({ ...applied.value, category: props.category, page, pageSize });
+    await load({ ...applied.value, category: props.category, activeRecords: true, page, pageSize });
   } catch {
     // The history composable exposes the error for the inline retry.
   }
@@ -148,6 +149,7 @@ watch(() => props.active, (active) => {
               <span v-if="isReturn && record.amount">Fine {{ pesos.format(record.amount) }}</span>
               <span v-if="!isReturn && record.dueDate">Due {{ formatDate(record.dueDate, date) }}</span>
             </p>
+            <RecordArchiveAction :domain="isReturn ? 'returns' : 'borrowings'" :document-id="record.documentId || ''" :title="record.reference || record.title" :eligible="isReturn || ['Returned', 'Replaced', 'Cancelled'].includes(record.status)" @archived="loadPage(1)" />
           </li>
         </ul>
       </template>
@@ -179,6 +181,7 @@ watch(() => props.active, (active) => {
                 <UBadge :color="statusColor(record.status)" variant="soft">{{ record.status }}</UBadge>
                 <p v-if="isReturn && record.amount" class="text-xs text-muted">Fine {{ pesos.format(record.amount) }}</p>
                 <p v-if="!isReturn && record.dueDate" class="text-xs text-muted">Due {{ formatDate(record.dueDate, date) }}</p>
+                <RecordArchiveAction :domain="isReturn ? 'returns' : 'borrowings'" :document-id="record.documentId || ''" :title="record.reference || record.title" :eligible="isReturn || ['Returned', 'Replaced', 'Cancelled'].includes(record.status)" @archived="loadPage(1)" />
               </td>
             </tr>
           </tbody>

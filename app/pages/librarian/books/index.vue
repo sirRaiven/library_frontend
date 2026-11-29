@@ -763,7 +763,7 @@ onBeforeUnmount(() => {
         icon="i-lucide-library"
       >
         <template #actions>
-          <UButton to="/librarian/archive" label="Archive" icon="i-lucide-archive" color="neutral" variant="outline" />
+          <UButton to="/librarian/archive" label="View Archive" icon="i-lucide-archive" color="neutral" variant="outline" />
           <UButton to="/librarian/books/register" label="Register Book" icon="i-lucide-plus" color="primary" />
           <UDropdownMenu :items="collectionActionItems" :content="{ align: 'end' }">
             <UButton

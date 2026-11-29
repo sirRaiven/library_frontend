@@ -1,5 +1,6 @@
 
 <script setup lang="ts">
+import RecordArchiveAction from "~/components/librarian/RecordArchiveAction.vue";
 import { localLibraryReport, type LibrarianExportChoice } from "~/utils/librarian-export-choices";
 import type {
   LibraryNotification,
@@ -787,7 +788,7 @@ const reportChoices: LibrarianExportChoice[] = [{
         icon="i-lucide-bell-ring"
       >
         <template #actions>
-          <UButton :to="{ path: '/librarian/archive', query: { domain: 'notifications', scope: 'active' } }" label="Archive" icon="i-lucide-archive" color="neutral" variant="outline" />
+          <UButton :to="{ path: '/librarian/archive', query: { domain: 'notifications', scope: 'archived' } }" label="View Archive" icon="i-lucide-archive" color="neutral" variant="outline" />
           <UBadge
             v-if="notificationCenter.badgeCount.value > 0"
             :label="`${notificationCenter.chipText.value} unread`"
@@ -1146,6 +1147,7 @@ const reportChoices: LibrarianExportChoice[] = [{
                       }}
                     </span>
 
+                    <RecordArchiveAction domain="notifications" :document-id="notification.documentId" :title="notification.title" :eligible="['Resolved', 'Dismissed'].includes(notification.status)" @archived="filters.page = 1; loadPage()" />
                     <UDropdownMenu
                       :items="[
                         [

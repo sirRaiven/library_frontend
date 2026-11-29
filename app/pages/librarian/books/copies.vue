@@ -403,7 +403,7 @@ onBeforeUnmount(() => {
         icon="i-lucide-book-copy"
       >
         <template #actions>
-          <UButton :to="{ path: '/librarian/archive', query: { domain: 'book-copies' } }" label="Archive" icon="i-lucide-archive" color="neutral" variant="outline" />
+          <UButton :to="{ path: '/librarian/archive', query: { domain: 'book-copies' } }" label="View Archive" icon="i-lucide-archive" color="neutral" variant="outline" />
           <UButton to="/librarian/books" label="Back to Collection" icon="i-lucide-arrow-left" color="neutral" variant="ghost" />
           <UButton to="/librarian/books/register" label="Register Book" icon="i-lucide-plus" color="primary" />
         </template>

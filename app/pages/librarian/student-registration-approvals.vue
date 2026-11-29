@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RecordArchiveAction from "~/components/librarian/RecordArchiveAction.vue";
 import { localLibraryReport, type LibrarianExportChoice } from "~/utils/librarian-export-choices";
 import AppDataSkeleton from "~/components/shared/AppDataSkeleton.vue";
 import type { FormError, FormSubmitEvent } from "@nuxt/ui";
@@ -566,7 +567,7 @@ const reportChoices: LibrarianExportChoice[] = [{
       icon="i-lucide-clipboard-check"
     >
       <template #actions>
-          <UButton :to="{ path: '/librarian/archive', query: { domain: 'registration-requests', scope: 'active' } }" label="Archive" icon="i-lucide-archive" color="neutral" variant="outline" />
+          <UButton :to="{ path: '/librarian/archive', query: { domain: 'registration-requests', scope: 'archived' } }" label="View Archive" icon="i-lucide-archive" color="neutral" variant="outline" />
         <UButton to="/librarian/student-self-registration" label="Registration QR" icon="i-lucide-qr-code" color="neutral" variant="outline" />
         <UButton label="Refresh" icon="i-lucide-refresh-cw" color="neutral" variant="outline" :loading="loading" @click="loadRequests" />
       </template>
@@ -666,7 +667,8 @@ const reportChoices: LibrarianExportChoice[] = [{
             </div>
 
             <div class="mt-4 flex flex-wrap gap-2 border-t border-default pt-3">
-              <UButton label="View" icon="i-lucide-eye" color="neutral" variant="soft" size="sm" @click="openDetails(request)" />
+              <RecordArchiveAction domain="registration-requests" :document-id="request.documentId" :title="request.requestNo" :eligible="['Completed', 'Rejected', 'Cancelled'].includes(request.status)" @archived="page !== 1 ? page = 1 : loadRequests()" />
+<UButton label="View" icon="i-lucide-eye" color="neutral" variant="soft" size="sm" @click="openDetails(request)" />
               <UButton
                 v-if="request.type === 'Registration' && request.status === 'Verified' && nextCardStatus(request)"
                 :label="cardActionLabel()"
@@ -802,7 +804,8 @@ const reportChoices: LibrarianExportChoice[] = [{
               </td>
               <td class="whitespace-nowrap px-5 py-4">
                 <div class="flex justify-end gap-1.5">
-                  <UButton
+                  <RecordArchiveAction domain="registration-requests" :document-id="request.documentId" :title="request.requestNo" :eligible="['Completed', 'Rejected', 'Cancelled'].includes(request.status)" @archived="page !== 1 ? page = 1 : loadRequests()" />
+<UButton
                     label="View"
                     icon="i-lucide-eye"
                     color="neutral"

@@ -765,7 +765,7 @@ onMounted(() => {
         icon="i-lucide-book-down"
       >
         <template #actions>
-          <UButton :to="{ path: '/librarian/archive', query: { domain: 'returns', scope: 'active' } }" label="Archive" icon="i-lucide-archive" color="neutral" variant="outline" />
+          <UButton :to="{ path: '/librarian/archive', query: { domain: 'returns', scope: 'archived' } }" label="View Archive" icon="i-lucide-archive" color="neutral" variant="outline" />
           <UButton to="/librarian/borrow" label="Borrow Books" icon="i-lucide-book-up" color="neutral" variant="outline" />
         </template>
       </LibrarianPageHeader>

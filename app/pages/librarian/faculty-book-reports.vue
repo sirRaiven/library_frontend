@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RecordArchiveAction from "~/components/librarian/RecordArchiveAction.vue";
 import { localLibraryReport, type LibrarianExportChoice } from "~/utils/librarian-export-choices";
 import type { FacultyBookReport, FacultyReportStatus } from "~/composables/useFacultyPortal";
 
@@ -233,7 +234,7 @@ const reportChoices: LibrarianExportChoice[] = [{
       icon="i-lucide-clipboard-check"
     >
       <template #actions>
-          <UButton :to="{ path: '/librarian/archive', query: { domain: 'faculty-reports', scope: 'active' } }" label="Archive" icon="i-lucide-archive" color="neutral" variant="outline" />
+          <UButton :to="{ path: '/librarian/archive', query: { domain: 'faculty-reports', scope: 'archived' } }" label="View Archive" icon="i-lucide-archive" color="neutral" variant="outline" />
         <UButton label="Faculty Directory" icon="i-lucide-briefcase-business" to="/librarian/faculty" color="neutral" variant="outline" />
       </template>
     </LibrarianPageHeader>
@@ -289,6 +290,7 @@ const reportChoices: LibrarianExportChoice[] = [{
           </div>
 
           <div class="flex xl:justify-end">
+            <RecordArchiveAction domain="faculty-reports" :document-id="record.documentId" :title="record.reportNo" :eligible="['Resolved', 'Cancelled'].includes(record.reportStatus)" @archived="page !== 1 ? page = 1 : load()" />
             <UButton label="Review Report" icon="i-lucide-clipboard-pen" class="w-full xl:w-auto" @click="beginReview(record)" />
           </div>
         </div>
