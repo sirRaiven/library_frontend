@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LibraryInformationLinks from '~/components/shared/LibraryInformationLinks.vue';
 import { signInErrorMessage } from "~/utils/user-facing-error";
 import type {
   FormError,
@@ -56,10 +57,14 @@ const blockedDeviceNotice = computed(() => {
 });
 
 const membershipAccessNotice = computed(() => {
-  if (auth.membershipAccessMessage.value) return auth.membershipAccessMessage.value;
-  if (route.query.access !== "membership-required") return "";
+  if (
+    route.query.access !== "membership-required" &&
+    !auth.membershipAccessMessage.value
+  ) {
+    return "";
+  }
 
-  return "The Library could not verify your Student Portal access. Try signing in again or contact Library staff.";
+  return "Your library membership needs to be renewed before you can sign in. Please visit the Library for assistance.";
 });
 
 function validate(
@@ -137,8 +142,7 @@ onMounted(() => {
 
 <template>
   <div class="sncbt-signin min-h-dvh bg-[var(--sncbt-canvas)] text-default">
-    <div class="sncbt-signin-topline" aria-hidden="true" />
-    <div class="mx-auto flex min-h-dvh max-w-6xl flex-col px-5 py-6 sm:px-8 lg:px-10">
+    <div class="mx-auto flex min-h-dvh max-w-6xl flex-col px-5 py-5 sm:px-8 lg:px-10">
       <header class="flex items-center justify-between gap-4 border-b border-default/80 pb-5">
         <div class="flex min-w-0 items-center gap-3.5">
           <img src="/sncbt-library-logo.png" alt="SNCBT Library" width="54" height="54"
@@ -151,19 +155,10 @@ onMounted(() => {
         <UColorModeButton color="neutral" variant="ghost" square size="lg" aria-label="Change color theme" />
       </header>
 
-      <main id="main-content" tabindex="-1" class="grid flex-1 items-center gap-10 py-10 lg:grid-cols-[1fr_0.88fr] lg:gap-20 lg:py-16">
-        <aside class="sncbt-signin-context hidden lg:block">
-          <p class="max-w-md text-3xl font-semibold leading-tight tracking-tight text-highlighted xl:text-4xl">
-            Library services for students, faculty, and staff
-          </p>
-          <p class="mt-4 max-w-md text-base leading-7 text-muted">
-            Browse the catalog, check your loans and reservations, or manage library records using your staff account.
-          </p>
-        </aside>
-
-        <section class="sncbt-signin-form-wrap" aria-labelledby="signin-heading">
-          <div class="mb-7">
-            <h1 id="signin-heading" class="text-3xl font-semibold tracking-tight text-highlighted">Sign in to the Library</h1>
+      <main id="main-content" tabindex="-1" class="sncbt-centered-signin-v3 flex flex-1 items-center justify-center py-8 sm:py-12">
+        <section class="w-full max-w-[26rem] rounded-xl border border-default bg-default p-5 sm:p-7" aria-labelledby="signin-heading">
+          <div class="mb-5">
+            <h1 id="signin-heading" class="text-2xl font-semibold tracking-tight text-highlighted">Sign in to the Library</h1>
           </div>
 
           <div class="space-y-3">
@@ -173,15 +168,15 @@ onMounted(() => {
             <UAlert v-if="blockedDeviceNotice" color="error" variant="soft"
               icon="i-lucide-shield-ban" title="Sign-in unavailable on this device"
               :description="blockedDeviceNotice" />
-            <UAlert v-if="membershipAccessNotice && !loginError" color="warning" variant="soft"
-              icon="i-lucide-circle-alert" title="Student Portal access"
+            <UAlert v-if="membershipAccessNotice" color="warning" variant="soft"
+              icon="i-lucide-calendar-x-2" title="Membership renewal needed"
               :description="membershipAccessNotice" />
           </div>
 
           <UForm :validate="validate" :state="form" :aria-busy="isLoggingIn"
-            class="mt-6 space-y-5" @submit="handleLogin">
+            class="mt-5 space-y-4" @submit="handleLogin">
             <UFormField name="identifier" label="Email or username">
-              <UInput v-model="form.identifier" icon="i-lucide-user-round" color="neutral" variant="outline"
+              <UInput v-model="form.identifier" color="neutral" variant="outline"
                 placeholder="Enter email or username" autocomplete="username" size="xl"
                 :disabled="isLoggingIn" class="w-full"
                 :ui="{ base: 'h-12 rounded-lg' }" />
@@ -189,7 +184,7 @@ onMounted(() => {
 
             <UFormField name="password" label="Password">
               <UInput v-model="form.password" :type="showPassword ? 'text' : 'password'"
-                icon="i-lucide-lock-keyhole" color="neutral" variant="outline"
+                color="neutral" variant="outline"
                 placeholder="Enter password" autocomplete="current-password"
                 size="xl" :disabled="isLoggingIn" class="w-full" :ui="{ base: 'h-12 rounded-lg' }">
                 <template #trailing>
@@ -215,17 +210,21 @@ onMounted(() => {
           <UAlert v-if="loginError" class="mt-4" role="alert" color="error" variant="soft"
             icon="i-lucide-circle-alert" title="Unable to sign in" :description="loginError" />
 
-          <div class="mt-7 border-t border-default/80 pt-5">
+          <div class="mt-5 border-t border-default/80 pt-4">
             <p class="flex items-start gap-2 text-xs leading-5 text-muted">
               <UIcon name="i-lucide-circle-help" class="mt-0.5 size-4 shrink-0" />
-              Need help with your account? Please contact Library staff.
+              Need account help? Contact Library staff.
             </p>
           </div>
         </section>
       </main>
 
       <footer class="border-t border-default/80 py-5 text-xs text-muted">
-        <span>St. Nicolas College of Business and Technology · Library Office</span>
+        <!-- sncbt-information-footer-v3 -->
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <span>St. Nicolas College of Business and Technology · Library Office</span>
+          <LibraryInformationLinks class="shrink-0" />
+        </div>
       </footer>
     </div>
   </div>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LibraryInformationLinks from '~/components/shared/LibraryInformationLinks.vue';
 import StudentRestrictedInput from "~/components/shared/StudentRestrictedInput.vue";
 import { studentProfileInputErrors } from "~/utils/student-input-rules";
 import { sectionOptions, sectionFromSelection, validStudentSection, compactYearSection } from "~/utils/student-registration-format";
@@ -424,6 +425,7 @@ onMounted(() => {
     </header>
 
     <main id="main-content" tabindex="-1" class="sncbt-page-shell py-8 lg:py-10">
+      <LibraryInformationLinks new-tab class="mb-5" />
       <AppDataSkeleton v-if="accessLoading" variant="form" :rows="8" label="Checking student registration availability" />
 
       <UAlert
@@ -592,6 +594,7 @@ onMounted(() => {
           </section>
 
           <section v-show="registrationStep === 2" class="sncbt-form-section">
+            <LibraryInformationLinks new-tab class="mb-4" />
             <UFormField name="privacyNoticeAccepted"><UCheckbox v-model="registration.privacyNoticeAccepted" label="I understand that the information and photo will be used for Library membership, account verification, and Library Card processing." /></UFormField>
             <UFormField name="termsAccepted" class="mt-4"><UCheckbox v-model="registration.termsAccepted" label="I confirm that the submitted information is complete and matches my school records." /></UFormField>
           </section>

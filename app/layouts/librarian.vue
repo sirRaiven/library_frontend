@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LibraryInformationMenu from '~/components/shared/LibraryInformationMenu.vue';
 import AppPageLoadingSkeleton from "~/components/shared/AppPageLoadingSkeleton.vue";
 import PortalBreadcrumbs from "~/components/shared/PortalBreadcrumbs.vue";
 import AppSkipLink from "~/components/shared/AppSkipLink.vue";
@@ -873,6 +874,7 @@ watch(
               />
             </UTooltip>
 
+            <LibraryInformationMenu />
             <UDropdownMenu
               :items="accountMenuItems"
               :content="{

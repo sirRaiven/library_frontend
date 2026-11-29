@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LibraryInformationMenu from '~/components/shared/LibraryInformationMenu.vue';
 import AppPageLoadingSkeleton from "~/components/shared/AppPageLoadingSkeleton.vue";
 import PortalBreadcrumbs from "~/components/shared/PortalBreadcrumbs.vue";
 import AppSkipLink from "~/components/shared/AppSkipLink.vue";
@@ -430,6 +431,7 @@ watch(
 
           <template #right>
             <UColorModeButton class="hidden sm:inline-flex" color="neutral" variant="ghost" />
+            <LibraryInformationMenu />
             <UDropdownMenu
               :items="accountItems"
               :content="{ align: 'end', sideOffset: 8 }"
