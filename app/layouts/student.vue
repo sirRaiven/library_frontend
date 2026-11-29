@@ -86,7 +86,7 @@ const navigationItems = computed<NavigationMenuItem[][]>(() => [
       active: active("/student/history"),
     },
     {
-      label: "Digital Library Card",
+      label: "Membership",
       icon: "i-lucide-id-card",
       to: "/student/library-card",
       active: active("/student/library-card"),
@@ -131,7 +131,7 @@ function pageInformation() {
     return { title: "My History", icon: "i-lucide-history" };
   }
   if (path.startsWith("/student/library-card")) {
-    return { title: "Library Card", icon: "i-lucide-id-card" };
+    return { title: "Membership", icon: "i-lucide-id-card" };
   }
   if (path.startsWith("/student/notifications")) {
     return { title: "Notifications", icon: "i-lucide-bell" };

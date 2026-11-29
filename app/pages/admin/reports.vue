@@ -62,7 +62,7 @@ const reportOptions: ReportOption[] = [
   { value: "popular-books", label: "Most Borrowed Books", source: "library", description: "Book titles and categories borrowed most frequently during the selected period.", icon: "i-lucide-trophy" },
   { value: "member-activity", label: "Student and Faculty Library Use", source: "library", description: "Visits, borrowing, active loans, overdue books, and completed returns by member group.", icon: "i-lucide-users-round" },
   { value: "visitor-summary", label: "Library Attendance", source: "library", description: "Student and Faculty Library attendance statistics for the selected period.", icon: "i-lucide-door-open" },
-  { value: "visitor-log", label: "Visitor Log", source: "library", description: "Detailed accepted Student Library Card and Faculty ID time-in records.", icon: "i-lucide-list-checks" },
+  { value: "visitor-log", label: "Visitor Log", source: "library", description: "Detailed accepted Student Library Card and faculty barcode time-in records.", icon: "i-lucide-list-checks" },
   { value: "audit-trail", label: "Administrative Audit Report", source: "audit", description: "Formal report of protected administrative, security, configuration, system, privacy, and transaction events.", icon: "i-lucide-scroll-text" },
 ];
 

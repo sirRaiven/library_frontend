@@ -232,7 +232,7 @@ const REPORTS: ReportDefinition[] = [
   {
     key: "visitor-log",
     label: "Detailed Visitor Log",
-    description: "Every accepted Student Library Card or Faculty ID time-in record.",
+    description: "Every accepted Student Library Card or faculty barcode time-in record.",
     icon: "i-lucide-logs",
     group: "detailed",
     periodHint: "Uses the selected date range.",

@@ -583,7 +583,7 @@ onMounted(async () => {
                 ]" :key="step" class="pl-1 text-sm text-muted">{{ step }}</li>
               </ol>
               <template #footer>
-                <UAlert color="info" variant="soft" icon="i-lucide-info" title="Faculty are excluded" description="Faculty use the barcode on their faculty ID and do not require semester membership renewal." />
+                <UAlert color="info" variant="soft" icon="i-lucide-info" title="Faculty are excluded" description="Faculty use the digital library barcode and do not require semester membership renewal." />
               </template>
             </UCard>
           </div>

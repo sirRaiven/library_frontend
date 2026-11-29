@@ -161,7 +161,7 @@ onMounted(load);
             </div>
           </div>
 
-          <UButton to="/faculty/profile" label="Open My Account" icon="i-lucide-user-round-cog" color="neutral" variant="ghost" size="sm" block class="mt-3" />
+          <UButton to="/faculty/profile" label="Show library barcode" icon="i-lucide-scan-barcode" color="neutral" variant="ghost" size="sm" block class="mt-3" />
         </div>
       </div>
     </UCard>

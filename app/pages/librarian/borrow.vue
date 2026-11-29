@@ -66,7 +66,7 @@ const cameraScannerTitle = computed(() =>
 const cameraScannerDescription = computed(() =>
   member.value
     ? "Place the physical book copy barcode inside the guide."
-    : "Place the student Library Card or Faculty ID barcode inside the guide.",
+    : "Place the student Library Card or faculty digital barcode inside the guide.",
 );
 
 const remainingAfterSelection = computed(() =>

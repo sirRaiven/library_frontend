@@ -457,9 +457,9 @@ onMounted(() => {
               >
                 <UInput
                   v-model="barcode"
-                  aria-label="Student library card or faculty ID barcode"
+                  aria-label="Student library card or faculty digital barcode"
                   icon="i-lucide-scan-barcode"
-                  placeholder="Scan Student Library Card or Faculty ID barcode"
+                  placeholder="Scan Student Library Card or faculty digital barcode"
                   autocomplete="off"
                   size="xl"
                   class="w-full"

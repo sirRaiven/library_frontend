@@ -85,7 +85,7 @@ const cameraScannerDescription = computed(
   () =>
     cameraScanningBooks.value
       ? "Place the control-number or accession-number barcode of the physical book inside the guide."
-      : "Place the Student Library Card or Faculty ID barcode inside the guide.",
+      : "Place the Student Library Card or faculty digital barcode inside the guide.",
 );
 
 const cameraProcessingLabel = computed(
@@ -794,7 +794,7 @@ onMounted(() => {
                   <p
                     class="text-xs text-muted"
                   >
-                    Student card or Faculty ID barcode
+                    Student card or faculty digital barcode
                   </p>
                 </div>
               </div>
@@ -808,7 +808,7 @@ onMounted(() => {
                 id="member-return-scanner"
                 v-model="scannerInput"
                 icon="i-lucide-scan-barcode"
-                placeholder="Scan LC-2026-000001 or Faculty ID"
+                placeholder="Scan LC-2026-000001 or faculty digital barcode"
                 size="xl"
                 color="primary"
                 autocomplete="off"
@@ -1099,7 +1099,7 @@ onMounted(() => {
                 <p
                   class="mt-1 max-w-lg text-sm text-muted"
                 >
-                  Scan the Student Library Card or Faculty ID to retrieve every active Borrow Transaction for that member.
+                  Scan the Student Library Card or faculty digital barcode to retrieve every active Borrow Transaction for that member.
                 </p>
               </div>
 

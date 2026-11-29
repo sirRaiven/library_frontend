@@ -71,8 +71,8 @@ const quickActions = [
     color: "neutral" as const,
   },
   {
-    label: "Digital Library Card",
-    description: "Open your official card and current membership record.",
+    label: "Membership",
+    description: "Check membership and printed card status.",
     icon: "i-lucide-id-card",
     to: "/student/library-card",
     color: "neutral" as const,
@@ -312,7 +312,7 @@ onMounted(refresh);
             Your Library overview
           </h1>
           <p class="mt-2 max-w-2xl text-sm leading-6 text-muted sm:text-base">
-            Keep track of your borrowed books, reservations, Library Card, and library transactions from one place.
+            Keep track of your borrowed books, reservations, membership, and library transactions.
           </p>
 
           <div class="mt-5 flex flex-wrap gap-2">
@@ -605,8 +605,8 @@ onMounted(refresh);
               <dd class="text-xs font-semibold text-highlighted">{{ formatDate(dashboard.membership.value.expiryDate) }}</dd>
             </div>
             <div class="flex items-center justify-between gap-4 px-3.5 py-3">
-              <dt class="text-xs text-muted">Library Card</dt>
-              <dd class="font-mono text-xs font-semibold text-highlighted">{{ dashboard.student.value?.libraryCardNo || 'Not issued' }}</dd>
+              <dt class="text-xs text-muted">Printed card status</dt>
+              <dd class="font-mono text-xs font-semibold text-highlighted">{{ dashboard.student.value?.libraryCardStatus || 'Not issued' }}</dd>
             </div>
           </dl>
         </UCard>

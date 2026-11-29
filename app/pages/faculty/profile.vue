@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FacultyLibraryBarcode from "~/components/faculty/FacultyLibraryBarcode.vue";
 import AppFormSection from "~/components/shared/AppFormSection.vue";
 import AppStickyFormActions from "~/components/shared/AppStickyFormActions.vue";
 definePageMeta({
@@ -81,6 +82,7 @@ onMounted(load);
     </div>
 
     <template v-else-if="faculty">
+      <FacultyLibraryBarcode :barcode="faculty.barcode" :name="faculty.fullName" :status="faculty.status" />
       <UCard class="sncbt-account-identity-card" :ui="{ body: 'p-5 sm:p-6' }">
         <div class="relative z-[1] flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div class="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center">
@@ -130,7 +132,7 @@ onMounted(load);
               <dd class="mt-1 text-sm font-semibold text-highlighted">{{ faculty.employeeNo }}</dd>
             </div>
             <div class="rounded-xl border border-default/80 bg-elevated/25 p-3.5">
-              <dt class="text-xs text-muted">Faculty ID barcode</dt>
+              <dt class="text-xs text-muted">Library barcode</dt>
               <dd class="mt-1 break-all font-mono text-sm font-semibold text-highlighted">{{ faculty.barcode }}</dd>
             </div>
             <div class="rounded-xl border border-default/80 bg-elevated/25 p-3.5">

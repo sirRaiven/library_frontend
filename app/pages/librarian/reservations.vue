@@ -1346,7 +1346,7 @@ onMounted(() => {
                   "
                   title="Scan Member Barcode"
                   button-label="Use camera"
-                  ready-description="Place the Student Library Card or Faculty ID barcode inside the guide."
+                  ready-description="Place the Student Library Card or faculty digital barcode inside the guide."
                   processing-label="Verifying member"
                   processing-description="Please wait while the member record and reservation eligibility are checked."
                   storage-key="sncbt-reservation-member-camera"

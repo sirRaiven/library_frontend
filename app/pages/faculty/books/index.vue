@@ -121,7 +121,7 @@ onBeforeUnmount(() => {
       <FacultyPageHeader
         eyebrow="Library collection"
         title="Book Collection"
-        description="Search the physical collection and check copy availability. Bring the book and your Faculty ID to the Library counter for checkout."
+        description="Search the physical collection and check copy availability. Bring the book and your digital library barcode to the Library counter for checkout."
         icon="i-lucide-book-open"
       >
         <template #actions>

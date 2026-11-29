@@ -255,7 +255,7 @@ export interface UploadedStudentPhoto {
 
 export interface FacultyRegistrationInput {
   employeeNo: string;
-  barcode: string;
+  barcode?: string;
   firstName: string;
   middleName?: string;
   lastName: string;
@@ -596,7 +596,7 @@ export function useLibraryMembers() {
     async checkFacultyCredential(
       input: {
         employeeNo: string;
-        barcode: string;
+        barcode?: string;
         excludeDocumentId?: string;
       },
     ) {

@@ -65,20 +65,37 @@ const pageSize = 10;
 
 const loading = ref(false);
 const submitting = ref(false);
-const credentialChecking =
-  ref(false);
 const editCredentialChecking =
   ref(false);
 
-const registrationOpen =
-  ref(false);
+const registrationOpen = ref(false);
+const registrationStep = ref(0);
+const registrationErrors = ref<FormError[]>([]);
+const registrationSteps = ["Personal details", "Employment", "Contact & review"];
+function fieldStep(name: string) {
+  if (["departmentCode", "employmentTypeCode", "designation"].includes(name)) return 1;
+  if (["email", "contactNo", "address"].includes(name)) return 2;
+  return 0;
+}
+function openRegistration() {
+  if (registrationOpen.value) return;
+  resetForm();
+  registrationStep.value = 0;
+  registrationErrors.value = [];
+  registrationOpen.value = true;
+}
+function continueRegistration() {
+  registrationErrors.value = validateRegistration(form).filter(error => fieldStep(String(error.name)) === registrationStep.value);
+  if (!registrationErrors.value.length && registrationStep.value < 2) registrationStep.value++;
+}
+function handleRegistrationError() {
+  if (registrationStep.value < 2) { continueRegistration(); return; }
+  registrationErrors.value = validateRegistration(form);
+  if (registrationErrors.value.length) registrationStep.value = Math.min(...registrationErrors.value.map(error => fieldStep(String(error.name))));
+}
 const editOpen = ref(false);
 const profileOpen = ref(false);
 
-const credentialCheck =
-  ref<FacultyCredentialCheck | null>(
-    null,
-  );
 const editCredentialCheck =
   ref<FacultyCredentialCheck | null>(
     null,
@@ -183,7 +200,7 @@ const columns:
     {
       id: "barcode",
       header:
-        "Faculty ID Barcode",
+        "Library Barcode",
     },
     {
       id: "loans",
@@ -218,7 +235,7 @@ const cards = computed(
       icon:
         "i-lucide-user-check",
       description:
-        "Eligible to borrow",
+        "Active profiles",
     },
     {
       label: "Inactive",
@@ -275,51 +292,6 @@ const selectedStatusWarning =
     }. The status can be changed, but new borrowing will be blocked until the profile is Active again. Existing books can still be returned.`;
   });
 
-const registrationCredentialState =
-  computed(() => {
-    if (!credentialCheck.value) {
-      return null;
-    }
-
-    if (
-      credentialCheck.value
-        .canProceed
-    ) {
-      return {
-        color:
-          "success" as const,
-        icon:
-          "i-lucide-badge-check",
-        title:
-          "Faculty credential is available",
-        description:
-          "The employee number and Faculty ID barcode are not assigned to another record.",
-      };
-    }
-
-    const conflicts = [
-      !credentialCheck.value
-        .employeeNo.available
-        ? "employee number"
-        : "",
-      !credentialCheck.value
-        .barcode.available
-        ? "Faculty ID barcode"
-        : "",
-    ]
-      .filter(Boolean)
-      .join(" and ");
-
-    return {
-      color: "error" as const,
-      icon:
-        "i-lucide-badge-x",
-      title:
-        "Credential already registered",
-      description:
-        `The ${conflicts} already belongs to an existing Faculty record.`,
-    };
-  });
 
 function emptyToUndefined(
   value: string,
@@ -336,7 +308,6 @@ function registrationPayload():
   return {
     employeeNo:
       form.employeeNo,
-    barcode: form.barcode,
     firstName:
       form.firstName,
     middleName:
@@ -431,11 +402,11 @@ function validateCommon(
   const errors: FormError[] =
     [];
 
-  if (!state.barcode.trim()) {
+  if (!requireReferenceSelections && !state.barcode.trim()) {
     errors.push({
       name: "barcode",
       message:
-        "Scan or enter the Faculty ID barcode.",
+        "The assigned library barcode is missing. Contact the administrator.",
     });
   }
 
@@ -591,60 +562,6 @@ function resetForm() {
     address: "",
   });
 
-  credentialCheck.value =
-    null;
-}
-
-async function verifyCredential() {
-  if (
-    !form.employeeNo.trim() ||
-    !form.barcode.trim()
-  ) {
-    toast.add({
-      title:
-        "Credential information required",
-      description:
-        "Enter the employee number and scan the Faculty ID barcode before checking availability.",
-      color: "warning",
-      icon:
-        "i-lucide-scan-barcode",
-    });
-    return false;
-  }
-
-  credentialChecking.value =
-    true;
-
-  try {
-    credentialCheck.value =
-      await members
-        .checkFacultyCredential({
-          employeeNo:
-            form.employeeNo,
-          barcode:
-            form.barcode,
-        });
-
-    return credentialCheck
-      .value.canProceed;
-  } catch (error) {
-    toast.add({
-      title:
-        "Credential could not be checked",
-      description:
-        auth.getErrorMessage(
-          error,
-        ),
-      color: "error",
-      icon:
-        "i-lucide-circle-alert",
-    });
-
-    return false;
-  } finally {
-    credentialChecking.value =
-      false;
-  }
 }
 
 async function verifyEditCredential() {
@@ -698,13 +615,8 @@ async function registerFaculty(
   _event:
     FormSubmitEvent<FacultyFormState>,
 ) {
-  const credentialAvailable =
-    await verifyCredential();
-
-  if (!credentialAvailable) {
-    return;
-  }
-
+  if (submitting.value) return;
+  if (registrationStep.value < 2) { continueRegistration(); return; }
   submitting.value = true;
 
   try {
@@ -721,7 +633,7 @@ async function registerFaculty(
       title:
         "Faculty registered",
       description:
-        `${response.data.fullName} can now use the existing Faculty ID barcode for Library services.`,
+        `${response.data.fullName} has been registered. The library barcode is assigned automatically.`,
       color: "success",
       icon:
         "i-lucide-circle-check",
@@ -819,7 +731,7 @@ async function saveFaculty(
       title:
         "Credential conflict",
       description:
-        "The employee number or Faculty ID barcode is assigned to another Faculty record.",
+        "The employee number or faculty library barcode is assigned to another Faculty record.",
       color: "error",
       icon:
         "i-lucide-badge-x",
@@ -989,7 +901,7 @@ function rowActions(
         icon:
           "i-lucide-book-up",
         disabled:
-          !record.canBorrow,
+          record.status !== "Active",
         onSelect() {
           void openBorrow(
             record,
@@ -1031,16 +943,6 @@ watch(statusFilter, () => {
   void loadFaculty();
 });
 
-watch(
-  [
-    () => form.employeeNo,
-    () => form.barcode,
-  ],
-  () => {
-    credentialCheck.value =
-      null;
-  },
-);
 
 watch(
   [
@@ -1071,37 +973,23 @@ onMounted(() => {
       <LibrarianPageHeader
         eyebrow="Library Users"
         title="Faculty"
-        description="Register Faculty using their institutional ID barcode and manage the profiles used for borrowing, returns, and reservations."
+        description="Manage faculty profiles and digital library credentials."
         icon="i-lucide-briefcase-business"
       >
-        <template #actions>
-          <UButton label="Register Faculty" icon="i-lucide-user-plus" color="primary" size="lg" @click="() => { registrationOpen = true }" />
-        </template>
       </LibrarianPageHeader>
 
-      <UAlert
-        color="info"
-        variant="soft"
-        icon="i-lucide-badge-check"
-        title="Faculty ID is the permanent Library credential"
-        description="The same institutional barcode is used for borrowing, returning, and reservations. Only Active Faculty profiles can start a new borrowing transaction."
-      />
+      <nav aria-label="Faculty workspace" class="flex flex-wrap gap-2 border-b border-default pb-3">
+        <UButton type="button" label="Faculty Directory" icon="i-lucide-users" :color="registrationOpen ? 'neutral' : 'primary'" :variant="registrationOpen ? 'ghost' : 'soft'" :aria-pressed="!registrationOpen" :disabled="submitting" @click="registrationOpen = false" />
+        <UButton type="button" label="Register Faculty" icon="i-lucide-user-plus" :color="registrationOpen ? 'primary' : 'neutral'" :variant="registrationOpen ? 'soft' : 'ghost'" :aria-pressed="registrationOpen" :disabled="submitting" @click="openRegistration" />
+      </nav>
 
-      <section
-        class="grid gap-4 sm:grid-cols-2 xl:grid-cols-5"
-        aria-label="Faculty summary"
-      >
-        <LibrarianMetricCard
-          v-for="card in cards"
-          :key="card.label"
-          :label="card.label"
-          :value="card.value"
-          :description="card.description"
-          :icon="card.icon"
-          :tone="card.label === 'Active' ? 'success' : card.label === 'Inactive' ? 'warning' : card.label === 'Active Loans' ? 'info' : card.label === 'Retired' ? 'neutral' : 'primary'"
-        />
-      </section>
-
+      <div v-show="!registrationOpen" class="space-y-4">
+      <div class="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-default bg-default px-4 py-3">
+        <div v-for="card in cards" :key="card.label" class="flex items-center gap-2 text-sm">
+          <UIcon :name="card.icon" class="size-4 text-muted" />
+          <span class="text-muted">{{ card.label }}</span><strong class="text-highlighted tabular-nums">{{ card.value }}</strong>
+        </div>
+      </div>
       <UCard>
         <template #header>
           <div
@@ -1177,7 +1065,7 @@ onMounted(() => {
           <p
             class="mt-1 max-w-md text-sm text-muted"
           >
-            Adjust the search filters or register a Faculty member using the barcode on the institutional ID.
+            Adjust the search filters or register a Faculty member with an automatically generated library barcode.
           </p>
         </div>
 
@@ -1293,7 +1181,7 @@ onMounted(() => {
                         <button
                           type="button"
                           class="inline-flex items-center gap-2 rounded-lg bg-elevated px-3 py-2 transition hover:bg-accented"
-                          title="Copy Faculty ID barcode"
+                          title="Copy faculty library barcode"
                           @click="
                             copyBarcode(
                               row.original,
@@ -1361,9 +1249,8 @@ onMounted(() => {
                             class="text-xs text-muted"
                           >
                             {{
-                              row.original
-                                .canBorrow
-                                ? "Borrowing enabled"
+                              row.original.status === 'Active'
+                                ? "Checked at checkout"
                                 : "Borrowing disabled"
                             }}
                           </p>
@@ -1425,382 +1312,55 @@ onMounted(() => {
           </div>
         </template>
       </UCard>
-    </div>
-
-    <!-- Register Faculty -->
-    <UModal
-      v-model:open="
-        registrationOpen
-      "
-      :dismissible="
-        !submitting
-      "
-      :ui="{
-        content:
-          'sm:max-w-5xl max-h-[92dvh] overflow-y-auto',
-      }"
-    >
-      <template #content>
-        <div
-          class="bg-default p-5 sm:p-8"
-        >
-          <div
-            class="flex items-start gap-3"
-          >
-            <div
-              class="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-success/10 text-success"
-            >
-              <UIcon
-                name="i-lucide-user-round-plus"
-                class="size-6"
-              />
+      </div>
+      <section v-if="registrationOpen" class="rounded-xl border border-default bg-default p-4 sm:p-6" aria-label="Faculty registration">
+        <UForm :state="form" :validate="validateRegistration" novalidate class="space-y-5" @submit="registerFaculty" @error="handleRegistrationError">
+          <div class="grid gap-2 sm:grid-cols-3" aria-label="Registration progress">
+            <div v-for="(step, index) in registrationSteps" :key="step" :aria-current="registrationStep === index ? 'step' : undefined" class="rounded-lg border p-3 text-sm" :class="registrationStep === index ? 'border-primary bg-primary/5 font-semibold text-highlighted' : 'border-default text-muted'">{{ index + 1 }}. {{ step }}</div>
+          </div>
+          <h2 class="text-lg font-semibold text-highlighted">{{ registrationSteps[registrationStep] }}</h2>
+          <UAlert v-if="libraryOptions.error.value" color="warning" variant="soft" title="Reference options unavailable" description="Reopen the page to retry loading the department and employment options." />
+          <div v-if="registrationErrors.length" role="alert" class="rounded-lg border border-error/25 bg-error/5 p-3 text-sm text-error">
+            <p v-for="(error, index) in registrationErrors" :key="index">{{ error.message }}</p>
+          </div>
+          <fieldset :disabled="submitting" class="min-w-0">
+            <div v-show="registrationStep === 0" class="grid gap-4 sm:grid-cols-2">
+              <UFormField name="employeeNo" label="Employee number" required><UInput v-model="form.employeeNo" autocomplete="off" class="w-full" /></UFormField>
+              <UFormField name="sex" label="Sex"><USelect v-model="form.sex" :items="sexItems" placeholder="Select sex" class="w-full" /></UFormField>
+              <UFormField name="firstName" label="First name" required><UInput v-model="form.firstName" class="w-full" /></UFormField>
+              <UFormField name="middleName" label="Middle name"><UInput v-model="form.middleName" class="w-full" /></UFormField>
+              <UFormField name="lastName" label="Last name" required><UInput v-model="form.lastName" class="w-full" /></UFormField>
+              <UFormField name="suffix" label="Suffix"><UInput v-model="form.suffix" class="w-full" /></UFormField>
             </div>
-
-            <div>
-              <h2
-                class="text-xl font-bold text-highlighted"
-              >
-                Register Faculty
-              </h2>
-
-              <p
-                class="mt-1 text-sm text-muted"
-              >
-                Verify the institutional credential first, then complete the Faculty profile.
-              </p>
+            <div v-show="registrationStep === 1" class="grid gap-4 sm:grid-cols-2">
+              <UFormField name="departmentCode" label="Department or office" required><USelect v-model="form.departmentCode" :items="departmentOptions" class="w-full" /></UFormField>
+              <UFormField name="employmentTypeCode" label="Employment type" required><USelect v-model="form.employmentTypeCode" :items="employmentTypeOptions" class="w-full" /></UFormField>
+              <UFormField name="designation" label="Designation or position" class="sm:col-span-2"><UInput v-model="form.designation" class="w-full" /></UFormField>
+            </div>
+            <div v-show="registrationStep === 2" class="space-y-4">
+              <div class="grid gap-4 sm:grid-cols-2">
+                <UFormField name="email" label="Email address"><UInput v-model="form.email" type="email" class="w-full" /></UFormField>
+                <UFormField name="contactNo" label="Contact number"><UInput v-model="form.contactNo" type="tel" class="w-full" /></UFormField>
+                <UFormField name="address" label="Address" class="sm:col-span-2"><UTextarea v-model="form.address" :rows="3" class="w-full" /></UFormField>
+              </div>
+              <div class="rounded-lg border border-default p-4 space-y-1">
+                <p class="font-semibold text-highlighted">{{ form.firstName }} {{ form.lastName }}</p>
+                <p class="text-sm text-muted">{{ form.employeeNo }} · {{ departmentOptions.find(item => item.value === form.departmentCode)?.label || form.departmentCode }}</p>
+                <p class="text-sm text-muted">A unique library barcode will be assigned after registration. An Administrator must link or create the faculty portal account to make it available online.</p>
+              </div>
+            </div>
+          </fieldset>
+          <div class="flex flex-wrap items-center justify-between gap-3 border-t border-default pt-4">
+            <UButton type="button" label="Cancel" color="neutral" variant="ghost" :disabled="submitting" @click="registrationOpen = false" />
+            <div class="flex flex-wrap gap-2">
+              <UButton v-if="registrationStep > 0" type="button" label="Back" icon="i-lucide-arrow-left" color="neutral" variant="outline" :disabled="submitting" @click="registrationStep--; registrationErrors = []" />
+              <UButton v-if="registrationStep < 2" type="button" label="Continue" trailing-icon="i-lucide-arrow-right" :disabled="submitting" @click="continueRegistration" />
+              <UButton v-else type="submit" label="Register Faculty" icon="i-lucide-user-plus" :loading="submitting" :disabled="submitting" />
             </div>
           </div>
-
-          <UForm
-            :state="form"
-            :validate="
-              validateRegistration
-            "
-            class="mt-6 space-y-6"
-            @submit="
-              registerFaculty
-            "
-          >
-            <section
-              class="rounded-2xl border border-default bg-elevated/30 p-4 sm:p-5"
-            >
-              <div
-                class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div>
-                  <h3
-                    class="font-semibold text-highlighted"
-                  >
-                    1. Faculty ID Credential
-                  </h3>
-
-                  <p
-                    class="mt-1 text-xs text-muted"
-                  >
-                    Scan the barcode printed on the Faculty ID and check that both credentials are available.
-                  </p>
-                </div>
-
-                <UButton
-                  label="Check Credential"
-                  icon="i-lucide-badge-check"
-                  color="primary"
-                  variant="soft"
-                  :loading="
-                    credentialChecking
-                  "
-                  @click="() => {
-                    verifyCredential
-                  }"
-                />
-              </div>
-
-              <div
-                class="mt-4 grid gap-4 md:grid-cols-2"
-              >
-                <UFormField
-                  name="barcode"
-                  label="Faculty ID Barcode"
-                  required
-                  description="Use a barcode scanner or enter the printed value."
-                >
-                  <UInput
-                    v-model="
-                      form.barcode
-                    "
-                    icon="i-lucide-scan-barcode"
-                    autofocus
-                    autocomplete="off"
-                    class="w-full"
-                    @keyup.enter.prevent="
-                      verifyCredential
-                    "
-                  />
-                </UFormField>
-
-                <UFormField
-                  name="employeeNo"
-                  label="Employee Number"
-                  required
-                >
-                  <UInput
-                    v-model="
-                      form.employeeNo
-                    "
-                    icon="i-lucide-badge"
-                    autocomplete="off"
-                    class="w-full"
-                  />
-                </UFormField>
-              </div>
-
-              <UAlert
-                v-if="
-                  registrationCredentialState
-                "
-                class="mt-4"
-                :color="
-                  registrationCredentialState.color
-                "
-                variant="soft"
-                :icon="
-                  registrationCredentialState.icon
-                "
-                :title="
-                  registrationCredentialState.title
-                "
-                :description="
-                  registrationCredentialState.description
-                "
-              />
-            </section>
-
-            <section
-              class="rounded-2xl border border-default p-4 sm:p-5"
-            >
-              <h3
-                class="font-semibold text-highlighted"
-              >
-                2. Personal Information
-              </h3>
-
-              <div
-                class="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4"
-              >
-                <UFormField
-                  name="firstName"
-                  label="First Name"
-                  required
-                >
-                  <UInput
-                    v-model="
-                      form.firstName
-                    "
-                    class="w-full"
-                  />
-                </UFormField>
-
-                <UFormField
-                  name="middleName"
-                  label="Middle Name"
-                >
-                  <UInput
-                    v-model="
-                      form.middleName
-                    "
-                    class="w-full"
-                  />
-                </UFormField>
-
-                <UFormField
-                  name="lastName"
-                  label="Last Name"
-                  required
-                >
-                  <UInput
-                    v-model="
-                      form.lastName
-                    "
-                    class="w-full"
-                  />
-                </UFormField>
-
-                <UFormField
-                  name="suffix"
-                  label="Suffix"
-                >
-                  <UInput
-                    v-model="
-                      form.suffix
-                    "
-                    class="w-full"
-                  />
-                </UFormField>
-
-                <UFormField
-                  name="sex"
-                  label="Sex"
-                  class="md:col-span-1"
-                >
-                  <USelect
-                    v-model="
-                      form.sex
-                    "
-                    :items="sexItems"
-                    placeholder="Select sex"
-                    class="w-full"
-                  />
-                </UFormField>
-              </div>
-            </section>
-
-            <section
-              class="rounded-2xl border border-default p-4 sm:p-5"
-            >
-              <h3
-                class="font-semibold text-highlighted"
-              >
-                3. Employment Information
-              </h3>
-
-              <div
-                class="mt-4 grid gap-4 md:grid-cols-2"
-              >
-                <UFormField
-                  name="departmentCode"
-                  label="Department or Office"
-                  required
-                >
-                  <USelect
-                    v-model="
-                      form.departmentCode
-                    "
-                    :items="
-                      departmentOptions
-                    "
-                    placeholder="Select department or office"
-                    class="w-full"
-                  />
-                </UFormField>
-
-                <UFormField
-                  name="employmentTypeCode"
-                  label="Employment Type"
-                  required
-                >
-                  <USelect
-                    v-model="
-                      form.employmentTypeCode
-                    "
-                    :items="
-                      employmentTypeOptions
-                    "
-                    class="w-full"
-                  />
-                </UFormField>
-
-                <UFormField
-                  name="designation"
-                  label="Designation or Position"
-                >
-                  <UInput
-                    v-model="
-                      form.designation
-                    "
-                    placeholder="Example: Instructor, Program Head"
-                    class="w-full"
-                  />
-                </UFormField>
-              </div>
-            </section>
-
-            <section
-              class="rounded-2xl border border-default p-4 sm:p-5"
-            >
-              <h3
-                class="font-semibold text-highlighted"
-              >
-                4. Contact Information
-              </h3>
-
-              <div
-                class="mt-4 grid gap-4 md:grid-cols-2"
-              >
-                <UFormField
-                  name="email"
-                  label="Email Address"
-                >
-                  <UInput
-                    v-model="
-                      form.email
-                    "
-                    type="email"
-                    icon="i-lucide-mail"
-                    class="w-full"
-                  />
-                </UFormField>
-
-                <UFormField
-                  name="contactNo"
-                  label="Contact Number"
-                >
-                  <UInput
-                    v-model="
-                      form.contactNo
-                    "
-                    icon="i-lucide-phone"
-                    class="w-full"
-                  />
-                </UFormField>
-
-                <UFormField
-                  name="address"
-                  label="Address"
-                  class="md:col-span-2"
-                >
-                  <UTextarea
-                    v-model="
-                      form.address
-                    "
-                    :rows="3"
-                    autoresize
-                    placeholder="House number, street, barangay, city or municipality, province"
-                    class="w-full"
-                  />
-                </UFormField>
-              </div>
-            </section>
-
-            <div
-              class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end"
-            >
-              <UButton
-                label="Cancel"
-                color="neutral"
-                variant="outline"
-                :disabled="
-                  submitting
-                "
-                @click="() => {
-                  registrationOpen =
-                    false
-                }"
-              />
-
-              <UButton
-                type="submit"
-                label="Register Faculty"
-                icon="i-lucide-user-plus"
-                color="primary"
-                :loading="
-                  submitting
-                "
-              />
-            </div>
-          </UForm>
-        </div>
-      </template>
-    </UModal>
+        </UForm>
+      </section>
+    </div>
 
     <!-- Faculty Profile -->
     <UModal
@@ -1889,7 +1449,7 @@ onMounted(() => {
               <p
                 class="text-xs text-muted"
               >
-                Faculty ID Barcode
+                Library Barcode
               </p>
 
               <button
@@ -1955,8 +1515,8 @@ onMounted(() => {
                 class="mt-1 text-sm font-medium text-highlighted"
               >
                 {{
-                  selected.canBorrow
-                    ? "Eligible"
+                  selected.status === 'Active'
+                    ? "Active profile — checked at checkout"
                     : "Not eligible"
                 }}
               </p>
@@ -2037,7 +1597,7 @@ onMounted(() => {
               color="primary"
               variant="soft"
               :disabled="
-                !selected.canBorrow
+                selected.status !== 'Active'
               "
               @click="
                 openBorrow(
@@ -2087,7 +1647,7 @@ onMounted(() => {
           <p
             class="mt-1 text-sm text-muted"
           >
-            Update the institutional credential, Faculty information, and borrowing eligibility.
+            Update faculty information and borrowing eligibility. The library barcode remains unchanged.
           </p>
 
           <UForm
@@ -2129,13 +1689,14 @@ onMounted(() => {
               >
                 <UFormField
                   name="barcode"
-                  label="Faculty ID Barcode"
+                  label="Library Barcode"
                   required
                 >
                   <UInput
                     v-model="
                       editForm.barcode
                     "
+                    readonly
                     icon="i-lucide-scan-barcode"
                     class="w-full"
                   />
@@ -2183,7 +1744,7 @@ onMounted(() => {
                 variant="soft"
                 icon="i-lucide-badge-x"
                 title="Credential conflict"
-                description="The employee number or Faculty ID barcode is assigned to another Faculty record."
+                description="The employee number or faculty library barcode is assigned to another Faculty record."
               />
 
               <UAlert
@@ -2195,7 +1756,7 @@ onMounted(() => {
                 variant="soft"
                 icon="i-lucide-badge-check"
                 title="Credential is available"
-                description="The updated employee number and Faculty ID barcode can be saved."
+                description="The employee number is available. The assigned library barcode is retained."
               />
 
               <UAlert

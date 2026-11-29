@@ -52,7 +52,6 @@ const createForm = reactive({
   includeFacultyDetails: false,
   facultyDetails: {
     employeeNo: "",
-    barcode: "",
     firstName: "",
     middleName: "",
     lastName: "",
@@ -154,7 +153,6 @@ function resetCreateForm() {
   });
   Object.assign(createForm.facultyDetails, {
     employeeNo: "",
-    barcode: "",
     firstName: "",
     middleName: "",
     lastName: "",
@@ -619,9 +617,6 @@ onMounted(async () => {
             <div v-if="createForm.includeFacultyDetails" class="mt-5 grid gap-4 sm:grid-cols-2">
               <UFormField label="Employee Number" required>
                 <UInput v-model="createForm.facultyDetails.employeeNo" autocomplete="off" class="w-full" placeholder="Example: FAC-2026-001" />
-              </UFormField>
-              <UFormField label="Faculty ID Barcode" help="Optional. The employee number is used when left blank.">
-                <UInput v-model="createForm.facultyDetails.barcode" autocomplete="off" class="w-full" />
               </UFormField>
               <UFormField label="First Name" required>
                 <UInput v-model="createForm.facultyDetails.firstName" class="w-full" />

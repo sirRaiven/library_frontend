@@ -346,8 +346,8 @@ onMounted(refresh);
                 </dd>
               </div>
               <div class="rounded-xl border border-default/80 bg-elevated/25 p-3.5">
-                <dt class="text-xs text-muted">Library Card number</dt>
-                <dd class="mt-1 font-mono text-sm font-semibold text-highlighted">{{ center.profile.value?.libraryCardNo || 'Not issued' }}</dd>
+                <dt class="text-xs text-muted">Printed library card status</dt>
+                <dd class="mt-1 font-mono text-sm font-semibold text-highlighted">{{ center.profile.value?.libraryCardStatus || 'Not issued' }}</dd>
               </div>
             </dl>
 

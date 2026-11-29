@@ -20,7 +20,7 @@ useSeoMeta({ title: 'About the Library System', description: 'Learn what the SNC
     <section>
       <h2>Who uses the system?</h2>
       <dl class="space-y-4">
-        <div><dt class="font-medium text-highlighted">Students</dt><dd>View their digital Library Card, borrowing records, reservations and library activity.</dd></div>
+        <div><dt class="font-medium text-highlighted">Students</dt><dd>View their membership status, borrowing records, reservations and library history.</dd></div>
         <div><dt class="font-medium text-highlighted">Faculty</dt><dd>Browse the collection, view borrowing records and submit book-use reports.</dd></div>
         <div><dt class="font-medium text-highlighted">Librarians</dt><dd>Manage the collection, member records, circulation and registration approvals.</dd></div>
         <div><dt class="font-medium text-highlighted">Administrators</dt><dd>Manage accounts, permissions, library settings and system records.</dd></div>

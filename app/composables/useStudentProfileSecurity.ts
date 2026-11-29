@@ -1,7 +1,6 @@
 export interface StudentSecurityProfile {
   documentId: string;
   studentNo: string;
-  libraryCardNo: string | null;
   fullName: string;
   firstName: string;
   middleName: string | null;

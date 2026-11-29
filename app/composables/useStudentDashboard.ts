@@ -1,8 +1,6 @@
 export interface StudentDashboardProfile {
   documentId: string;
   studentNo: string;
-  libraryCardNo: string | null;
-  barcode: string;
   fullName: string;
   firstName: string;
   educationalLevel: string;
