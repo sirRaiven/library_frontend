@@ -334,6 +334,7 @@ onMounted(async () => {
         icon="i-lucide-id-card"
       >
         <template #actions>
+          <UButton :to="{ path: '/librarian/archive', query: { domain: 'memberships', scope: 'active' } }" label="Archive" icon="i-lucide-archive" color="neutral" variant="outline" />
           <UButton to="/librarian/membership-term" label="Membership Term" icon="i-lucide-calendar-range" color="neutral" variant="outline" />
         </template>
       </LibrarianPageHeader>

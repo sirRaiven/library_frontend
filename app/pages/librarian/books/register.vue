@@ -474,7 +474,7 @@ onMounted(async () => {
               <UFormField name="publisher" label="Publisher"><UInput v-model="form.publisher" :maxlength="255" size="lg" class="w-full" /></UFormField>
               <UFormField name="edition" label="Edition"><UInput v-model="form.edition" :maxlength="255" placeholder="4th edition" size="lg" class="w-full" /></UFormField>
               <UFormField name="isbn" label="ISBN"><UInput v-model="form.isbn" :maxlength="32" placeholder="ISBN-10 or ISBN-13" size="lg" class="w-full" /></UFormField>
-              <UFormField name="recordStatus" label="Record status"><USelect v-model="form.recordStatus" :items="['Active', 'Archived']" size="lg" class="w-full" /></UFormField>
+              <UFormField name="recordStatus" label="Record status"><USelect v-model="form.recordStatus" :items="['Active']" size="lg" class="w-full" /></UFormField>
               <UFormField name="description" label="Description" class="sm:col-span-2"><UTextarea v-model="form.description" :maxlength="2000" :rows="3" class="w-full" /></UFormField>
               <UFormField name="remarks" label="Acquisition remarks" class="sm:col-span-2"><UTextarea v-model="form.remarks" :maxlength="1000" :rows="2" class="w-full" /></UFormField>
             </div>

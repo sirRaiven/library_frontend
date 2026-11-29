@@ -405,7 +405,11 @@ onMounted(() => {
         title="Library Visits"
         description="Record Library entry by scanning a Student Library Card or Faculty institutional ID. Each accepted scan creates one visit record."
         icon="i-lucide-scan-line"
-      />
+      >
+        <template #actions>
+          <UButton :to="{ path: '/librarian/archive', query: { domain: 'visits', scope: 'active' } }" label="Archive" icon="i-lucide-archive" color="neutral" variant="outline" />
+        </template>
+      </LibrarianPageHeader>
       <LibrarianWorkspaceTabs v-model="workspace" work-label="Record Time-In" records-label="Visit Records">
         <template #work>
           <UCard

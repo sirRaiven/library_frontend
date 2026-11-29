@@ -566,6 +566,7 @@ const reportChoices: LibrarianExportChoice[] = [{
       icon="i-lucide-clipboard-check"
     >
       <template #actions>
+          <UButton :to="{ path: '/librarian/archive', query: { domain: 'registration-requests', scope: 'active' } }" label="Archive" icon="i-lucide-archive" color="neutral" variant="outline" />
         <UButton to="/librarian/student-self-registration" label="Registration QR" icon="i-lucide-qr-code" color="neutral" variant="outline" />
         <UButton label="Refresh" icon="i-lucide-refresh-cw" color="neutral" variant="outline" :loading="loading" @click="loadRequests" />
       </template>

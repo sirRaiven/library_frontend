@@ -787,6 +787,7 @@ const reportChoices: LibrarianExportChoice[] = [{
         icon="i-lucide-bell-ring"
       >
         <template #actions>
+          <UButton :to="{ path: '/librarian/archive', query: { domain: 'notifications', scope: 'active' } }" label="Archive" icon="i-lucide-archive" color="neutral" variant="outline" />
           <UBadge
             v-if="notificationCenter.badgeCount.value > 0"
             :label="`${notificationCenter.chipText.value} unread`"

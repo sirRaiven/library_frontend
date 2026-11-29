@@ -225,6 +225,7 @@ onMounted(load);
       icon="i-lucide-history"
     >
       <template #actions>
+        <UButton to="/librarian/archive" label="Archive" icon="i-lucide-archive" color="neutral" variant="outline" />
         <UButton
           label="Refresh"
           icon="i-lucide-refresh-cw"

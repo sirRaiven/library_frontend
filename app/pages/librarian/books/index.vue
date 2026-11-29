@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CatalogArchiveDialog from "~/components/librarian/CatalogArchiveDialog.vue";
 import type { InventoryExportRow } from "~/composables/useLibraryInventoryExcel";
 import { useLibraryInventoryExcel } from "~/composables/useLibraryInventoryExcel";
 import { useBarcodePrintQueue } from "~/composables/useBarcodePrintQueue";
@@ -108,6 +109,23 @@ const loadError = ref("");
 const books = ref<CatalogBook[]>([]);
 const totalBooks = ref(0);
 const pageCount = ref(1);
+const archiveOpen = ref(false);
+const archiveTarget = ref<{ domain: "books"; documentId: string; title: string; subtitle?: string } | null>(null);
+let catalogRequest = 0;
+function openArchive(book: CatalogBook) {
+  if (!book.documentId) return;
+  archiveTarget.value = { domain: "books", documentId: book.documentId, title: book.title, subtitle: book.author };
+  archiveOpen.value = true;
+}
+async function afterArchive(target: { documentId: string }) {
+  // Invalidate older responses and remove the confirmed archived row immediately.
+  ++catalogRequest;
+  const previousLength = books.value.length;
+  books.value = books.value.filter(book => book.documentId !== target.documentId);
+  if (books.value.length !== previousLength) totalBooks.value = Math.max(0, totalBooks.value - 1);
+  if (!books.value.length && page.value > 1) { page.value--; return; }
+  await loadBooks(lastScannedBarcode.value);
+}
 
 const shelfLocationItems = computed(() => [
   { label: "All Shelf Locations", value: ALL_SHELF_LOCATIONS },
@@ -175,7 +193,7 @@ function normalizeBook(
 ): CatalogBook {
   const copies = normalizeCopies(
     book.book_copies,
-  );
+  ).filter(copy => copy.copy_status !== "Archived");
 
   const availableCopies = copies.filter(
     (copy) =>
@@ -270,6 +288,8 @@ function buildQuery(
       "condition",
   };
 
+  query["filters[$and][0][$or][0][record_status][$ne]"] = "Archived";
+  query["filters[$and][0][$or][1][record_status][$null]"] = true;
   const barcode = physicalBarcode.trim();
   const keyword = search.value.trim();
 
@@ -328,6 +348,7 @@ async function loadBooks(
       ? physicalBarcode
       : "";
 
+  const currentRequest = ++catalogRequest;
   isLoading.value = true;
   loadError.value = "";
 
@@ -341,9 +362,8 @@ async function loadBooks(
         },
       );
 
-    books.value = response.data.map(
-      normalizeBook,
-    );
+    if (currentRequest !== catalogRequest) return;
+    books.value = response.data.filter(book => book.record_status !== "Archived").map(normalizeBook);
 
     const pagination =
       response.meta?.pagination;
@@ -353,8 +373,10 @@ async function loadBooks(
       response.data.length;
 
     pageCount.value =
-      pagination?.pageCount ?? 1;
+      Math.max(1, pagination?.pageCount ?? 1);
+    if (page.value > pageCount.value) page.value = pageCount.value;
   } catch (error) {
+    if (currentRequest !== catalogRequest) return;
     if (getHttpStatus(error) === 401) {
       auth.clearSession();
 
@@ -378,7 +400,7 @@ async function loadBooks(
       icon: "i-lucide-circle-x",
     });
   } finally {
-    isLoading.value = false;
+    if (currentRequest === catalogRequest) isLoading.value = false;
   }
 }
 
@@ -453,6 +475,12 @@ function bookActionItems(book: CatalogBook) {
       },
     ],
     [
+      {
+        label: "Archive book",
+        icon: "i-lucide-archive",
+        disabled: !book.documentId,
+        onSelect() { openArchive(book); },
+      },
       {
         label: "Print all labels",
         icon: "i-lucide-printer",
@@ -735,6 +763,7 @@ onBeforeUnmount(() => {
         icon="i-lucide-library"
       >
         <template #actions>
+          <UButton to="/librarian/archive" label="Archive" icon="i-lucide-archive" color="neutral" variant="outline" />
           <UButton to="/librarian/books/register" label="Register Book" icon="i-lucide-plus" color="primary" />
           <UDropdownMenu :items="collectionActionItems" :content="{ align: 'end' }">
             <UButton
@@ -1281,5 +1310,6 @@ onBeforeUnmount(() => {
         />
       </div>
     </div>
+    <CatalogArchiveDialog v-model:open="archiveOpen" :target="archiveTarget" @archived="afterArchive" />
   </UContainer>
 </template>

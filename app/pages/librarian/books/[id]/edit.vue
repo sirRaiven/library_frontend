@@ -491,6 +491,7 @@ const reportChoices: LibrarianExportChoice[] = [{
               <USelect
                 v-model="form.recordStatus"
                 :items="['Active', 'Archived']"
+                disabled
                 size="lg"
                 class="w-full"
               />

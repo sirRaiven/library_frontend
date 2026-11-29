@@ -181,6 +181,10 @@ function getPageInformation(): {
     };
   }
 
+  if (path.startsWith("/librarian/archive")) {
+    return { title: "Archive", icon: "i-lucide-archive" };
+  }
+
   if (path.startsWith("/librarian/history")) {
     return {
       title: "History",
@@ -330,6 +334,7 @@ const navigationSections = computed<NavigationMenuItem[]>(() => [
         icon: "i-lucide-history",
         to: "/librarian/history",
       },
+      { label: "Archive", icon: "i-lucide-archive", to: "/librarian/archive" },
       {
         label:
           notificationCenter.badgeCount.value > 0

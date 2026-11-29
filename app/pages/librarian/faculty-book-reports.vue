@@ -233,6 +233,7 @@ const reportChoices: LibrarianExportChoice[] = [{
       icon="i-lucide-clipboard-check"
     >
       <template #actions>
+          <UButton :to="{ path: '/librarian/archive', query: { domain: 'faculty-reports', scope: 'active' } }" label="Archive" icon="i-lucide-archive" color="neutral" variant="outline" />
         <UButton label="Faculty Directory" icon="i-lucide-briefcase-business" to="/librarian/faculty" color="neutral" variant="outline" />
       </template>
     </LibrarianPageHeader>

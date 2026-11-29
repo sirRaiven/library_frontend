@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CatalogArchiveDialog from "~/components/librarian/CatalogArchiveDialog.vue";
 import BarcodeCard from "~/components/librarian/BarcodeCard.vue";
 
 definePageMeta({
@@ -83,6 +84,20 @@ const pageSize = 12;
 const selectedByKey = ref<Record<string, PhysicalCopy>>({});
 const isOpeningPrint = ref(false);
 let requestId = 0;
+const archiveOpen = ref(false);
+const archiveTarget = ref<{ domain: "book-copies"; documentId: string; title: string; subtitle?: string } | null>(null);
+function openArchive(copy: PhysicalCopy) {
+  if (!copy.documentId) return;
+  archiveTarget.value = { domain: "book-copies", documentId: copy.documentId, title: copy.relatedBook?.title || "Physical copy", subtitle: barcodeValue(copy) };
+  archiveOpen.value = true;
+}
+async function afterArchive(target: { documentId: string }) {
+  ++requestId;
+  delete selectedByKey.value[`doc:${target.documentId}`];
+  copies.value = copies.value.filter(copy => copy.documentId !== target.documentId);
+  if (!copies.value.length && page.value > 1) { page.value--; return; }
+  await loadCopies();
+}
 
 const copies = ref<PhysicalCopy[]>([]);
 const isLoading = ref(true);
@@ -97,7 +112,6 @@ const statusItems = [
   "Reserved",
   "Damaged",
   "Lost",
-  "Archived",
 ];
 
 function barcodeValue(copy: PhysicalCopy) {
@@ -212,6 +226,7 @@ function buildQuery(): Record<string, unknown> {
       "author",
   };
 
+  query["filters[copy_status][$ne]"] = "Archived";
   const keyword = search.value.trim();
 
   if (keyword) {
@@ -231,8 +246,7 @@ function buildQuery(): Record<string, unknown> {
   }
 
   if (
-    statusFilter.value !==
-    "All Statuses"
+    statusFilter.value !== "All Statuses" && statusFilter.value !== "Archived"
   ) {
     query["filters[copy_status][$eq]"] =
       statusFilter.value;
@@ -258,7 +272,7 @@ async function loadCopies() {
       );
 
     if (currentRequest !== requestId) return;
-    copies.value = response.data.map(normalizeCopy);
+    copies.value = response.data.filter(copy => copy.copy_status !== "Archived").map(normalizeCopy);
     // Refresh selected entries that are visible without losing other pages.
     for (const copy of copies.value) {
       if (isSelected(copy)) setSelected(copy, Boolean(barcodeValue(copy)));
@@ -389,6 +403,7 @@ onBeforeUnmount(() => {
         icon="i-lucide-book-copy"
       >
         <template #actions>
+          <UButton :to="{ path: '/librarian/archive', query: { domain: 'book-copies' } }" label="Archive" icon="i-lucide-archive" color="neutral" variant="outline" />
           <UButton to="/librarian/books" label="Back to Collection" icon="i-lucide-arrow-left" color="neutral" variant="ghost" />
           <UButton to="/librarian/books/register" label="Register Book" icon="i-lucide-plus" color="primary" />
         </template>
@@ -525,6 +540,7 @@ onBeforeUnmount(() => {
             </div>
             <div class="flex flex-wrap justify-end gap-1">
               <UButton v-if="copy.relatedBook?.documentId || copy.relatedBook?.id" :to="bookRoute(copy)" label="Open book" icon="i-lucide-external-link" color="neutral" variant="ghost" size="sm" />
+              <UButton v-if="copy.documentId" @click="openArchive(copy)" label="Archive" icon="i-lucide-archive" color="neutral" variant="ghost" size="sm" />
               <UButton label="Print" :aria-label="`Print accession ${barcodeValue(copy) || 'unavailable'}`" icon="i-lucide-printer" color="neutral" variant="soft" size="sm" :disabled="!barcodeValue(copy) || isOpeningPrint" @click="printCopies([copy])" />
             </div>
           </div>
@@ -623,6 +639,7 @@ onBeforeUnmount(() => {
         />
       </div>
     </div>
+    <CatalogArchiveDialog v-model:open="archiveOpen" :target="archiveTarget" @archived="afterArchive" />
   </UContainer>
 </template>
 

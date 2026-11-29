@@ -338,6 +338,7 @@ onMounted(() => {
         icon="i-lucide-book-up"
       >
         <template #actions>
+          <UButton :to="{ path: '/librarian/archive', query: { domain: 'borrowings', scope: 'active' } }" label="Archive" icon="i-lucide-archive" color="neutral" variant="outline" />
           <UButton to="/librarian/reservations" label="View Reservations" icon="i-lucide-calendar-check-2" color="neutral" variant="outline" />
         </template>
       </LibrarianPageHeader>

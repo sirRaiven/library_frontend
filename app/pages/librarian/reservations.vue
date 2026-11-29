@@ -973,6 +973,7 @@ onMounted(() => {
         icon="i-lucide-calendar-check-2"
       >
         <template #actions>
+          <UButton :to="{ path: '/librarian/archive', query: { domain: 'reservations', scope: 'active' } }" label="Archive" icon="i-lucide-archive" color="neutral" variant="outline" />
           <UButton label="New reservation" icon="i-lucide-calendar-plus" color="primary" @click="isCreateOpen = true" />
         </template>
       </LibrarianPageHeader>
@@ -1075,7 +1076,8 @@ onMounted(() => {
                 label="Student record" icon="i-lucide-notebook-tabs" color="neutral" variant="ghost" size="sm"
                 :aria-label="`View student record for ${reservation.member.fullName}`"
               />
-              <span v-if="!canCheckout(reservation) && !availableActions(reservation.status).some(action => canUpdateReservation(reservation, action.status)) && !(hasMember(reservation) && reservation.member.type === 'Student')" class="text-sm text-muted">—</span>
+              <UButton v-if="reservation.documentId && (['Completed', 'Cancelled', 'Expired'].includes(reservation.status))" :to="{ path: '/librarian/archive', query: { domain: 'reservations', scope: 'active', target: reservation.documentId } }" icon="i-lucide-archive" color="neutral" variant="ghost" size="sm" square aria-label="Archive record" title="Archive record" />
+              <span v-if="!['Completed', 'Cancelled', 'Expired'].includes(reservation.status) && !canCheckout(reservation) && !availableActions(reservation.status).some(action => canUpdateReservation(reservation, action.status)) && !(hasMember(reservation) && reservation.member.type === 'Student')" class="text-sm text-muted">—</span>
             </div>
           </article>
         </div>

@@ -1255,6 +1255,20 @@ async function renew(student: StudentMember) {
   await navigateTo({ path: "/librarian/memberships", query: { barcode: student.barcode } });
 }
 
+function studentRowActions(student: StudentMember) {
+  return [
+    [
+      { label: "Student record", icon: "i-lucide-notebook-tabs", to: `/librarian/students/${encodeURIComponent(student.documentId)}/record` },
+      { label: "View library card", icon: "i-lucide-id-card", onSelect: () => openCard(student) },
+      { label: "Print library card", icon: "i-lucide-printer", disabled: !canPrintLibraryCard(student), onSelect: () => { void printStudentCard(student); } },
+    ],
+    [
+      { label: "Renew membership", icon: "i-lucide-rotate-cw", onSelect: () => { void renew(student); } },
+      { label: "Edit profile", icon: "i-lucide-pencil", onSelect: () => openEdit(student) },
+    ],
+  ];
+}
+
 function canPrintLibraryCard(student: StudentMember): boolean {
   return student.libraryCardStatus !== "Replacement";
 }
@@ -1778,17 +1792,9 @@ onBeforeUnmount(() => {
                 </template>
                 <template #actions>
                   <UCheckbox :model-value="isStudentSelected(student)" :aria-label="`Select ${student.fullName} for printing`" @update:model-value="setStudentSelected(student, Boolean($event))" />
-                  <UButton
-                    :to="`/librarian/students/${encodeURIComponent(student.documentId)}/record`"
-                    icon="i-lucide-notebook-tabs"
-                    color="neutral"
-                    variant="ghost"
-                    square
-                    :aria-label="`View Student Record for ${student.fullName}`"
-                  />
-                  <UButton icon="i-lucide-id-card" color="neutral" variant="ghost" square aria-label="View Library Card" @click="openCard(student)" />
-                  <UButton icon="i-lucide-rotate-cw" color="primary" variant="ghost" square aria-label="Renew membership" @click="renew(student)" />
-                  <UButton icon="i-lucide-pencil" color="neutral" variant="ghost" square aria-label="Edit Student" @click="openEdit(student)" />
+                  <UDropdownMenu :items="studentRowActions(student)" :content="{ align: 'end' }">
+                    <UButton icon="i-lucide-ellipsis-vertical" color="neutral" variant="outline" size="sm" :aria-label="`Actions for ${student.fullName}`" />
+                  </UDropdownMenu>
                 </template>
               </AppRecordCard>
             </div>
@@ -1881,52 +1887,10 @@ onBeforeUnmount(() => {
                         <UBadge :color="row.original.status === 'Active' ? 'success' : 'neutral'" variant="soft">{{ row.original.status }}</UBadge>
                       </template>
                       <template #actions-cell="{ row }">
-                        <div class="flex justify-end gap-1">
-                          <UTooltip text="View borrowing, reservation, and Library visit record">
-                            <UButton
-                              :to="`/librarian/students/${encodeURIComponent(row.original.documentId)}/record`"
-                              icon="i-lucide-notebook-tabs"
-                              color="neutral"
-                              variant="ghost"
-                              square
-                              :aria-label="`View Student Record for ${row.original.fullName}`"
-                            />
-                          </UTooltip>
-
-                          <UTooltip text="View front and back of Library ID card">
-                            <UButton
-                              icon="i-lucide-id-card"
-                              color="neutral"
-                              variant="ghost"
-                              square
-                              aria-label="View front and back of library card"
-                              @click="openCard(row.original)"
-                            />
-                          </UTooltip>
-
-                          <UTooltip :text="canPrintLibraryCard(row.original) ? 'Open ready-to-print Library Card' : 'Verify the cashier OR for the replacement fee before printing'">
-                            <UButton
-                              icon="i-lucide-printer"
-                              color="primary"
-                              variant="ghost"
-                              square
-                              aria-label="Print student Library Card"
-                              :disabled="!canPrintLibraryCard(row.original)"
-                              @click="printStudentCard(row.original)"
-                            />
-                          </UTooltip>
-
-                          <UButton icon="i-lucide-rotate-cw" color="primary" variant="ghost" square aria-label="Renew membership" @click="renew(row.original)" />
-                          <UTooltip text="Edit profile and Library Card photo">
-                            <UButton
-                              icon="i-lucide-pencil"
-                              color="neutral"
-                              variant="ghost"
-                              square
-                              aria-label="Edit Student profile and Library Card photo"
-                              @click="openEdit(row.original)"
-                            />
-                          </UTooltip>
+                        <div class="flex justify-end">
+                          <UDropdownMenu :items="studentRowActions(row.original)" :content="{ align: 'end' }">
+                            <UButton icon="i-lucide-ellipsis-vertical" color="neutral" variant="outline" size="sm" :aria-label="`Actions for ${row.original.fullName}`" />
+                          </UDropdownMenu>
                         </div>
                       </template>
                     </UTable>

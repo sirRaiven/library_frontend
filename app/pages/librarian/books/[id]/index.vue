@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CatalogArchiveDialog from "~/components/librarian/CatalogArchiveDialog.vue";
 import { localLibraryReport, type LibrarianExportChoice } from "~/utils/librarian-export-choices";
 import BarcodeCard from "~/components/librarian/BarcodeCard.vue";
 import { useAuth } from "~/composables/useAuth";
@@ -68,6 +69,24 @@ const book = ref<BookRecord | null>(null);
 const copies = ref<BookCopy[]>([]);
 const copySearch = ref("");
 const statusFilter = ref("All Statuses");
+const archiveOpen = ref(false);
+const archiveTarget = ref<{ domain: "books" | "book-copies"; documentId: string; title: string; subtitle?: string } | null>(null);
+function openBookArchive() {
+  const saved = book.value;
+  if (!saved?.documentId) return;
+  archiveTarget.value = { domain: "books", documentId: saved.documentId, title: saved.title, subtitle: saved.author };
+  archiveOpen.value = true;
+}
+function openCopyArchive(copy: BookCopy) {
+  if (!copy.documentId) return;
+  archiveTarget.value = { domain: "book-copies", documentId: copy.documentId, title: book.value?.title || "Physical copy", subtitle: copy.accession_number || copy.control_number };
+  archiveOpen.value = true;
+}
+async function afterArchive(target: { domain: "books" | "book-copies"; documentId: string }) {
+  if (target.domain === "books") { await navigateTo("/librarian/books", { replace: true }); return; }
+  copies.value = copies.value.filter(copy => copy.documentId !== target.documentId);
+  await loadBook();
+}
 
 const bookIdentifier = computed(() => {
   const value = route.params.id;
@@ -81,8 +100,7 @@ const statusItems = [
   "Reserved",
   "Damaged",
   "Lost",
-  "Archived",
-];
+ ];
 
 const selectedCopies = computed(() =>
   copies.value.filter((copy) => copy.selected),
@@ -292,7 +310,7 @@ async function loadBook(): Promise<void> {
     );
 
     book.value = response.data;
-    copies.value = normalizeCopies(response.data.book_copies);
+    copies.value = normalizeCopies(response.data.book_copies).filter(copy => copy.copy_status !== "Archived");
 
     if (route.query.registered === "1") {
       toast.add({
@@ -340,6 +358,8 @@ function toggleFilteredSelection(value: boolean): void {
 }
 
 function queueLabels(targetCopies: BookCopy[]): void {
+  targetCopies = targetCopies.filter(copy => copy.copy_status !== "Archived");
+  if (book.value?.record_status === "Archived") targetCopies = [];
   if (!book.value || targetCopies.length === 0) {
     toast.add({
       title: "No labels selected",
@@ -455,6 +475,8 @@ const reportChoices: LibrarianExportChoice[] = [{
 
           <div class="flex shrink-0 flex-wrap items-center gap-2">
             <LibrarianReportExport :choices="reportChoices" :disabled="isLoading || !book" />
+            <UButton v-if="book?.documentId && book.record_status !== 'Archived'" label="Archive book" icon="i-lucide-archive" color="neutral" variant="outline" @click="openBookArchive" />
+            <UButton v-else-if="book?.record_status === 'Archived'" to="/librarian/archive" label="View archive" icon="i-lucide-archive" color="neutral" variant="outline" />
             <UButton
               to="/librarian/books/register"
               label="Register Another"
@@ -808,6 +830,7 @@ const reportChoices: LibrarianExportChoice[] = [{
                   </UBadge>
                 </div>
 
+                <UButton v-if="copy.documentId && copy.copy_status !== 'Archived' && book?.record_status !== 'Archived'" label="Archive copy" icon="i-lucide-archive" color="neutral" variant="ghost" size="sm" class="mb-2" @click="openCopyArchive(copy)" />
                 <BarcodeCard
                   :control-number="copy.accession_number || copy.control_number"
                   :title="book.title"
@@ -871,5 +894,6 @@ const reportChoices: LibrarianExportChoice[] = [{
         </div>
       </template>
     </div>
+    <CatalogArchiveDialog v-model:open="archiveOpen" :target="archiveTarget" @archived="afterArchive" />
   </UContainer>
 </template>
