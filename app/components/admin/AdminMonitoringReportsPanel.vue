@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { SimpleReportFormat } from "~/utils/download-simple-library-report";
+import { monitoringReportDocument } from "~/utils/monitoring-export-choices";
 import type {
   AdminMonitoringReport,
   AdminMonitoringReportType,
@@ -16,6 +18,9 @@ const selectedUserId = ref(0);
 const accountSearch = ref("");
 const limit = ref(1000);
 const loading = ref(false);
+const downloading = ref(false);
+const exportFormat = ref<SimpleReportFormat>("pdf");
+const exportFormats = [{label: "PDF", value: "pdf"}, {label: "Excel", value: "xlsx"}, {label: "Word", value: "docx"}];
 const loadingUsers = ref(false);
 const report = ref<AdminMonitoringReport | null>(null);
 
@@ -75,7 +80,8 @@ function displayValue(value: unknown) {
 }
 
 function csvValue(value: unknown) {
-  const text = displayValue(value).replace(/\r?\n/g, " ");
+  const raw = displayValue(value).replace(/\r?\n/g, " ");
+  const text = typeof value === "string" && /^[\s]*[=+@-]/.test(raw) ? `'${raw}` : raw;
   return `"${text.replace(/"/g, '""')}"`;
 }
 
@@ -148,6 +154,18 @@ async function generate() {
   }
 }
 
+async function exportRecords() {
+  if (!report.value || loading.value || downloading.value) return;
+  const result = report.value;
+  downloading.value = true;
+  try {
+    const { downloadSimpleLibraryReport } = await import("~/utils/download-simple-library-report");
+    await downloadSimpleLibraryReport(monitoringReportDocument(result), exportFormat.value);
+  } catch (error) {
+    toast.add({ title: "Unable to download records", description: auth.getErrorMessage(error), color: "error" });
+  } finally { downloading.value = false; }
+}
+
 function downloadCsv() {
   if (!report.value || !import.meta.client) return;
 
@@ -191,6 +209,7 @@ watch(accountSearch, () => {
 });
 
 onMounted(loadUsers);
+onBeforeUnmount(() => clearTimeout(accountSearchTimer));
 </script>
 
 <template>
@@ -287,14 +306,11 @@ onMounted(loadUsers);
                     </template>
                   </p>
                 </div>
-                <UButton
-                  v-if="report"
-                  label="Download CSV"
-                  icon="i-lucide-download"
-                  color="neutral"
-                  variant="outline"
-                  @click="downloadCsv"
-                />
+                <div v-if="report" class="flex flex-wrap items-center gap-2">
+                  <USelect v-model="exportFormat" :items="exportFormats" aria-label="File format" :disabled="downloading || loading" />
+                  <UButton label="Export" icon="i-lucide-download" :loading="downloading" :disabled="loading" @click="exportRecords" />
+                  <UButton label="CSV" color="neutral" variant="ghost" :disabled="loading || downloading" @click="downloadCsv" />
+                </div>
               </div>
             </template>
 

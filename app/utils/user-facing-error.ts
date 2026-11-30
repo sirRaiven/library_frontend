@@ -58,6 +58,11 @@ const TECHNICAL_MESSAGE_PATTERN = new RegExp(
     "timeout",
     "internal server error",
     "status code",
+    "\\bhttps?://",
+    "\\[GET\\]|\\[POST\\]|\\[PUT\\]|\\[PATCH\\]|\\[DELETE\\]",
+    "\\bHTTP [45]\\d{2}",
+    "\\bECONNRESET\\b|\\bEPIPE\\b",
+    "advisory lock|deadlock|serialization failure|SQLSTATE|documentId|publishedAt",
     "http 5",
     "\\bselect\\b.+\\bfrom\\b",
     "\\binsert\\b.+\\binto\\b",
@@ -112,19 +117,19 @@ function normalizedMessage(error: unknown): string {
 }
 
 function statusFallback(status: number | undefined, fallback: string): string {
-  if (status === 401) return "Your session has expired. Please sign in again.";
-  if (status === 403) return "You do not have permission to complete this action.";
+  if (status === 401) return "Please sign in again to continue.";
+  if (status === 403) return "This action is not available for your account. Ask the Library for help.";
   if (status === 404) return "The requested information could not be found.";
-  if (status === 409) return "This action conflicts with an existing record. Refresh the page and try again.";
+  if (status === 409) return "The record may have changed. Refresh the page and try again.";
   if (status === 413) return "The selected file is too large.";
-  if (status === 429) return "Too many requests were made. Please wait a moment and try again.";
-  if (status && status >= 500) return "Something went wrong while processing the request. Please try again.";
+  if (status === 429) return "Please wait a moment before trying again.";
+  if (status && status >= 500) return "We could not complete this action. Try again, or ask the Library for help.";
   return fallback;
 }
 
 export function userFacingErrorMessage(
   error: unknown,
-  fallback = "The request could not be completed. Please try again.",
+  fallback = "We could not complete this action. Please try again.",
 ): string {
   const status = errorStatus(error);
   const code = errorCode(error);

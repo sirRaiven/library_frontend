@@ -66,7 +66,8 @@ const reportOptions: ReportOption[] = [
   { value: "audit-trail", label: "Administrative Audit Report", source: "audit", description: "Formal report of protected administrative, security, configuration, system, privacy, and transaction events.", icon: "i-lucide-scroll-text" },
 ];
 
-const selectedType = ref(reportOptions[0]!.value);
+const requestedType = typeof route.query.type === "string" ? route.query.type : "";
+const selectedType = ref(reportOptions.find(item => item.value === requestedType)?.value ?? reportOptions[0]!.value);
 const filters = reactive<LibraryReportFilter>({
   from: monthStart,
   to: today,
@@ -254,7 +255,7 @@ onMounted(async () => {
 <template>
   <div class="sncbt-page-shell sncbt-staff-page space-y-6">
     <AdminPageHeader
-      title="Reports"
+      title="Library reports"
       description="Generate Library, audit, and monitoring reports from one place."
       icon="i-lucide-file-chart-column-increasing"
     />

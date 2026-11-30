@@ -18,10 +18,10 @@ withDefaults(
   <header class="sncbt-page-hero sncbt-page-header">
     <div class="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
       <div class="min-w-0">
-        <div class="flex min-w-0 items-center gap-3">
+        <div class="flex min-w-0 items-center gap-2">
           <div
             v-if="icon"
-            class="sncbt-page-icon hidden size-9 shrink-0 items-center justify-center rounded-lg sm:flex"
+            class="sncbt-page-icon hidden size-8 shrink-0 items-center justify-center rounded-md lg:flex"
             aria-hidden="true"
           >
             <UIcon :name="icon" class="size-4.5" />
@@ -30,12 +30,12 @@ withDefaults(
           <div class="min-w-0">
             <p
               v-if="eyebrow"
-              class="hidden text-[0.6875rem] font-semibold uppercase tracking-[0.12em] text-primary lg:block"
+              class="hidden text-xs font-medium text-muted lg:block"
             >
               {{ eyebrow }}
             </p>
             <h1
-              class="text-balance text-xl font-semibold tracking-tight text-highlighted sm:text-2xl"
+              class="text-balance text-2xl font-semibold tracking-tight text-highlighted sm:text-[1.75rem]"
               :class="eyebrow ? 'lg:mt-0.5' : ''"
             >
               {{ title }}
@@ -53,7 +53,7 @@ withDefaults(
 
       <div
         v-if="$slots.actions"
-        class="sncbt-action-row sncbt-mobile-stack-actions min-w-0 lg:max-w-[60%] lg:justify-end"
+        class="sncbt-action-row sncbt-mobile-stack-actions min-w-0 lg:max-w-[55%] lg:justify-end"
       >
         <slot name="actions" />
       </div>

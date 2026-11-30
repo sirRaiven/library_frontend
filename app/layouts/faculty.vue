@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { mobileNavigation } from "~/utils/portal-task-navigation";
 import LibraryInformationMenu from '~/components/shared/LibraryInformationMenu.vue';
 import AppPageLoadingSkeleton from "~/components/shared/AppPageLoadingSkeleton.vue";
 import PortalBreadcrumbs from "~/components/shared/PortalBreadcrumbs.vue";
@@ -53,7 +54,7 @@ const navigationItems = computed<NavigationMenuItem[][]>(() => [
   [
     { label: "Library Services", type: "label" },
     {
-      label: "Book Collection",
+      label: "Find books",
       icon: "i-lucide-book-open",
       to: "/faculty/books",
       exact: true,
@@ -68,7 +69,7 @@ const navigationItems = computed<NavigationMenuItem[][]>(() => [
       active: active("/faculty/borrowings"),
     },
     {
-      label: "Book Status Reports",
+      label: "Book condition reports",
       icon: "i-lucide-clipboard-check",
       to: "/faculty/reports",
       active: active("/faculty/reports"),
@@ -77,7 +78,7 @@ const navigationItems = computed<NavigationMenuItem[][]>(() => [
   [
     { label: "Account", type: "label" },
     {
-      label: "My Account",
+      label: "Account & barcode",
       icon: "i-lucide-user-round-cog",
       to: "/faculty/profile",
       active: active("/faculty/profile"),
@@ -105,14 +106,9 @@ function pageInfo() {
 const pageTitle = computed(() => String(route.meta.title || pageInfo().title));
 const pageIcon = computed(() => pageInfo().icon);
 
-const mobileNavigationItems = computed(() => [
-  { label: "Home", icon: "i-lucide-house", to: "/faculty/dashboard", active: active("/faculty/dashboard", true) },
-  { label: "Books", icon: "i-lucide-book-open", to: "/faculty/books", active: active("/faculty/books") },
-  { label: "Borrowed", icon: "i-lucide-library-big", to: "/faculty/borrowings", active: active("/faculty/borrowings") },
-  { label: "Reports", icon: "i-lucide-clipboard-check", to: "/faculty/reports", active: active("/faculty/reports") },
-]);
+const mobileNavigationItems = computed(() => mobileNavigation("faculty", route.path));
 
-const mobileMoreActive = computed(() => active("/faculty/profile"));
+const mobileMoreActive = computed(() => !mobileNavigationItems.value.some(item => item.active));
 
 
 const accountItems = computed<DropdownMenuItem[][]>(() => [
@@ -126,7 +122,7 @@ const accountItems = computed<DropdownMenuItem[][]>(() => [
   ],
   [
     {
-      label: "My Account",
+      label: "Account & barcode",
       icon: "i-lucide-user-round-cog",
       to: "/faculty/profile",
     },
@@ -350,7 +346,9 @@ onMounted(async () => {
             <PortalBreadcrumbs />
             <div class="sncbt-portal-view">
               <AppPageLoadingSkeleton v-if="pageLoading" />
-              <slot />
+              <div :inert="pageLoading ? true : undefined" :aria-busy="pageLoading" class="min-w-0">
+                <slot />
+              </div>
             </div>
           </div>
         </main>

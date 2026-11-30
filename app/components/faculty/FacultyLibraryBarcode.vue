@@ -27,12 +27,12 @@ onBeforeUnmount(() => { revision++; });
       <h2 class="font-semibold text-highlighted">Digital library barcode</h2>
       <UBadge :label="status" :color="status === 'Active' ? 'success' : 'warning'" variant="soft" />
     </div>
-    <p class="mt-1 text-sm text-muted">Present this barcode to the librarian for library services. Your profile status and circulation rules still apply.</p>
+    <p class="mt-1 text-sm text-muted">Show this barcode to the librarian when borrowing or returning books, or signing in at the library.</p>
     <div v-if="image" class="mt-4 rounded-lg border border-default bg-white p-3 text-center text-gray-900">
       <p class="mb-2 text-sm font-semibold">{{ name }}</p>
       <img :src="image" :alt="`Library barcode ${barcode}`" class="mx-auto block h-auto max-w-full" />
     </div>
-    <UAlert v-else-if="error || !barcode || barcode === 'Not provided'" class="mt-4" color="warning" variant="soft" title="Barcode unavailable" description="Contact the librarian to verify your library credential." />
+    <UAlert v-else-if="error || !barcode || barcode === 'Not provided'" class="mt-4" color="warning" variant="soft" title="Barcode unavailable" description="Ask the librarian to check your library barcode." />
     <USkeleton v-else class="mt-4 h-24" />
   </UCard>
 </template>

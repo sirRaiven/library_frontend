@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ layout: "admin", middleware: ["admin"], title: "Data Integrity" });
+definePageMeta({ layout: "admin", middleware: ["admin"], title: "Record checks" });
 type Status = "PASS" | "REVIEW" | "INFO" | "NOT_RUN";
 type Check = { id: string; group: string; label: string; status: Status; affected: number | null; detail: string; samples: {reference:string|null;document_id:string|null}[] };
 type IntegrityReport = {generatedAt:string; sampleLimit:number; checks:Check[]};
@@ -205,12 +205,12 @@ function exportReport() {
 <template>
   <div class="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
     <div class="flex flex-wrap items-start justify-between gap-3">
-      <div><h1 class="text-xl font-semibold text-highlighted flex items-center gap-2"><UIcon name="i-lucide-shield-check" class="size-5 text-primary" />Data Integrity</h1><p class="mt-1 text-sm text-muted">Inspect database structure, record relationships and recovery evidence.</p></div>
-      <div class="flex flex-wrap gap-2"><UButton to="/admin/data-management" label="Data Management" variant="outline" color="neutral" icon="i-lucide-database"/><UButton label="Export report" variant="outline" color="neutral" icon="i-lucide-download" :disabled="!report || loading" @click="exportReport"/><UButton label="Run checks" icon="i-lucide-refresh-cw" :loading="loading" :disabled="loading" @click="run"/></div>
+      <div><h1 class="text-xl font-semibold text-highlighted flex items-center gap-2"><UIcon name="i-lucide-shield-check" class="size-5 text-primary" />Record checks</h1><p class="mt-1 text-sm text-muted">Check library records for missing or inconsistent information.</p></div>
+      <div class="flex flex-wrap gap-2"><UButton to="/admin/data-management" label="Manage records" variant="outline" color="neutral" icon="i-lucide-database"/><UButton label="Export report" variant="outline" color="neutral" icon="i-lucide-download" :disabled="!report || loading" @click="exportReport"/><UButton label="Run checks" icon="i-lucide-refresh-cw" :loading="loading" :disabled="loading" @click="run"/></div>
     </div>
     <UAlert v-if="error" color="error" variant="soft" icon="i-lucide-circle-alert" title="Checks not completed" :description="error" />
-    <div v-if="loading" class="space-y-3" role="status" aria-live="polite"><p class="text-sm text-muted">Running read-only database checks…</p><USkeleton class="h-16 w-full"/><USkeleton class="h-44 w-full"/></div>
-    <UCard v-else-if="!report && !error"><div class="py-10 text-center space-y-2"><UIcon name="i-lucide-database" class="size-8 text-muted"/><p class="font-medium">No diagnostic run yet</p><p class="text-sm text-muted">Select Run checks to inspect the current database. No records will be changed.</p></div></UCard>
+    <div v-if="loading" class="space-y-3" role="status" aria-live="polite"><p class="text-sm text-muted">Checking library records…</p><USkeleton class="h-16 w-full"/><USkeleton class="h-44 w-full"/></div>
+    <UCard v-else-if="!report && !error"><div class="py-10 text-center space-y-2"><UIcon name="i-lucide-database" class="size-8 text-muted"/><p class="font-medium">No checks run yet</p><p class="text-sm text-muted">Select Run checks to review the library records. Nothing will be changed.</p></div></UCard>
     <template v-if="report && !loading">
       <p class="text-xs text-muted">Checked {{ new Date(report.generatedAt).toLocaleString('en-PH', { timeZone: 'Asia/Manila' }) }} (Manila)</p>
       <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -231,7 +231,7 @@ function exportReport() {
           <div class="flex flex-wrap items-start justify-between gap-2"><div class="min-w-0 flex-1"><p class="font-medium text-sm text-highlighted">{{ c.label }}</p><p class="text-xs text-muted mt-1">{{ c.detail }}</p></div><div class="flex items-center gap-2"><span v-if="c.affected !== null" class="text-sm tabular-nums">{{ c.affected }}</span><UBadge :color="tone(c.status)" variant="soft">{{ label(c.status) }}</UBadge><UButton label="View" icon="i-lucide-eye" color="neutral" variant="ghost" size="xs" :aria-label="`View ${c.label}`" @click="selectedId = c.id"/></div></div>
         </div>
       </UCard>
-      <UModal v-if="selectedCheck" :open="true" :title="selectedCheck.label" description="Integrity check details" :ui="{ content: 'sm:max-w-2xl' }" @update:open="closeDetails">
+      <UModal v-if="selectedCheck" :open="true" :title="selectedCheck.label" description="What this check means" :ui="{ content: 'sm:max-w-2xl' }" @update:open="closeDetails">
         <template #body>
           <div v-if="selectedCheck && report" class="space-y-5">
             <dl class="grid grid-cols-2 gap-3 rounded-lg border border-default p-3 text-sm sm:grid-cols-3">

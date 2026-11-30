@@ -1319,7 +1319,7 @@ onMounted(() => {
             <div v-for="(step, index) in registrationSteps" :key="step" :aria-current="registrationStep === index ? 'step' : undefined" class="rounded-lg border p-3 text-sm" :class="registrationStep === index ? 'border-primary bg-primary/5 font-semibold text-highlighted' : 'border-default text-muted'">{{ index + 1 }}. {{ step }}</div>
           </div>
           <h2 class="text-lg font-semibold text-highlighted">{{ registrationSteps[registrationStep] }}</h2>
-          <UAlert v-if="libraryOptions.error.value" color="warning" variant="soft" title="Reference options unavailable" description="Reopen the page to retry loading the department and employment options." />
+          <UAlert v-if="libraryOptions.error.value" color="warning" variant="soft" title="Department options unavailable" description="Reopen the page to retry loading the department and employment options." />
           <div v-if="registrationErrors.length" role="alert" class="rounded-lg border border-error/25 bg-error/5 p-3 text-sm text-error">
             <p v-for="(error, index) in registrationErrors" :key="index">{{ error.message }}</p>
           </div>
@@ -1673,7 +1673,7 @@ onMounted(() => {
                 </h3>
 
                 <UButton
-                  label="Verify Credential"
+                  label="Check barcode"
                   icon="i-lucide-badge-check"
                   color="primary"
                   variant="soft"
@@ -1743,7 +1743,7 @@ onMounted(() => {
                 color="error"
                 variant="soft"
                 icon="i-lucide-badge-x"
-                title="Credential conflict"
+                title="Barcode already in use"
                 description="The employee number or faculty library barcode is assigned to another Faculty record."
               />
 
@@ -1755,7 +1755,7 @@ onMounted(() => {
                 color="success"
                 variant="soft"
                 icon="i-lucide-badge-check"
-                title="Credential is available"
+                title="Barcode is available"
                 description="The employee number is available. The assigned library barcode is retained."
               />
 

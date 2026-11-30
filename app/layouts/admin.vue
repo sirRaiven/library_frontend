@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import PortalMobileBottomNav from "~/components/shared/PortalMobileBottomNav.vue";
+import PortalRelatedTasks from "~/components/shared/PortalRelatedTasks.vue";
+import { mobileNavigation } from "~/utils/portal-task-navigation";
 import LibraryInformationMenu from '~/components/shared/LibraryInformationMenu.vue';
 import AppPageLoadingSkeleton from "~/components/shared/AppPageLoadingSkeleton.vue";
 import PortalBreadcrumbs from "~/components/shared/PortalBreadcrumbs.vue";
@@ -12,6 +15,8 @@ import type {
 } from "@nuxt/ui";
 
 const route = useRoute();
+const mobileNavigationItems = computed(() => mobileNavigation("admin", route.path));
+const mobileMoreActive = computed(() => !mobileNavigationItems.value.some(item => item.active));
 const { isNavigating: pageLoading } = usePageExperience();
 const auth = useAuth();
 const maintenance = useSystemMaintenance();
@@ -52,7 +57,7 @@ const navigationItems = computed<NavigationMenuItem[][]>(() => [
     { label: "Dashboard", icon: "i-lucide-layout-dashboard", to: "/admin/dashboard", active: active("/admin/dashboard", true) },
   ],
   [
-    { label: "People & Access", type: "label" },
+    { label: "Accounts", type: "label" },
     {
       label: "Users",
       icon: "i-lucide-users",
@@ -83,31 +88,21 @@ const navigationItems = computed<NavigationMenuItem[][]>(() => [
     },
   ],
   [
-    { label: "Library Administration", type: "label" },
+    { label: "Library", type: "label" },
     { label: "Library Operations", icon: "i-lucide-chart-no-axes-combined", to: "/admin/operations", active: active("/admin/operations") },
-    { label: "Data Management", icon: "i-lucide-database-zap", to: "/admin/data-management", active: active("/admin/data-management") },
-    { label: "Data Integrity", icon: "i-lucide-shield-check", to: "/admin/data-integrity", active: active("/admin/data-integrity") },
+    { label: "Manage records", icon: "i-lucide-database-zap", to: "/admin/data-management", active: active("/admin/data-management") },
     { label: "Library Settings", icon: "i-lucide-settings-2", to: "/admin/settings", active: active("/admin/settings") },
   ],
   [
-    { label: "Governance & Oversight", type: "label" },
-    {
-      label: "Reports",
-      icon: "i-lucide-file-chart-column-increasing",
-      to: "/admin/reports",
-      exact: true,
-      class: (active("/admin/reports") || active("/admin/monitoring-reports")) && !active("/admin/reports", true)
-        ? "sncbt-navigation-current-section"
-        : undefined,
-    },
+    { label: "Records & History", type: "label" },
     { label: "Audit Trail", icon: "i-lucide-scroll-text", to: "/admin/audit-logs", active: active("/admin/audit-logs") },
     { label: "Archive", icon: "i-lucide-archive", to: "/admin/archive", active: active("/admin/archive") },
   ],
   [
     { label: "System & Security", type: "label" },
-    { label: "Sessions", icon: "i-lucide-monitor-dot", to: "/admin/sessions", active: active("/admin/sessions") },
+    { label: "Sign-ins", icon: "i-lucide-monitor-dot", to: "/admin/sessions", active: active("/admin/sessions") },
     { label: "Devices", icon: "i-lucide-monitor-smartphone", to: "/admin/devices", active: active("/admin/devices") },
-    { label: "System & Maintenance", icon: "i-lucide-server-cog", to: "/admin/system-health", active: active("/admin/system-health") },
+    { label: "System & Maintenance", icon: "i-lucide-server-cog", to: "/admin/system-health", active: active("/admin/system-health") || active("/admin/data-integrity") },
   ],
 ]);
 
@@ -139,7 +134,7 @@ function pageInformation() {
     return { title: "Library Settings", icon: "i-lucide-settings-2" };
   }
   if (path.startsWith("/admin/data-integrity")) {
-    return { title: "Data Integrity", icon: "i-lucide-shield-check" };
+    return { title: "Record checks", icon: "i-lucide-shield-check" };
   }
   if (path.startsWith("/admin/data-management")) {
     return { title: "Data Management", icon: "i-lucide-database-zap" };
@@ -157,7 +152,7 @@ function pageInformation() {
     return { title: "Reports", icon: "i-lucide-file-chart-column-increasing" };
   }
   if (path.startsWith("/admin/sessions")) {
-    return { title: "Sessions", icon: "i-lucide-monitor-dot" };
+    return { title: "Sign-ins", icon: "i-lucide-monitor-dot" };
   }
   if (path.startsWith("/admin/devices")) {
     return { title: "Devices", icon: "i-lucide-monitor-smartphone" };
@@ -249,7 +244,7 @@ onBeforeUnmount(() => {
     storage="local"
     storage-key="sncbt-admin-dashboard"
     unit="rem"
-    class="sncbt-density-compact min-h-dvh bg-[var(--sncbt-canvas)] text-default"
+    class="sncbt-has-mobile-bottom-nav sncbt-density-compact min-h-dvh bg-[var(--sncbt-canvas)] text-default"
   >
     <UDashboardSidebar
       id="admin-main-navigation"
@@ -375,7 +370,7 @@ onBeforeUnmount(() => {
 
     <UDashboardPanel
       id="admin-main"
-      :ui="{ root: 'min-w-0 bg-[var(--sncbt-canvas)]', body: 'sncbt-dashboard-canvas p-0 sm:p-0' }"
+      :ui="{ root: 'min-w-0 bg-[var(--sncbt-canvas)]', body: 'sncbt-dashboard-canvas sncbt-mobile-nav-scrollport p-0 sm:p-0' }"
     >
       <template #header>
         <UDashboardNavbar
@@ -435,18 +430,22 @@ onBeforeUnmount(() => {
       </template>
 
       <template #body>
-        <main id="main-content" tabindex="-1" class="min-h-[calc(100dvh-var(--ui-header-height))] text-default transition-colors">
+        <main id="main-content" tabindex="-1" class="sncbt-mobile-bottom-nav-spacer min-h-[calc(100dvh-var(--ui-header-height))] text-default transition-colors">
           <div class="sncbt-portal-frame">
             <SystemMaintenanceBanner admin />
             <PortalBreadcrumbs />
+            <PortalRelatedTasks role="admin" />
             <div class="sncbt-portal-view sncbt-admin-view sncbt-staff-view">
               <AppPageLoadingSkeleton v-if="pageLoading" />
-              <slot />
+              <div :inert="pageLoading ? true : undefined" :aria-busy="pageLoading" class="min-w-0">
+                <slot />
+              </div>
             </div>
           </div>
         </main>
       </template>
     </UDashboardPanel>
+    <PortalMobileBottomNav :items="mobileNavigationItems" :more-active="mobileMoreActive" :more-open="sidebarOpen" @more="openSidebar" />
   </UDashboardGroup>
 
   <AppSignOutModal

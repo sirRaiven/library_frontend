@@ -215,7 +215,7 @@ onMounted(load);
     <StudentPageHeader
       eyebrow="Library Circulation"
       title="My Borrowed Books"
-      description="Review books currently issued to your account, important due dates, return records, and recorded fine assessments."
+      description="See what you have borrowed, when to return it and any recorded charges."
       icon="i-lucide-book-open-check"
     >
       <template #actions>
@@ -241,7 +241,7 @@ onMounted(load);
       <StudentMetricCard
         label="Currently Borrowed"
         :value="borrowings.summary.value.currentCount"
-        description="Books still issued to your account"
+        description="Books you still need to return"
         icon="i-lucide-book-open-check"
         tone="primary"
       />
@@ -262,14 +262,14 @@ onMounted(load);
       <StudentMetricCard
         label="Returned Records"
         :value="borrowings.summary.value.returnedCount"
-        description="Completed return transactions"
+        description="Books you have returned"
         icon="i-lucide-circle-check-big"
         tone="success"
       />
       <StudentMetricCard
         label="Recorded Fines"
         :value="formatCurrency(borrowings.summary.value.totalFineAssessed)"
-        description="Historical assessed amount, not unpaid balance"
+        description="Total past charges, not the amount you still owe"
         icon="i-lucide-receipt-text"
         :tone="borrowings.summary.value.totalFineAssessed > 0 ? 'warning' : 'neutral'"
       />

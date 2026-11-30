@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { monitoringExportChoices } from "~/utils/monitoring-export-choices";
 import AppDialogFrame from "~/components/shared/AppDialogFrame.vue";
 import AppFilterBar from "~/components/shared/AppFilterBar.vue";
 import AppRecordCard from "~/components/shared/AppRecordCard.vue";
@@ -16,6 +17,7 @@ const selected = ref<AdminDeviceRecord | null>(null); const detailOpen = ref(fal
 const action = ref<"trust" | "untrust" | "block" | "unblock" | "revoke-sessions">("trust"); const reason = ref(""); const acting = ref(false);
 const trustItems = ["All", "Trusted", "Untrusted"]; const blockedItems = ["All", "Blocked", "Allowed"];
 const deviceItems = ["All", "Desktop", "Laptop", "Tablet", "Mobile Phone", "Unknown Device"]; const profileItems = ["All", "Student", "Faculty", "Librarian", "Administrator"];
+const exportChoices = monitoringExportChoices("devices", api.report, () => profileType.value);
 const columns: TableColumn<AdminDeviceRecord>[] = [
   { id: "device", header: "Device" }, { id: "account", header: "Account" }, { id: "trust", header: "Security State" },
   { id: "seen", header: "Last Seen" }, { id: "sessions", header: "Portal Sessions" }, { id: "actions", header: "" },
@@ -28,13 +30,14 @@ function begin(record: AdminDeviceRecord, next: typeof action.value) { selected.
 const actionLabel = computed(() => ({ trust: "Mark as Trusted", untrust: "Remove Trusted Status", block: "Block Device", unblock: "Unblock Device", "revoke-sessions": "Revoke Device Sessions" })[action.value]);
 async function confirm() { if (!selected.value || reason.value.trim().length < 5) return; acting.value = true; try { const response = await api.deviceAction(selected.value, action.value, reason.value.trim()); const description = action.value === "block" ? "This device is now denied from signing in, refreshing its session, and accessing protected portal data." : response.data.revokedAuthenticationSessions ? `${response.data.authenticationRevocationScope} were revoked for safety.` : selected.value.displayName; toast.add({ title: actionLabel.value, description, color: "success", icon: "i-lucide-circle-check" }); actionOpen.value = false; await load(); await loadSummary(); } catch (error) { toast.add({ title: "Unable to update device", description: auth.getErrorMessage(error), color: "error", icon: "i-lucide-circle-alert" }); } finally { acting.value = false; } }
 let timer: ReturnType<typeof setTimeout> | undefined;
-watch([trust, blocked, deviceType, profileType], () => { page.value = 1; load(); }); watch(page, load); watch(search, () => { clearTimeout(timer); timer = setTimeout(() => { page.value = 1; load(); }, 350); });
+watch([trust, blocked, deviceType, profileType], () => { if (page.value !== 1) page.value = 1; else void load(); }); watch(page, load); watch(search, () => { clearTimeout(timer); timer = setTimeout(() => { if (page.value !== 1) page.value = 1; else void load(); }, 350); });
 onMounted(() => { load(); loadSummary(); });
+onBeforeUnmount(() => clearTimeout(timer));
 </script>
 
 <template>
   <div class="sncbt-page-shell sncbt-staff-page space-y-6">
-    <AdminPageHeader eyebrow="System & Security" title="Devices" description="Review privacy-safe browser device records created by Student, Faculty, Librarian, and Administrator portal sessions." icon="i-lucide-monitor-smartphone"><template #actions><div class="flex flex-wrap gap-2"><UButton label="Reports" icon="i-lucide-file-chart-column" color="neutral" variant="outline" to="/admin/reports?view=monitoring" /><UButton label="Refresh" icon="i-lucide-refresh-cw" color="neutral" variant="outline" :loading="loading" @click="load(); loadSummary()" /></div></template></AdminPageHeader>
+    <AdminPageHeader :report-choices="exportChoices" eyebrow="System & Security" title="Devices" description="Review devices used to sign in to the Library." icon="i-lucide-monitor-smartphone"><template #actions><div class="flex flex-wrap gap-2"><UButton label="More reports" icon="i-lucide-file-text" color="neutral" variant="outline" to="/admin/reports?view=monitoring" /><UButton label="Refresh" icon="i-lucide-refresh-cw" color="neutral" variant="outline" :loading="loading" @click="load(); loadSummary()" /></div></template></AdminPageHeader>
     <UAlert color="primary" variant="soft" icon="i-lucide-fingerprint" title="No hardware fingerprinting" description="The Library System uses a random application device identifier. It does not collect MAC addresses, IMEI numbers, hardware serial numbers, continuous location, or personal files." />
     <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <AdminMetricCard label="Known Devices" :value="summary?.knownDevices ?? 0" description="Registered privacy-safe devices." icon="i-lucide-monitor-smartphone" tone="primary" :loading="!summary" />

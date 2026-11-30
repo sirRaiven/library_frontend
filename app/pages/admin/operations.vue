@@ -172,10 +172,11 @@ onMounted(refresh);
   <div class="sncbt-page-shell sncbt-staff-page space-y-6">
     <AdminPageHeader
       title="Library Operations"
-      description="Monitor collection, circulation, memberships, reservations, fines, attendance, and Faculty accountability from a read-only administrative view."
+      description="Review books, borrowing, reservations, members, visits and payments."
       icon="i-lucide-chart-no-axes-combined"
     >
       <template #actions>
+        <UButton label="More reports" to="/admin/reports" icon="i-lucide-file-text" color="neutral" variant="ghost" />
         <UButton
           label="Refresh"
           icon="i-lucide-refresh-cw"

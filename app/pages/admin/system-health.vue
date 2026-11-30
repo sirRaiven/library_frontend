@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import AppDataSkeleton from "~/components/shared/AppDataSkeleton.vue";
-import SystemMaintenanceBanner from "~/components/shared/SystemMaintenanceBanner.vue";
 definePageMeta({
   layout: "admin",
   middleware: ["admin"],
@@ -120,10 +119,11 @@ onMounted(refresh);
   <div class="sncbt-page-shell sncbt-staff-page space-y-6">
     <AdminPageHeader
       title="System & Maintenance"
-      description="Review system availability, control maintenance mode, and check the latest backup status."
+      description="Check whether the Library is running, manage maintenance and review backups."
       icon="i-lucide-server-cog"
     >
       <template #actions>
+        <UButton label="Record checks" to="/admin/data-integrity" icon="i-lucide-shield-check" color="neutral" variant="outline" />
         <UButton
           label="Refresh"
           icon="i-lucide-refresh-cw"
@@ -134,8 +134,6 @@ onMounted(refresh);
         />
       </template>
     </AdminPageHeader>
-
-    <SystemMaintenanceBanner admin />
 
     <UAlert
       v-if="system.error.value"

@@ -8,6 +8,6 @@ const { isNavigating: pageLoading } = usePageExperience();
   <AppSkipLink />
   <div class="sncbt-public-default-layout relative min-h-dvh bg-[var(--sncbt-canvas)] text-default">
     <AppPageLoadingSkeleton v-if="pageLoading" />
-    <slot />
+    <div :inert="pageLoading ? true : undefined" :aria-busy="pageLoading"><slot /></div>
   </div>
 </template>

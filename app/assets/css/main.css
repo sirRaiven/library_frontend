@@ -2556,3 +2556,33 @@ body {
     text-align: start;
   }
 }
+
+/* Shared portal navigation and operational surfaces. Keep print layouts untouched. */
+@media screen {
+  .sncbt-app-sidebar, .sncbt-sidebar-surface { background: var(--sncbt-color-sidebar) !important; }
+  .sncbt-app-navbar, .sncbt-navbar-surface { background: var(--sncbt-color-navbar) !important; }
+  .sncbt-dashboard-canvas { background: var(--sncbt-canvas) !important; }
+  .sncbt-portal-view :where(.sncbt-themed-card, .sncbt-metric-card, .sncbt-welcome-card, .sncbt-member-dashboard-hero, .sncbt-account-identity-card) {
+    background: var(--ui-bg) !important; box-shadow: var(--sncbt-elevation-1) !important;
+    border-color: var(--ui-border) !important;
+  }
+  .sncbt-portal-view :where(.sncbt-metric-card, .sncbt-welcome-card, .sncbt-member-dashboard-hero, .sncbt-account-identity-card)::before,
+  .sncbt-portal-view :where(.sncbt-metric-card, .sncbt-page-hero)::after { display: none !important; }
+  .sncbt-related-tasks { max-width: var(--sncbt-content-max); margin-inline: auto; padding: 0.75rem var(--sncbt-space-page) 0; }
+  .sncbt-related-tasks__links { display:flex; flex-wrap:wrap; gap:.25rem .5rem; border-bottom:1px solid var(--ui-border); }
+  .sncbt-related-tasks__links a { display:inline-flex; align-items:center; gap:.45rem; min-height:2.75rem; padding:.5rem .65rem; border-bottom:2px solid transparent; font-size:.875rem; font-weight:500; color:var(--ui-text-muted); }
+  .sncbt-related-tasks__links a.is-current { border-bottom-color:var(--ui-primary); color:var(--ui-primary); font-weight:600; }
+  .sncbt-related-tasks__links a:hover { color:var(--ui-text-highlighted); background:var(--ui-bg-elevated); }
+  .sncbt-related-tasks__links a:focus-visible { outline:2px solid var(--ui-primary); outline-offset:-2px; }
+  .sncbt-mobile-bottom-nav { background: var(--ui-bg) !important; }
+  .sncbt-page-header { padding-block:.25rem .5rem; }
+  .sncbt-portal-view [aria-busy="true"][inert] { pointer-events:none; }
+  @media (max-width: 767px) {
+    .sncbt-related-tasks__links { flex-wrap:wrap; gap:0 .25rem; }
+    .sncbt-related-tasks__links a { flex:0 1 auto; white-space:normal; min-width:0; }
+    .sncbt-page-header .sncbt-action-row { flex-wrap:wrap; justify-content:flex-start; }
+    .sncbt-page-header .sncbt-action-row > :where(button,a) { flex:0 1 auto; min-width:0; }
+    .sncbt-mobile-bottom-nav__label { font-size:.6875rem; }
+    .sncbt-related-tasks { padding-top:.5rem; }
+  }
+}

@@ -86,6 +86,7 @@ const reports: Record<ReportKey, { label: string; dated?: boolean; term?: boolea
 };
 
 export const librarianPageReportKeys: Readonly<Record<string, ReportKey[]>> = {
+  "admin-operations": ["executive-summary", "circulation-summary", "inventory-summary", "inventory-detail", "borrowing-transactions", "return-transactions", "reservations", "fines-penalties", "membership-statistics", "membership-registry", "faculty-registry", "visitor-summary", "visitor-log", "popular-books", "member-activity", "overdue-outstanding", "borrowing-summary", "return-summary"],
   dashboard: ["executive-summary", "circulation-summary"],
   "books": ["inventory-summary", "inventory-detail", "popular-books"],
   "books/copies": ["inventory-detail", "inventory-summary"],
@@ -160,4 +161,17 @@ export function standardLibrarianChoices(
       },
     };
   });
+}
+
+/** Project only the report columns already authorized and returned by the server. */
+export function fullLibraryReport(document: LibraryReportDocument): SimpleLibraryReport {
+  const tables: SimpleReportTable[] = document.tables.filter(table => table.columns.length > 0).map(table => ({
+    title: table.title,
+    columns: table.columns.map(({ label, format }) => ({ label, format })),
+    rows: table.rows.map(row => table.columns.map(column => row[column.key])),
+    total: table.totalRow ? table.columns.map(column => table.totalRow?.[column.key]) : undefined,
+  }));
+  if (document.metrics.length) tables.unshift({ title: "Summary", columns: [{label: "Measure"}, {label: "Total"}], rows: document.metrics.map(metric => [metric.label, metric.value]) });
+  if (!tables.length) throw new Error("No report records are available.");
+  return { title: document.title, date: libraryReportDate(), period: document.periodLabel, context: document.notes?.join(" "), tables };
 }

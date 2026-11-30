@@ -86,7 +86,7 @@ const quickActions = [
   },
   {
     label: "My Account",
-    description: "Manage contact details, password, sessions, and devices.",
+    description: "Update your contact details, password and devices.",
     icon: "i-lucide-user-round-cog",
     to: "/student/security",
     color: "neutral" as const,
@@ -312,12 +312,12 @@ onMounted(refresh);
             Your Library overview
           </h1>
           <p class="mt-2 max-w-2xl text-sm leading-6 text-muted sm:text-base">
-            Keep track of your borrowed books, reservations, membership, and library transactions.
+            Find books, check due dates and see your reservations.
           </p>
 
           <div class="mt-5 flex flex-wrap gap-2">
-            <UButton to="/student/books" label="Browse Collection" icon="i-lucide-search" color="primary" />
-            <UButton to="/student/borrowings" label="My Borrowed Books" icon="i-lucide-book-open-check" color="neutral" variant="outline" class="hidden lg:inline-flex" />
+            <UButton to="/student/books" label="Find books" icon="i-lucide-search" color="primary" />
+            <UButton to="/student/borrowings" label="My Borrowed Books" icon="i-lucide-book-open-check" color="neutral" variant="outline" class="inline-flex" />
             <UButton
               label="Refresh"
               icon="i-lucide-refresh-cw"

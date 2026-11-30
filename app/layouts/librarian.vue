@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import PortalMobileBottomNav from "~/components/shared/PortalMobileBottomNav.vue";
+import PortalRelatedTasks from "~/components/shared/PortalRelatedTasks.vue";
+import { mobileNavigation } from "~/utils/portal-task-navigation";
 import LibraryInformationMenu from '~/components/shared/LibraryInformationMenu.vue';
 import AppPageLoadingSkeleton from "~/components/shared/AppPageLoadingSkeleton.vue";
 import PortalBreadcrumbs from "~/components/shared/PortalBreadcrumbs.vue";
@@ -11,6 +14,8 @@ import { appLogger } from "~/utils/app-logger";
 import type { DropdownMenuItem, NavigationMenuItem } from "@nuxt/ui";
 
 const route = useRoute();
+const mobileNavigationItems = computed(() => mobileNavigation("librarian", route.path));
+const mobileMoreActive = computed(() => !mobileNavigationItems.value.some(item => item.active));
 const { isNavigating: pageLoading } = usePageExperience();
 const auth = useAuth();
 const maintenance = useSystemMaintenance();
@@ -232,14 +237,15 @@ const navigationSections = computed<NavigationMenuItem[]>(() => [
         to: "/librarian/books/copies",
       },
       {
-        label: "Import Inventory",
+        label: "Import books",
         icon: "i-lucide-file-up",
         to: "/librarian/books/import",
       },
+      { label: "Print barcodes", icon: "i-lucide-printer", to: "/librarian/books/print" },
     ],
   },
   {
-    label: "Library Services",
+    label: "Counter services",
     value: "services",
     icon: "i-lucide-hand-helping",
     children: [
@@ -271,7 +277,7 @@ const navigationSections = computed<NavigationMenuItem[]>(() => [
     ],
   },
   {
-    label: "Library Users",
+    label: "Members",
     value: "users",
     icon: "i-lucide-users-round",
     children: [
@@ -308,7 +314,7 @@ const navigationSections = computed<NavigationMenuItem[]>(() => [
     icon: "i-lucide-id-card",
     children: [
       {
-        label: "Membership Term",
+        label: "Academic term",
         icon: "i-lucide-calendar-range",
         to: "/librarian/membership-term",
       },
@@ -325,7 +331,7 @@ const navigationSections = computed<NavigationMenuItem[]>(() => [
     ],
   },
   {
-    label: "History & Notices",
+    label: "Records & notices",
     value: "activity",
     icon: "i-lucide-history",
     children: [
@@ -510,7 +516,7 @@ onBeforeUnmount(() => {
     storage="local"
     storage-key="sncbt-librarian-dashboard"
     unit="rem"
-    class="sncbt-density-compact min-h-dvh bg-[var(--sncbt-canvas)] text-default"
+    class="sncbt-has-mobile-bottom-nav sncbt-density-compact min-h-dvh bg-[var(--sncbt-canvas)] text-default"
   >
     <UDashboardSidebar
       id="main-navigation"
@@ -755,7 +761,7 @@ onBeforeUnmount(() => {
       id="librarian-main"
       :ui="{
         root: 'min-w-0 bg-[var(--sncbt-canvas)]',
-        body: 'sncbt-dashboard-canvas p-0 sm:p-0',
+        body: 'sncbt-dashboard-canvas sncbt-mobile-nav-scrollport p-0 sm:p-0',
       }"
     >
       <template #header>
@@ -898,21 +904,25 @@ onBeforeUnmount(() => {
       <template #body>
         <main
           id="main-content" tabindex="-1"
-          class="min-h-[calc(100dvh-var(--ui-header-height))] text-default transition-colors duration-200"
+          class="sncbt-mobile-bottom-nav-spacer min-h-[calc(100dvh-var(--ui-header-height))] text-default transition-colors duration-200"
         >
           <div class="sncbt-portal-frame">
             <SystemMaintenanceBanner />
             <PortalBreadcrumbs />
+            <PortalRelatedTasks role="librarian" />
             <div
               class="sncbt-portal-view sncbt-librarian-view sncbt-staff-view"
             >
               <AppPageLoadingSkeleton v-if="pageLoading" />
-              <slot />
+              <div :inert="pageLoading ? true : undefined" :aria-busy="pageLoading" class="min-w-0">
+                <slot />
+              </div>
             </div>
           </div>
         </main>
       </template>
     </UDashboardPanel>
+    <PortalMobileBottomNav :items="mobileNavigationItems" :more-active="mobileMoreActive" :more-open="sidebarOpen" @more="openSidebar" />
   </UDashboardGroup>
 
   <AppSignOutModal

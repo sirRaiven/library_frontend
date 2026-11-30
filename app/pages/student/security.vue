@@ -36,7 +36,7 @@ const strapiUrl = String(config.public.strapiUrl).replace(/\/$/, "");
 const sectionItems = [
   { label: "Profile", value: "profile", icon: "i-lucide-user-round" },
   { label: "Password", value: "password", icon: "i-lucide-key-round" },
-  { label: "Sessions & Devices", value: "sessions", icon: "i-lucide-monitor-smartphone" },
+  { label: "Sign-ins & devices", value: "sessions", icon: "i-lucide-monitor-smartphone" },
 ] as const;
 
 const passwordChecks = computed(() => [
@@ -115,7 +115,7 @@ async function submitPasswordChange() {
     auth.clearSession();
     toast.add({
       title: "Password changed",
-      description: "For security, all sessions were invalidated. Sign in again using your new password.",
+      description: "You have been signed out for your safety. Sign in again using your new password.",
       color: "success",
       icon: "i-lucide-shield-check",
     });
@@ -136,14 +136,14 @@ async function revokeSession(id: string) {
   try {
     await center.revokeSession(id);
     toast.add({
-      title: "Session revoked",
-      description: "That authentication session can no longer refresh its access.",
+      title: "Device signed out",
+      description: "That sign-in has ended.",
       color: "success",
       icon: "i-lucide-log-out",
     });
   } catch (error) {
     toast.add({
-      title: "Unable to revoke session",
+      title: "Unable to sign out that device",
       description: auth.getErrorMessage(error),
       color: "error",
       icon: "i-lucide-circle-alert",
@@ -156,14 +156,14 @@ async function revokeOthers() {
     const result = await center.revokeOtherSessions();
     confirmOtherSessions.value = false;
     toast.add({
-      title: "Other sessions signed out",
-      description: `${result.revoked} other session${result.revoked === 1 ? " was" : "s were"} revoked.`,
+      title: "Other devices signed out",
+      description: `${result.revoked} other sign-in${result.revoked === 1 ? " was" : "s were"} ended.`,
       color: "success",
       icon: "i-lucide-shield-check",
     });
   } catch (error) {
     toast.add({
-      title: "Unable to sign out other sessions",
+      title: "Unable to sign out other devices",
       description: auth.getErrorMessage(error),
       color: "error",
       icon: "i-lucide-circle-alert",
@@ -198,7 +198,7 @@ onMounted(refresh);
     <StudentPageHeader
       eyebrow="Account Settings"
       title="My Account"
-      description="Manage your contact information, password, signed-in sessions, and trusted devices."
+      description="Update your contact details, password and devices."
       icon="i-lucide-user-round-cog"
     >
       <template #actions>
@@ -261,7 +261,7 @@ onMounted(refresh);
             <div class="mt-1.5"><StudentStatusBadge :status="center.profile.value?.libraryCardStatus || 'Checking'" /></div>
           </div>
           <div class="rounded-xl border border-default/80 bg-elevated/30 px-3 py-3">
-            <p class="text-[11px] font-semibold uppercase tracking-wide text-muted">Sessions</p>
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-muted">Sign-ins</p>
             <p class="mt-1 text-xl font-bold text-highlighted">{{ center.summary.value.activeSessions }}</p>
           </div>
           <div class="col-span-2 rounded-xl border border-default/80 bg-elevated/30 px-3 py-3 sm:col-span-1">
@@ -512,7 +512,7 @@ onMounted(refresh);
 
         <template v-else>
           <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
-            <StudentMetricCard label="Active Sessions" :value="center.summary.value.activeSessions" description="Signed-in browser sessions." icon="i-lucide-log-in" tone="primary" />
+            <StudentMetricCard label="Active sign-ins" :value="center.summary.value.activeSessions" description="Devices currently signed in." icon="i-lucide-log-in" tone="primary" />
             <StudentMetricCard label="Known Devices" :value="center.summary.value.knownDevices" description="Devices seen by the Library System." icon="i-lucide-monitor-smartphone" tone="neutral" />
             <StudentMetricCard label="Trusted Devices" :value="center.summary.value.trustedDevices" description="Devices you marked as recognized." icon="i-lucide-shield-check" tone="success" />
           </div>
@@ -520,12 +520,12 @@ onMounted(refresh);
           <UCard :ui="{ body: 'p-5 sm:p-6' }">
             <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div>
-                <h2 class="text-lg font-semibold text-highlighted">Signed-in sessions</h2>
+                <h2 class="text-lg font-semibold text-highlighted">Where you are signed in</h2>
                 <p class="mt-1 text-sm text-muted">Review browsers that can refresh access to your Student Portal account.</p>
               </div>
               <UButton
                 v-if="center.sessionManagementAvailable.value && center.sessions.value.some(item => !item.current)"
-                label="Sign Out Other Sessions"
+                label="Sign out other devices"
                 icon="i-lucide-log-out"
                 color="error"
                 variant="outline"
@@ -539,8 +539,8 @@ onMounted(refresh);
               color="warning"
               variant="soft"
               icon="i-lucide-info"
-              title="Session management is unavailable"
-              description="Individual sign-in sessions cannot be managed for this account right now."
+              title="Sign-in details unavailable"
+              description="You cannot manage individual sign-ins right now."
             />
 
             <div v-else-if="center.sessions.value.length" class="mt-5 divide-y divide-default rounded-xl border border-default">
@@ -550,7 +550,7 @@ onMounted(refresh);
                 </div>
                 <div class="min-w-0 flex-1">
                   <div class="flex flex-wrap items-center gap-2">
-                    <p class="font-medium text-highlighted">{{ session.deviceName || 'Authenticated browser session' }}</p>
+                    <p class="font-medium text-highlighted">{{ session.deviceName || 'Signed-in browser' }}</p>
                     <UBadge v-if="session.current" label="Current" color="success" variant="soft" />
                   </div>
                   <p class="mt-1 text-xs text-muted">Signed in {{ formatDateTime(session.loginAt) }} · Last active {{ formatDateTime(session.lastActiveAt) }}</p>
@@ -566,7 +566,7 @@ onMounted(refresh);
                 />
               </div>
             </div>
-            <div v-else class="mt-5 rounded-xl border border-dashed border-default p-8 text-center text-sm text-muted">No signed-in sessions are available.</div>
+            <div v-else class="mt-5 rounded-xl border border-dashed border-default p-8 text-center text-sm text-muted">No sign-ins to show.</div>
           </UCard>
 
           <UCard :ui="{ body: 'p-5 sm:p-6' }">
@@ -627,8 +627,8 @@ onMounted(refresh);
             <UIcon name="i-lucide-log-out" class="size-7" />
           </div>
           <div class="mt-5 text-center">
-            <h2 class="text-xl font-bold text-highlighted">Sign out all other sessions?</h2>
-            <p class="mt-2 text-sm leading-relaxed text-muted">Your current browser remains signed in. Every other refresh session for this account will be revoked.</p>
+            <h2 class="text-xl font-bold text-highlighted">Sign out other devices?</h2>
+            <p class="mt-2 text-sm leading-relaxed text-muted">You will stay signed in here. Your other sign-ins will end.</p>
           </div>
           <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row">
             <UButton label="Cancel" color="neutral" variant="outline" block @click="() => { confirmOtherSessions = false; }" />

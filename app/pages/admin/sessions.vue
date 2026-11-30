@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { monitoringExportChoices } from "~/utils/monitoring-export-choices";
 import AppDialogFrame from "~/components/shared/AppDialogFrame.vue";
 import AppFilterBar from "~/components/shared/AppFilterBar.vue";
 import AppRecordCard from "~/components/shared/AppRecordCard.vue";
@@ -7,7 +8,7 @@ import AppStatusBadge from "~/components/shared/AppStatusBadge.vue";
 import type { TableColumn } from "@nuxt/ui";
 import type { AdminMonitoringSummary, AdminSessionRecord } from "~/composables/useAdminMonitoring";
 
-definePageMeta({ layout: "admin", middleware: ["admin"], title: "Sessions" });
+definePageMeta({ layout: "admin", middleware: ["admin"], title: "Sign-ins" });
 const api = useAdminMonitoring();
 const auth = useAuth();
 const toast = useToast();
@@ -29,6 +30,7 @@ const revoking = ref(false);
 const sourceItems = ["Authentication Session", "Portal Monitoring", "All"];
 const statusItems = ["All", "Active", "Logged Out", "Expired", "Revoked", "Invalidated", "Blocked", "Suspicious"];
 const profileItems = ["All", "Student", "Faculty", "Librarian", "Administrator"];
+const exportChoices = monitoringExportChoices("sessions", api.report, () => profileType.value);
 const columns: TableColumn<AdminSessionRecord>[] = [
   { id: "account", header: "Account" }, { id: "device", header: "Device" },
   { accessorKey: "source", header: "Session Source" }, { accessorKey: "status", header: "Status" },
@@ -59,14 +61,15 @@ async function confirmRevoke() {
   finally { revoking.value = false; }
 }
 let timer: ReturnType<typeof setTimeout> | undefined;
-watch([source, status, profileType], () => { page.value = 1; load(); }); watch(page, load);
-watch(search, () => { clearTimeout(timer); timer = setTimeout(() => { page.value = 1; load(); }, 350); });
+watch([source, status, profileType], () => { if (page.value !== 1) page.value = 1; else void load(); }); watch(page, load);
+watch(search, () => { clearTimeout(timer); timer = setTimeout(() => { if (page.value !== 1) page.value = 1; else void load(); }, 350); });
 onMounted(() => { load(); loadSummary(); });
+onBeforeUnmount(() => clearTimeout(timer));
 </script>
 
 <template>
   <div class="sncbt-page-shell sncbt-staff-page space-y-6">
-    <AdminPageHeader eyebrow="System & Security" title="Sessions" description="Review active sign-in sessions and privacy-safe portal sessions for Student, Faculty, Librarian, and Administrator accounts." icon="i-lucide-monitor-dot"><template #actions><div class="flex flex-wrap gap-2"><UButton label="Reports" icon="i-lucide-file-chart-column" color="neutral" variant="outline" to="/admin/reports?view=monitoring" /><UButton label="Refresh" icon="i-lucide-refresh-cw" color="neutral" variant="outline" :loading="loading" @click="load(); loadSummary()" /></div></template></AdminPageHeader>
+    <AdminPageHeader :report-choices="exportChoices" eyebrow="System & Security" title="Sign-ins" description="Review sign-ins and end access when necessary." icon="i-lucide-monitor-dot"><template #actions><div class="flex flex-wrap gap-2"><UButton label="More reports" icon="i-lucide-file-text" color="neutral" variant="outline" to="/admin/reports?view=monitoring" /><UButton label="Refresh" icon="i-lucide-refresh-cw" color="neutral" variant="outline" :loading="loading" @click="load(); loadSummary()" /></div></template></AdminPageHeader>
     <UAlert color="info" variant="soft" icon="i-lucide-info" title="Two session sources" description="Authentication Sessions control actual sign-in refresh tokens. Portal Monitoring Sessions record portal presence and activity. They are displayed separately because they do not store or expose authentication tokens." />
     <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <AdminMetricCard label="Authentication Sessions" :value="summary?.activeAuthenticationSessions ?? 0" description="Current sign-in sessions." icon="i-lucide-key-round" tone="success" :loading="!summary" />

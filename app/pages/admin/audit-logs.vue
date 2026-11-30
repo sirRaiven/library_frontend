@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { fullLibraryReport, type LibrarianExportChoice } from "~/utils/librarian-export-choices";
 import AppRecordCard from "~/components/shared/AppRecordCard.vue";
 import AppResponsiveDataView from "~/components/shared/AppResponsiveDataView.vue";
 import type { TableColumn } from "@nuxt/ui";
@@ -17,6 +18,7 @@ definePageMeta({
 });
 
 const api = useAdminAuditLogs();
+const reports = useAdminReports();
 const auth = useAuth();
 const toast = useToast();
 const records = ref<AdminAuditLogRecord[]>([]);
@@ -36,6 +38,10 @@ const dateTo = ref("");
 const detail = ref<AdminAuditLogRecord | null>(null);
 const detailOpen = ref(false);
 
+const exportChoices: LibrarianExportChoice[] = [{
+  label: "Audit trail", dated: true, scope: "Includes the selected date range, category, result and importance. Search text is not applied to this report.",
+  async load(period) { return fullLibraryReport(await reports.audit({ ...period, category: category.value, severity: severity.value, outcome: outcome.value })); },
+}];
 const columns: TableColumn<AdminAuditLogRecord>[] = [
   { id: "event", header: "Audit Event" },
   { id: "classification", header: "Classification" },
@@ -196,8 +202,9 @@ onMounted(load);
   <div class="sncbt-page-shell sncbt-staff-page space-y-6">
     <AdminPageHeader
       title="Audit Trail"
-      description="Review administrative, security, configuration, privacy, system, and Library transaction records."
+      description="Review important changes, who made them and when."
       icon="i-lucide-scroll-text"
+      :report-choices="exportChoices" :report-period="{ from: dateFrom, to: dateTo }"
     />
 
     <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">

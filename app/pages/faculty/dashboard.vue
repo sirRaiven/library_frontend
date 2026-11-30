@@ -117,12 +117,12 @@ onMounted(load);
             Good day, {{ firstName }}
           </h1>
           <p class="mt-2 max-w-2xl text-sm leading-6 text-muted sm:text-base">
-            Review department books, submit condition updates, and keep your Faculty Library records current.
+            Find books, check your borrowed books or report a problem.
           </p>
 
           <div class="mt-5 flex flex-wrap gap-2">
-            <UButton label="Review Borrowed Books" icon="i-lucide-library-big" to="/faculty/borrowings" color="primary" class="hidden lg:inline-flex" />
-            <UButton label="Browse Collection" icon="i-lucide-search" to="/faculty/books" color="neutral" variant="outline" class="hidden lg:inline-flex" />
+            <UButton label="Borrowed books" icon="i-lucide-library-big" to="/faculty/borrowings" color="primary" class="inline-flex" />
+            <UButton label="Find books" icon="i-lucide-search" to="/faculty/books" color="neutral" variant="outline" class="inline-flex" />
             <UButton label="Refresh" icon="i-lucide-refresh-cw" color="neutral" variant="ghost" :loading="portal.loading.value" @click="load" />
           </div>
         </div>

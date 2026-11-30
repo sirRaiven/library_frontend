@@ -6,6 +6,8 @@ export type SimpleReportFormat = "pdf" | "xlsx" | "docx";
 const school = "St. Nicolas College of Business and Technology";
 const department = "Library Department";
 const logoUrl = "/sncbt-library-logo.png";
+const schoolLogoUrl = "/sncbt-logo.png";
+type ReportLogos = { library?: Uint8Array; school?: Uint8Array };
 const green = "065F46";
 
 function cellText(value: SimpleReportValue, column: SimpleReportColumn) {
@@ -47,7 +49,7 @@ function download(blob: Blob, filename: string) {
   }, 1_000);
 }
 
-async function downloadPdf(report: SimpleLibraryReport, logo: Uint8Array | undefined, filename: string) {
+async function downloadPdf(report: SimpleLibraryReport, logos: ReportLogos, filename: string) {
   const [{ jsPDF }, { autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
   const wide = report.tables.some(table => table.columns.length > 6);
   const doc = new jsPDF({ orientation: wide ? "landscape" : "portrait", compress: true });
@@ -56,8 +58,9 @@ async function downloadPdf(report: SimpleLibraryReport, logo: Uint8Array | undef
   doc.setFontSize(9);
   const lines: string[] = headerLines(report).flatMap(line => doc.splitTextToSize(line, marginWidth));
   const header = (page: number) => {
-    if (logo) doc.addImage(logo, "PNG", 14, 11, 13, 13);
-    const left = logo ? 31 : 14;
+    const images = [logos.school, logos.library].filter((image): image is Uint8Array => Boolean(image));
+    images.forEach((image, index) => doc.addImage(image, "PNG", 14 + index * 15, 11, 13, 13));
+    const left = 14 + images.length * 15;
     doc.setFont("helvetica", "bold");
     doc.setFontSize(11);
     doc.setTextColor("#172B28");
@@ -108,24 +111,23 @@ async function downloadPdf(report: SimpleLibraryReport, logo: Uint8Array | undef
   download(doc.output("blob"), filename);
 }
 
-async function downloadExcel(report: SimpleLibraryReport, logo: Uint8Array | undefined, filename: string) {
+async function downloadExcel(report: SimpleLibraryReport, logos: ReportLogos, filename: string) {
   const ExcelJS = await loadExcelJs();
   const workbook = new ExcelJS.Workbook();
   workbook.creator = department;
-  let image: number | undefined;
-  if (logo) {
+  const images = [logos.school, logos.library].filter((image): image is Uint8Array => Boolean(image)).map(logo => {
     const base64 = `data:image/png;base64,${btoa(Array.from(logo, byte => String.fromCharCode(byte)).join(""))}`;
-    image = workbook.addImage({ base64, extension: "png" });
-  }
+    return workbook.addImage({ base64, extension: "png" });
+  });
   report.tables.forEach((table, index) => {
     const sheet = workbook.addWorksheet(index ? `Records ${index + 1}` : "Report");
     const width = Math.max(4, table.columns.length);
     for (let num = 1; num <= width; num++) sheet.getColumn(num).width = num <= table.columns.length ? 23 : 14;
-    if (image !== undefined) sheet.addImage(image, {
-      tl: { col: 0.08, row: 0.12 },
-      br: { col: 0.34, row: 1.78 },
+    images.forEach((image, index) => sheet.addImage(image, {
+      tl: { col: 0.05 + index * 0.40, row: 0.10 },
+      ext: { width: 42, height: 42 },
       editAs: "oneCell",
-    });
+    }));
     sheet.mergeCells(1, 2, 1, width);
     sheet.mergeCells(2, 2, 2, width);
     sheet.getCell("B1").value = school;
@@ -165,14 +167,14 @@ async function downloadExcel(report: SimpleLibraryReport, logo: Uint8Array | und
   download(new Blob([await workbook.xlsx.writeBuffer()], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), filename);
 }
 
-async function downloadWord(report: SimpleLibraryReport, logo: Uint8Array | undefined, filename: string) {
+async function downloadWord(report: SimpleLibraryReport, logos: ReportLogos, filename: string) {
   const { AlignmentType, Document, ImageRun, Packer, PageOrientation, Paragraph, Table, TableCell, TableRow, TextRun, WidthType } = await import("docx");
   const line = (text: string, bold = false, size = 20, color = "172B28") =>
     new Paragraph({ spacing: { after: 65 }, children: [new TextRun({ text, bold, size, color })] });
   const heading = [
-    ...(logo ? [new Paragraph({
+    ...([logos.school, logos.library].some(Boolean) ? [new Paragraph({
       alignment: AlignmentType.LEFT,
-      children: [new ImageRun({ type: "png", data: logo, transformation: { width: 48, height: 48 } })],
+      children: [logos.school, logos.library].filter((image): image is Uint8Array => Boolean(image)).map(image => new ImageRun({ type: "png", data: image, transformation: { width: 48, height: 48 } })),
     })] : []),
     line(school, true, 23),
     line(department),
@@ -211,9 +213,12 @@ async function downloadWord(report: SimpleLibraryReport, logo: Uint8Array | unde
 
 export async function downloadSimpleLibraryReport(report: SimpleLibraryReport, format: SimpleReportFormat) {
   const filename = `${report.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}-${report.date}.${format}`;
-  const response = await fetch(logoUrl).catch(() => undefined);
-  const logo = response?.ok ? new Uint8Array(await response.arrayBuffer()) : undefined;
-  if (format === "pdf") return await downloadPdf(report, logo, filename);
-  if (format === "xlsx") return await downloadExcel(report, logo, filename);
-  await downloadWord(report, logo, filename);
+  const readLogo = async (url: string) => {
+    try { const response = await fetch(url); return response.ok ? new Uint8Array(await response.arrayBuffer()) : undefined; } catch { return undefined; }
+  };
+  const [school, library] = await Promise.all([readLogo(schoolLogoUrl), readLogo(logoUrl)]);
+  const logos = { school, library };
+  if (format === "pdf") return await downloadPdf(report, logos, filename);
+  if (format === "xlsx") return await downloadExcel(report, logos, filename);
+  await downloadWord(report, logos, filename);
 }

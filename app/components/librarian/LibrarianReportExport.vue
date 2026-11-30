@@ -12,6 +12,7 @@ const props = defineProps<{
   choices?: LibrarianExportChoice[];
   period?: Partial<ReportPeriod>;
   disabled?: boolean;
+  page?: string;
 }>();
 
 const route = useRoute();
@@ -35,7 +36,7 @@ const formatItems = [
 const choices = computed(() => [
   ...(props.choices ?? []),
   ...standardLibrarianChoices(
-    route.path.replace(/^\/librarian\//, "").replace(/\/$/, ""),
+    props.page ?? route.path.replace(/^\/librarian\//, "").replace(/\/$/, ""),
     reports.generate,
     async () => {
       const { general } = await settings.load();
@@ -102,14 +103,14 @@ async function exportReport() {
   <UModal
     v-if="choices.length"
     v-model:open="open"
-    title="Export report"
+    title="Download report"
     description="Choose a report and a file format."
     :dismissible="!working"
     :close="!working"
     :ui="{ content: 'max-w-md' }"
   >
     <UButton
-      label="Export report"
+      label="Export"
       leading-icon="i-lucide-download"
       color="neutral"
       variant="outline"

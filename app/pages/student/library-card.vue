@@ -14,7 +14,7 @@ onMounted(refresh);
 <template>
   <div class="sncbt-page-shell sncbt-member-page sncbt-page-shell-narrow space-y-5">
     <StudentPageHeader eyebrow="Account" title="Membership" description="Check your membership and printed library card status." icon="i-lucide-id-card" />
-    <UAlert color="info" variant="soft" icon="i-lucide-id-card" title="Printed library card" description="Present your printed library card issued by the librarian when using library services. Digital student cards are not issued." />
+    <UAlert color="info" variant="soft" icon="i-lucide-id-card" title="Printed library card" description="Bring the library card given to you by the librarian when you borrow or return books." />
     <UAlert v-if="dashboard.error.value" color="error" variant="soft" title="Membership details unavailable" :description="dashboard.error.value" />
     <UButton v-if="dashboard.error.value" label="Retry" icon="i-lucide-refresh-cw" :loading="dashboard.loading.value" @click="refresh" />
     <USkeleton v-else-if="dashboard.loading.value" class="h-48 rounded-lg" />

@@ -25,7 +25,7 @@ const localMobileFiltersOpen = ref(props.mobileFiltersOpen);
 watch(() => props.mobileFiltersOpen, (value) => {
   localMobileFiltersOpen.value = value;
 });
-const resolvedMobileFiltersOpen = computed(() => props.mobileFiltersOpen || localMobileFiltersOpen.value);
+const resolvedMobileFiltersOpen = computed(() => localMobileFiltersOpen.value);
 
 const toggleMobileFilters = () => {
   const next = !resolvedMobileFiltersOpen.value;
@@ -52,8 +52,9 @@ const toggleMobileFilters = () => {
         <slot name="quick" />
       </div>
 
-      <div class="sncbt-filter-bar__mobile-controls md:hidden">
+      <div v-if="$slots.filters || (showClear && activeCount > 0)" class="sncbt-filter-bar__mobile-controls md:hidden">
         <UButton
+          v-if="$slots.filters"
           :label="activeCount > 0 ? `Filters (${activeCount})` : 'Filters'"
           icon="i-lucide-sliders-horizontal"
           color="neutral"
