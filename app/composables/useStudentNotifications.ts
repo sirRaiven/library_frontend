@@ -237,6 +237,19 @@ export function useStudentNotifications() {
     }
   }
 
+  async function loadPreview(view: "active" | "unread"): Promise<StudentNotification[]> {
+    if (!auth.isStudent.value) throw new Error("Notifications are unavailable.");
+    try {
+      const response = await auth.authFetch<{ data: StudentNotification[] }>("/api/student-portal/notifications", {
+        method: "GET", cache: "no-store", headers: headers(), query: { view, page: 1, pageSize: 8, timestamp: Date.now() },
+      });
+      return response.data;
+    } catch (caught) {
+      await handleUnauthorized(caught);
+      throw caught;
+    }
+  }
+
   async function loadSummary() {
     try {
       const response =
@@ -472,6 +485,7 @@ export function useStudentNotifications() {
     chipColor,
     load,
     loadSummary,
+    loadPreview,
     sync,
     setRead,
     markAllRead,

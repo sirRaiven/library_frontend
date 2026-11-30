@@ -2,6 +2,8 @@
 import PortalMobileBottomNav from "~/components/shared/PortalMobileBottomNav.vue";
 import PortalRelatedTasks from "~/components/shared/PortalRelatedTasks.vue";
 import { mobileNavigation } from "~/utils/portal-task-navigation";
+import { mobileMenuGroups } from "~/utils/mobile-menu-groups";
+import PortalMobileMenu from "~/components/shared/PortalMobileMenu.vue";
 import LibraryInformationMenu from '~/components/shared/LibraryInformationMenu.vue';
 import AppPageLoadingSkeleton from "~/components/shared/AppPageLoadingSkeleton.vue";
 import PortalBreadcrumbs from "~/components/shared/PortalBreadcrumbs.vue";
@@ -17,13 +19,14 @@ import type {
 const route = useRoute();
 const mobileNavigationItems = computed(() => mobileNavigation("admin", route.path));
 const mobileMoreActive = computed(() => !mobileNavigationItems.value.some(item => item.active));
+const moreMenuGroups = computed(() => mobileMenuGroups("admin", navigationItems.value, route.path));
 const { isNavigating: pageLoading } = usePageExperience();
 const auth = useAuth();
 const maintenance = useSystemMaintenance();
 const monitoring = usePortalMonitoring();
 
 
-const { sidebarOpen, sidebarMenu, openSidebar, onSidebarLinkClick } =
+const { sidebarOpen, sidebarMenu, onSidebarLinkClick } =
   usePortalSidebar();
 const sidebarCollapsed = ref(false);
 const logoutOpen = ref(false);
@@ -386,19 +389,7 @@ onBeforeUnmount(() => {
           }"
         >
           <template #toggle>
-            <UTooltip :text="sidebarOpen ? 'Close navigation menu' : 'Open navigation menu'">
-              <UButton
-                @click="openSidebar"
-                class="lg:hidden"
-                icon="i-lucide-panel-left"
-                color="neutral"
-                :variant="sidebarOpen ? 'soft' : 'ghost'"
-                square
-                :aria-expanded="sidebarOpen"
-                :aria-label="sidebarOpen ? 'Close navigation menu' : 'Open navigation menu'"
-                aria-haspopup="dialog"
-              />
-            </UTooltip>
+            <PortalMobileMenu :groups="moreMenuGroups" placement="top" />
             <UTooltip :text="sidebarCollapsed ? 'Expand navigation sidebar' : 'Collapse navigation sidebar'">
               <UDashboardSidebarCollapse
                 class="hidden lg:inline-flex"
@@ -445,7 +436,7 @@ onBeforeUnmount(() => {
         </main>
       </template>
     </UDashboardPanel>
-    <PortalMobileBottomNav :items="mobileNavigationItems" :more-active="mobileMoreActive" :more-open="sidebarOpen" @more="openSidebar" />
+    <PortalMobileBottomNav :items="mobileNavigationItems" :more-active="mobileMoreActive" :groups="moreMenuGroups" />
   </UDashboardGroup>
 
   <AppSignOutModal

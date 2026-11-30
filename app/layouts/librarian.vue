@@ -2,6 +2,8 @@
 import PortalMobileBottomNav from "~/components/shared/PortalMobileBottomNav.vue";
 import PortalRelatedTasks from "~/components/shared/PortalRelatedTasks.vue";
 import { mobileNavigation } from "~/utils/portal-task-navigation";
+import { mobileMenuGroups } from "~/utils/mobile-menu-groups";
+import PortalMobileMenu from "~/components/shared/PortalMobileMenu.vue";
 import LibraryInformationMenu from '~/components/shared/LibraryInformationMenu.vue';
 import AppPageLoadingSkeleton from "~/components/shared/AppPageLoadingSkeleton.vue";
 import PortalBreadcrumbs from "~/components/shared/PortalBreadcrumbs.vue";
@@ -16,6 +18,7 @@ import type { DropdownMenuItem, NavigationMenuItem } from "@nuxt/ui";
 const route = useRoute();
 const mobileNavigationItems = computed(() => mobileNavigation("librarian", route.path));
 const mobileMoreActive = computed(() => !mobileNavigationItems.value.some(item => item.active));
+const moreMenuGroups = computed(() => mobileMenuGroups("librarian", navigationItems.value, route.path));
 const { isNavigating: pageLoading } = usePageExperience();
 const auth = useAuth();
 const maintenance = useSystemMaintenance();
@@ -23,7 +26,7 @@ const toast = useToast();
 const notificationCenter = useLibraryNotifications();
 const monitoring = usePortalMonitoring();
 
-const { sidebarOpen, sidebarMenu, openSidebar, onSidebarLinkClick } =
+const { sidebarOpen, sidebarMenu, onSidebarLinkClick } =
   usePortalSidebar();
 const sidebarCollapsed = ref(false);
 const isLogoutModalOpen = ref(false);
@@ -783,34 +786,7 @@ onBeforeUnmount(() => {
           }"
         >
           <template #toggle>
-            <UTooltip
-              :text="
-                sidebarOpen
-                  ? 'Close navigation menu'
-                  : 'Open navigation menu'
-              "
-              :content="{
-                side: 'bottom',
-                align: 'start',
-                sideOffset: 8,
-              }"
-            >
-              <UButton
-                @click="openSidebar"
-                class="lg:hidden"
-                icon="i-lucide-panel-left"
-                color="neutral"
-                :variant="sidebarOpen ? 'soft' : 'ghost'"
-                square
-                :aria-expanded="sidebarOpen"
-                :aria-label="
-                  sidebarOpen
-                    ? 'Close navigation menu'
-                    : 'Open navigation menu'
-                "
-                aria-haspopup="dialog"
-              />
-            </UTooltip>
+            <PortalMobileMenu :groups="moreMenuGroups" placement="top" />
 
             <UTooltip
               :text="
@@ -859,6 +835,9 @@ onBeforeUnmount(() => {
             <PortalNotificationTrigger
               to="/librarian/notifications"
               :count="notificationCenter.badgeCount.value"
+              :load-preview="notificationCenter.loadPreview"
+              :mark-read="notificationCenter.updateReadState"
+              :mark-all-read="notificationCenter.markAllRead"
               :active="currentNavigationPath === '/librarian/notifications'"
             />
 
@@ -922,7 +901,7 @@ onBeforeUnmount(() => {
         </main>
       </template>
     </UDashboardPanel>
-    <PortalMobileBottomNav :items="mobileNavigationItems" :more-active="mobileMoreActive" :more-open="sidebarOpen" @more="openSidebar" />
+    <PortalMobileBottomNav :items="mobileNavigationItems" :more-active="mobileMoreActive" :groups="moreMenuGroups" />
   </UDashboardGroup>
 
   <AppSignOutModal

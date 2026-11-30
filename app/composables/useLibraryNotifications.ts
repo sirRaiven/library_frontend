@@ -212,6 +212,14 @@ export function useLibraryNotifications() {
     }
   }
 
+  async function loadPreview(view: "active" | "unread"): Promise<LibraryNotification[]> {
+    if (!auth.isLibrarian.value) throw new Error("Notifications are unavailable.");
+    const response = await auth.authFetch<ListResponse>("/api/notification-center", {
+      method: "GET", cache: "no-store", query: { view, page: 1, pageSize: 8, timestamp: Date.now() },
+    });
+    return response.data;
+  }
+
   async function loadNotifications(
     filters: NotificationFilters,
   ): Promise<ListResponse> {
@@ -505,6 +513,7 @@ export function useLibraryNotifications() {
     hasCritical,
     loadSummary,
     loadNotifications,
+    loadPreview,
     syncNotifications,
     updateReadState,
     markAllRead,

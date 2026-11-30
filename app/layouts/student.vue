@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { mobileNavigation } from "~/utils/portal-task-navigation";
+import { mobileMenuGroups } from "~/utils/mobile-menu-groups";
 import LibraryInformationMenu from '~/components/shared/LibraryInformationMenu.vue';
 import AppPageLoadingSkeleton from "~/components/shared/AppPageLoadingSkeleton.vue";
 import PortalBreadcrumbs from "~/components/shared/PortalBreadcrumbs.vue";
@@ -22,7 +23,7 @@ const monitoring = useStudentSession();
 const notificationCenter = useStudentNotifications();
 const toast = useToast();
 
-const { sidebarOpen, sidebarMenu, openSidebar, onSidebarLinkClick } =
+const { sidebarOpen, sidebarMenu, onSidebarLinkClick } =
   usePortalSidebar();
 const sidebarCollapsed = ref(false);
 const logoutOpen = ref(false);
@@ -152,6 +153,7 @@ const pageIcon = computed(() => pageInformation().icon);
 const mobileNavigationItems = computed(() => mobileNavigation("student", route.path));
 
 const mobileMoreActive = computed(() => !mobileNavigationItems.value.some(item => item.active));
+const moreMenuGroups = computed(() => mobileMenuGroups("student", navigationItems.value, route.path));
 
 
 const accountItems = computed<DropdownMenuItem[][]>(() => [
@@ -398,6 +400,9 @@ onBeforeUnmount(() => {
             <PortalNotificationTrigger
               to="/student/notifications"
               :count="notificationCenter.badgeCount.value"
+              :load-preview="notificationCenter.loadPreview"
+              :mark-read="notificationCenter.setRead"
+              :mark-all-read="notificationCenter.markAllRead"
               :active="active('/student/notifications')"
             />
 
@@ -436,8 +441,7 @@ onBeforeUnmount(() => {
   <PortalMobileBottomNav
     :items="mobileNavigationItems"
     :more-active="mobileMoreActive"
-    :more-open="sidebarOpen"
-    @more="openSidebar"
+    :groups="moreMenuGroups"
   />
 
   <AppSignOutModal

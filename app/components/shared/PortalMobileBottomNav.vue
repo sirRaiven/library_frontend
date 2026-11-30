@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PortalMobileMenu from "~/components/shared/PortalMobileMenu.vue";
+import type { MobileMenuGroup } from "~/utils/mobile-menu-groups";
 export interface PortalMobileNavItem {
   label: string;
   icon: string;
@@ -11,21 +13,17 @@ const props = withDefaults(
   defineProps<{
     items: PortalMobileNavItem[];
     moreActive?: boolean;
-    moreOpen?: boolean;
+    groups: MobileMenuGroup[];
     moreLabel?: string;
   }>(),
   {
     moreActive: false,
-    moreOpen: false,
     moreLabel: "More",
   },
 );
 
 const route = useRoute();
 
-const emit = defineEmits<{
-  more: [event: MouseEvent];
-}>();
 </script>
 
 <template>
@@ -55,18 +53,7 @@ const emit = defineEmits<{
         <span class="sncbt-mobile-bottom-nav__label">{{ item.label }}</span>
       </NuxtLink>
 
-      <button
-        type="button"
-        class="sncbt-mobile-bottom-nav__item"
-        :class="{ 'sncbt-mobile-bottom-nav__item--active': props.moreActive }"
-        aria-haspopup="dialog"
-        :aria-expanded="props.moreOpen"
-        :aria-label="props.moreLabel"
-        @click="emit('more', $event)"
-      >
-        <UIcon name="i-lucide-menu" class="size-5" aria-hidden="true" />
-        <span class="sncbt-mobile-bottom-nav__label">{{ props.moreLabel }}</span>
-      </button>
+      <PortalMobileMenu :groups="props.groups" :active="props.moreActive" :label="props.moreLabel" placement="bottom" />
     </div>
   </nav>
 </template>

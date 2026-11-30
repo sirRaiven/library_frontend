@@ -736,6 +736,10 @@ watch(
   },
 );
 
+// The quick-access panel owns its own list; refresh this page only after a confirmed read action.
+const previewRevision = useState<number>("notification-preview-revision:/librarian/notifications", () => 0);
+watch(previewRevision, () => { void notificationCenter.loadNotifications(filters).catch(() => undefined); });
+
 onMounted(() => {
   // The Librarian layout owns the global notification-summary polling.
   // This page only refreshes its visible list.

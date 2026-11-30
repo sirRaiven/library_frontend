@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { mobileNavigation } from "~/utils/portal-task-navigation";
+import { mobileMenuGroups } from "~/utils/mobile-menu-groups";
 import LibraryInformationMenu from '~/components/shared/LibraryInformationMenu.vue';
 import AppPageLoadingSkeleton from "~/components/shared/AppPageLoadingSkeleton.vue";
 import PortalBreadcrumbs from "~/components/shared/PortalBreadcrumbs.vue";
@@ -17,7 +18,7 @@ const maintenance = useSystemMaintenance();
 const portal = useFacultyPortal();
 const monitoring = usePortalMonitoring();
 
-const { sidebarOpen, sidebarMenu, openSidebar, onSidebarLinkClick } =
+const { sidebarOpen, sidebarMenu, onSidebarLinkClick } =
   usePortalSidebar();
 const sidebarCollapsed = ref(false);
 const logoutOpen = ref(false);
@@ -109,6 +110,7 @@ const pageIcon = computed(() => pageInfo().icon);
 const mobileNavigationItems = computed(() => mobileNavigation("faculty", route.path));
 
 const mobileMoreActive = computed(() => !mobileNavigationItems.value.some(item => item.active));
+const moreMenuGroups = computed(() => mobileMenuGroups("faculty", navigationItems.value, route.path));
 
 
 const accountItems = computed<DropdownMenuItem[][]>(() => [
@@ -357,9 +359,7 @@ onMounted(async () => {
 
     <PortalMobileBottomNav
       :items="mobileNavigationItems"
-      :more-active="mobileMoreActive"
-    :more-open="sidebarOpen"
-      @more="openSidebar"
+      :more-active="mobileMoreActive" :groups="moreMenuGroups"
     />
 
     <AppSignOutModal

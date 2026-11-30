@@ -348,6 +348,10 @@ watch(
   },
 );
 
+// The quick-access panel owns its own list; refresh this page only after a confirmed read action.
+const previewRevision = useState<number>("notification-preview-revision:/student/notifications", () => 0);
+watch(previewRevision, () => { void center.load(filters).catch(() => undefined); });
+
 onMounted(async () => {
   await load(true);
 
