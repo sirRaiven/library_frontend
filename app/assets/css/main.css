@@ -2559,7 +2559,7 @@ body {
 
 /* Shared portal navigation and operational surfaces. Keep print layouts untouched. */
 @media screen {
-  .sncbt-app-sidebar, .sncbt-sidebar-surface { background: var(--sncbt-color-sidebar) !important; }
+  /* Sidebar keeps its permanent dark navigation surface defined above. */
   .sncbt-app-navbar, .sncbt-navbar-surface { background: var(--sncbt-color-navbar) !important; }
   .sncbt-dashboard-canvas { background: var(--sncbt-canvas) !important; }
   .sncbt-portal-view :where(.sncbt-themed-card, .sncbt-metric-card, .sncbt-welcome-card, .sncbt-member-dashboard-hero, .sncbt-account-identity-card) {
