@@ -128,7 +128,7 @@ function getPageInformation(): {
 
   if (path.startsWith("/librarian/student-registration-approvals")) {
     return {
-      title: "Registration Approvals",
+      title: "Account assistance",
       icon: "i-lucide-clipboard-check",
     };
   }
@@ -288,11 +288,6 @@ const navigationSections = computed<NavigationMenuItem[]>(() => [
         label: "Students",
         icon: "i-lucide-graduation-cap",
         to: "/librarian/students",
-      },
-      {
-        label: "Registration Approvals",
-        icon: "i-lucide-clipboard-check",
-        to: "/librarian/student-registration-approvals",
       },
       {
         label: "Registration QR",

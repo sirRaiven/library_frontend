@@ -107,12 +107,12 @@ onMounted(() => { generatingLink.value = false; void generateLink(); });
 
 const reportChoices: LibrarianExportChoice[] = [{
   label: "Registration Summary",
-  scope: "Includes the current registration and approval totals.",
+  scope: "Includes the current registration totals.",
   async load() {
     const { meta: { summary } } = await registration.listRequests({ type: "Registration", pageSize: 1 });
     return localLibraryReport("Registration Summary", ["Status", "Requests"], [
       ["Pending Verification", summary.pendingRegistrations],
-      ["Approved", summary.approvedRegistrations],
+      ["Registered", summary.approvedRegistrations],
       ["Rejected", summary.rejectedRegistrations],
     ]);
   },
@@ -124,7 +124,6 @@ const reportChoices: LibrarianExportChoice[] = [{
     <LibrarianPageHeader :report-choices="reportChoices" title="Registration QR Code" icon="i-lucide-qr-code">
       <template #actions>
         <UButton to="/librarian/students" label="Students" icon="i-lucide-arrow-left" color="neutral" variant="outline" />
-        <UButton to="/librarian/student-registration-approvals" label="Approvals" icon="i-lucide-clipboard-check" color="primary" />
       </template>
     </LibrarianPageHeader>
 
@@ -145,7 +144,7 @@ const reportChoices: LibrarianExportChoice[] = [{
         <div class="min-w-0 space-y-4">
           <div>
             <h2 class="text-lg font-semibold text-highlighted">Student registration</h2>
-            <p class="mt-1 text-sm text-muted">Scan to register. Librarian approval is required.</p>
+            <p class="mt-1 text-sm text-muted">Scan to register and sign in immediately. Collect your printed card at the Library.</p>
           </div>
           <div class="space-y-1.5">
             <label for="registration-link" class="text-sm font-medium text-highlighted">Registration link</label>

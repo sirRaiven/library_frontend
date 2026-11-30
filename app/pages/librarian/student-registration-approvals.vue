@@ -12,7 +12,7 @@ import type {
 
 definePageMeta({
   layout: "librarian",
-  title: "Student Registration Approvals",
+  title: "Account assistance",
 });
 
 const registration = useStudentSelfRegistration();
@@ -21,11 +21,11 @@ const cardPrintQueue = useLibraryCardPrintQueue();
 const route = useRoute();
 const toast = useToast();
 
-const requestType = ref<StudentAccessRequestType>("Registration");
+const requestType = ref<StudentAccessRequestType>(route.query.legacy === "1" ? "Registration" : "Credential Recovery");
 const requestStatus = ref<StudentAccessRequestStatus | "All">(
   "Pending Verification",
 );
-const search = ref("");
+const search = ref(typeof route.query.studentNo === "string" ? route.query.studentNo : "");
 const page = ref(1);
 const pageSize = 20;
 const loading = ref(false);
@@ -74,8 +74,8 @@ const resetForm = reactive({
 const showResetPassword = ref(false);
 
 const typeOptions = [
-  { label: "Registration Verification", value: "Registration" },
-  { label: "Credential Assistance", value: "Credential Recovery" },
+  { label: "Earlier registrations", value: "Registration" },
+  { label: "Password assistance", value: "Credential Recovery" },
 ];
 const statusOptions = [
   { label: "All", value: "All" },
@@ -230,7 +230,7 @@ async function loadRequests() {
   try {
     const response = await registration.listRequests({
       type: requestType.value,
-      status: requestStatus.value,
+      status: requestType.value === "Registration" ? "Pending Verification" : requestStatus.value,
       search: search.value,
       page: page.value,
       pageSize,
@@ -562,8 +562,8 @@ const reportChoices: LibrarianExportChoice[] = [{
         :report-choices="reportChoices"
         :report-disabled="loading || !hasLoadedRequests || !!requestLoadError"
       eyebrow="Library Users"
-      title="Student Registration Approvals"
-      description="Review Student membership applications, verify submitted information, and approve eligible accounts before Library access is enabled."
+      title="Account assistance"
+      description="Help students recover their accounts or resolve earlier pending registrations. New registrations are automatic."
       icon="i-lucide-clipboard-check"
     >
       <template #actions>
@@ -579,15 +579,15 @@ const reportChoices: LibrarianExportChoice[] = [{
       :description="requestLoadError" :actions="[{ label: 'Retry', onClick: loadRequests }]" />
     <section v-if="hasLoadedRequests" class="grid grid-cols-2 gap-3 xl:grid-cols-4">
       <div class="rounded-xl border border-default border-l-2 border-l-warning/70 bg-default p-4 sm:p-5">
-        <p class="text-xs font-semibold text-muted sm:text-sm">Pending Registrations</p>
+        <p class="text-xs font-semibold text-muted sm:text-sm">Earlier pending registrations</p>
         <p class="mt-2 text-2xl font-semibold text-highlighted sm:text-3xl">{{ summary.pendingRegistrations }}</p>
       </div>
       <div class="rounded-xl border border-default bg-default p-4 sm:p-5">
-        <p class="text-xs font-semibold text-muted sm:text-sm">Approved Registrations</p>
+        <p class="text-xs font-semibold text-muted sm:text-sm">Registered students</p>
         <p class="mt-2 text-2xl font-semibold text-highlighted sm:text-3xl">{{ summary.approvedRegistrations }}</p>
       </div>
       <div class="rounded-xl border border-default bg-default p-4 sm:p-5">
-        <p class="text-xs font-semibold text-muted sm:text-sm">Rejected Registrations</p>
+        <p class="text-xs font-semibold text-muted sm:text-sm">Earlier rejected registrations</p>
         <p class="mt-2 text-2xl font-semibold text-highlighted sm:text-3xl">{{ summary.rejectedRegistrations }}</p>
       </div>
       <div class="rounded-xl border border-default bg-default p-4 sm:p-5">
@@ -602,10 +602,10 @@ const reportChoices: LibrarianExportChoice[] = [{
         <div class="grid gap-4 lg:grid-cols-[1fr_auto_auto] lg:items-end">
           <div>
             <h2 class="text-lg font-bold text-highlighted">Student Requests</h2>
-            <p class="mt-1 text-sm text-muted">Review registration verification and credential assistance separately.</p>
+            <p class="mt-1 text-sm text-muted">Help students with password requests and earlier pending registrations.</p>
           </div>
           <USelect v-model="requestType" :items="typeOptions" class="w-full lg:w-64" />
-          <USelect v-model="requestStatus" :items="statusOptions" class="w-full lg:w-56" />
+          <USelect v-if="requestType !== 'Registration'" v-model="requestStatus" :items="statusOptions" class="w-full lg:w-56" />
         </div>
         <UInput v-model="search" icon="i-lucide-search" placeholder="Search request number, Student number, name, email, or username" class="mt-4 w-full" />
       </div>

@@ -567,7 +567,9 @@ function actionUrlFor(
     );
 
   if (isStudentRegistration) {
-    return "/librarian/student-registration-approvals";
+    const studentNo = String(notification.metadata?.studentNo ?? "");
+    if (title === "new student registered" && studentNo) return `/librarian/students?studentNo=${encodeURIComponent(studentNo)}`;
+    return `/librarian/student-registration-approvals?legacy=1${studentNo ? `&studentNo=${encodeURIComponent(studentNo)}` : ""}`;
   }
 
   return notification.actionUrl;

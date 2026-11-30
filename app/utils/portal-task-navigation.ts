@@ -20,7 +20,7 @@ const groups: Record<PortalRole, { label: string; items: PortalTask[] }[]> = {
   librarian: [
     { label: "Counter services", items: [task("librarian", "borrow", "Borrow", "book-up"), task("librarian", "return", "Return", "book-down"), task("librarian", "reservations", "Reservations", "bookmark-check"), task("librarian", "fines", "Fines & payments", "receipt-text"), task("librarian", "visits", "Time in", "scan-line")] },
     { label: "Book collection", items: [task("librarian", "books", "Books", "book-open"), task("librarian", "books/register", "Add book", "book-plus"), task("librarian", "books/copies", "Physical copies", "book-copy"), task("librarian", "books/import", "Import books", "file-up"), task("librarian", "books/print", "Print barcodes", "printer")] },
-    { label: "Members", items: [task("librarian", "students", "Students", "graduation-cap"), task("librarian", "faculty", "Faculty", "briefcase-business"), task("librarian", "student-registration-approvals", "Registration requests", "clipboard-check"), task("librarian", "student-self-registration", "Registration QR", "qr-code")] },
+    { label: "Members", items: [task("librarian", "students", "Students", "graduation-cap"), task("librarian", "faculty", "Faculty", "briefcase-business"), task("librarian", "student-self-registration", "Registration QR", "qr-code")] },
     { label: "Membership & cards", items: [task("librarian", "membership-term", "Academic term", "calendar-range"), task("librarian", "memberships", "Library cards", "id-card"), task("librarian", "library-card-print", "Print cards", "printer"), task("librarian", "library-card-designer", "Card design", "palette")] },
   ],
   student: [], faculty: [],

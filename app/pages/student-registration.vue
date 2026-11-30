@@ -552,7 +552,7 @@ onMounted(() => {
                 required
                 :disabled="submitting"
                 title="Student Photo"
-                description="This photo will appear on the digital and printed Student Library Card after Librarian approval."
+                description="This photo will be used on your printed library card."
               />
             </UFormField>
           </section>
@@ -566,8 +566,8 @@ onMounted(() => {
               </UFormField>
               <div class="rounded-xl border border-default bg-default/70 p-4">
                 <p class="text-xs font-semibold uppercase tracking-wide text-muted">Account status</p>
-                <p class="mt-2 font-semibold text-warning">Pending Librarian approval</p>
-                <p class="mt-1 text-xs text-muted">Sign-in becomes available only after approval.</p>
+                <p class="mt-2 font-semibold text-warning">Ready after registration</p>
+                <p class="mt-1 text-xs text-muted">You can sign in as soon as registration is complete.</p>
               </div>
               <UFormField name="account.password" label="Password" required>
                 <UInput v-model="registration.account.password" :type="showPassword ? 'text' : 'password'" autocomplete="new-password" class="w-full" :ui="{ trailing: 'pe-1' }">
@@ -589,7 +589,7 @@ onMounted(() => {
               <div class="rounded-xl border border-default p-4"><p class="text-xs uppercase text-muted">Academic Year</p><p class="mt-2 font-semibold">{{ access.membership.academicYear }}</p></div>
               <div class="rounded-xl border border-default p-4"><p class="text-xs uppercase text-muted">Semester</p><p class="mt-2 font-semibold">{{ access.membership.semester }}</p></div>
               <div class="rounded-xl border border-default p-4"><p class="text-xs uppercase text-muted">Membership Validity</p><p class="mt-2 font-semibold">{{ access.membership.validFrom || '—' }} to {{ access.membership.validUntil || '—' }}</p></div>
-              <div class="rounded-xl border border-default p-4"><p class="text-xs uppercase text-muted">Membership Status</p><p class="mt-2 font-semibold text-warning">Pending approval</p></div>
+              <div class="rounded-xl border border-default p-4"><p class="text-xs uppercase text-muted">Membership Status</p><p class="mt-2 font-semibold text-warning">Created after registration</p></div>
             </div>
           </section>
 
@@ -605,7 +605,7 @@ onMounted(() => {
             <UButton
               v-else
               type="submit"
-              label="Submit Registration for Approval"
+              label="Create account"
               icon="i-lucide-send"
               color="primary"
               size="lg"
@@ -643,9 +643,9 @@ onMounted(() => {
               <UIcon name="i-lucide-circle-check-big" class="size-7" />
             </div>
             <div>
-              <h2 class="text-xl font-bold text-highlighted">Registration submitted</h2>
+              <h2 class="text-xl font-bold text-highlighted">Registration complete</h2>
               <p class="mt-2 text-sm leading-6 text-muted">
-                Your application is waiting for Librarian approval. Present your school ID or current enrollment document at the Library.
+                {{ registrationResult.message }}
               </p>
             </div>
           </div>
@@ -664,15 +664,17 @@ onMounted(() => {
           </div>
 
           <UAlert
-            color="warning"
+            v-if="registrationResult.canSignIn"
+            color="success"
             variant="soft"
-            icon="i-lucide-clock-3"
-            title="Sign-in is available after approval"
-            description="The Librarian must approve your membership and activate your Student Portal account before your first sign-in."
+            icon="i-lucide-check-circle"
+            title="You can sign in now"
+            description="Use your student number and the password you created. Your printed card is issued at the Library."
           />
 
           <div class="flex justify-end">
             <UButton
+              v-if="registrationResult.canSignIn"
               label="Continue to Sign In"
               icon="i-lucide-log-in"
               color="primary"

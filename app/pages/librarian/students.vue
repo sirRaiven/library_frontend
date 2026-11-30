@@ -27,6 +27,16 @@ import {
 definePageMeta({ layout: "librarian", title: "Students" });
 
 const members = useLibraryMembers();
+const selfRegistration = useStudentSelfRegistration();
+const detailStudent = ref<StudentMember | null>(null);
+const registrationDetails = ref<import("~/composables/useStudentSelfRegistration").StudentAccessRequest[]>([]);
+const detailsLoading = ref(false);
+const detailsError = ref("");
+const detailsOpen = computed(() => detailStudent.value !== null);
+const enrollmentConfirmed = ref(false);
+const enrollmentSaving = ref(false);
+let detailsSequence = 0;
+
 const libraryOptions = useLibraryOptions();
 const termManager = useMembershipTerm();
 const auth = useAuth();
@@ -42,7 +52,7 @@ const students = ref<StudentMember[]>([]);
 const selectedStudents =
   ref<Record<string, StudentMember>>({});
 const selectedStudent = ref<StudentMember | null>(null);
-const search = ref("");
+const search = ref(typeof route.query.studentNo === "string" ? route.query.studentNo : "");
 const statusFilter = ref("All");
 const membershipFilter = ref("All");
 const educationalLevelFilter =
@@ -68,6 +78,14 @@ const registrationSteps = [
   { label: "Membership & account", icon: "i-lucide-shield-check" },
 ];
 const editOpen = ref(false);
+type QuickCardStatus = "On Process" | "Printed" | "Released";
+const quickCardStatuses: QuickCardStatus[] = ["On Process", "Printed", "Released"];
+const cardStatusStudent = ref<StudentMember | null>(null);
+const quickCardStatus = ref<QuickCardStatus>("On Process");
+const cardStatusSaving = ref(false);
+const cardStatusError = ref("");
+const cardStatusOpen = computed(() => cardStatusStudent.value !== null);
+
 const cardOpen = ref(false);
 const portalCredentials =
   ref<StudentPortalCredentials | null>(
@@ -1255,12 +1273,104 @@ async function renew(student: StudentMember) {
   await navigateTo({ path: "/librarian/memberships", query: { barcode: student.barcode } });
 }
 
+function canQuickUpdateCard(student: StudentMember): boolean {
+  return Boolean(student.documentId && student.libraryCardNo) &&
+    (student.libraryCardStatus === "None" || quickCardStatuses.some(status => status === student.libraryCardStatus));
+}
+
+function openCardStatus(student: StudentMember) {
+  if (!canQuickUpdateCard(student) || cardStatusSaving.value || submitting.value) return;
+  cardStatusStudent.value = student;
+  quickCardStatus.value = quickCardStatuses.find(status => status === student.libraryCardStatus) ?? "On Process";
+  cardStatusError.value = "";
+}
+
+function closeCardStatus(open: boolean) {
+  if (!open && !cardStatusSaving.value) cardStatusStudent.value = null;
+}
+
+async function saveCardStatus() {
+  const student = cardStatusStudent.value;
+  const target = quickCardStatus.value;
+  if (!student || cardStatusSaving.value || !canQuickUpdateCard(student) || target === student.libraryCardStatus) return;
+  cardStatusSaving.value = true;
+  cardStatusError.value = "";
+  try {
+    const { data: updated } = await members.updateStudent(student.documentId, {
+      libraryCardStatus: target,
+      expectedLibraryCardStatus: student.libraryCardStatus,
+      expectedLibraryCardReleaseDate: student.libraryCardReleaseDate ?? null,
+    });
+    // Update visible rows and selected cards immediately, then refresh the active filter.
+    students.value = students.value.map(row => row.documentId === updated.documentId ? updated : row);
+    const key = studentSelectionKey(updated);
+    if (selectedStudents.value[key]) selectedStudents.value = { ...selectedStudents.value, [key]: updated };
+    if (selectedStudent.value?.documentId === updated.documentId) selectedStudent.value = updated;
+    try {
+      cardPrintQueue.restorePrintQueue();
+      cardPrintQueue.replaceQueuedStudent(updated);
+    } catch (error) {
+      appLogger.warn("Unable to refresh the saved print queue.", error);
+    }
+    cardStatusStudent.value = null;
+    toast.add({ title: "Library card status updated", description: `${updated.fullName}: ${updated.libraryCardStatus}.`, color: "success", icon: "i-lucide-check-circle" });
+    await loadStudents();
+    if (students.value.length === 0 && page.value > 1 && pagination.pageCount < page.value) {
+      page.value = Math.max(1, pagination.pageCount);
+      // The existing page watcher reloads the corrected page.
+    }
+  } catch (error) {
+    cardStatusError.value = auth.getErrorMessage(error);
+    await loadStudents();
+  } finally {
+    cardStatusSaving.value = false;
+  }
+}
+
+async function openStudentDetails(student: StudentMember) {
+  const sequence = ++detailsSequence;
+  detailStudent.value = student;
+  registrationDetails.value = [];
+  detailsError.value = "";
+  enrollmentConfirmed.value = false;
+  detailsLoading.value = true;
+  try {
+    const result = await selfRegistration.listRequests({ type: "Registration", studentDocumentId: student.documentId, pageSize: 10 });
+    if (sequence !== detailsSequence) return;
+    registrationDetails.value = result.data.filter(record => record.student?.documentId === student.documentId);
+  } catch (error) {
+    if (sequence === detailsSequence) detailsError.value = selfRegistration.errorMessage(error);
+  } finally { if (sequence === detailsSequence) detailsLoading.value = false; }
+}
+function closeStudentDetails(open: boolean) {
+  if (!open && !enrollmentSaving.value) { detailsSequence++; detailStudent.value = null; }
+}
+async function confirmEnrollment() {
+  const student = detailStudent.value;
+  const membership = student?.membership;
+  if (!student || !membership || student.status !== "Active" || membership.storedStatus !== "Active" || membership.enrollmentVerified || !enrollmentConfirmed.value || enrollmentSaving.value) return;
+  enrollmentSaving.value = true;
+  detailsError.value = "";
+  try {
+    const result = await members.renewMembership({ barcode: student.barcode, academicYear: membership.academicYear, semester: membership.semester,
+      issuedDate: membership.issuedDate, expiryDate: membership.expiryDate, enrollmentVerified: true, enrollmentReference: membership.enrollmentReference ?? undefined,
+      verifyEnrollmentOnly: true, studentDocumentId: student.documentId, membershipDocumentId: membership.documentId });
+    detailStudent.value = result.data.student;
+    enrollmentConfirmed.value = false;
+    toast.add({ title: "Enrollment verified", color: "success" });
+    await loadStudents();
+  } catch (error) { detailsError.value = auth.getErrorMessage(error); }
+  finally { enrollmentSaving.value = false; }
+}
+
 function studentRowActions(student: StudentMember) {
   return [
     [
+      { label: "View student", icon: "i-lucide-user-round", onSelect: () => { void openStudentDetails(student); } },
       { label: "Student record", icon: "i-lucide-notebook-tabs", to: `/librarian/students/${encodeURIComponent(student.documentId)}/record` },
       { label: "View library card", icon: "i-lucide-id-card", onSelect: () => openCard(student) },
       { label: "Print library card", icon: "i-lucide-printer", disabled: !canPrintLibraryCard(student), onSelect: () => { void printStudentCard(student); } },
+      { label: "Update library card status", icon: "i-lucide-id-card", disabled: !canQuickUpdateCard(student) || cardStatusSaving.value, onSelect: () => openCardStatus(student) },
     ],
     [
       { label: "Renew membership", icon: "i-lucide-rotate-cw", onSelect: () => { void renew(student); } },
@@ -1529,6 +1639,7 @@ watch(
 );
 
 let timer: ReturnType<typeof setTimeout> | undefined;
+watch(() => route.query.studentNo, value => { if (typeof value === "string") search.value = value; });
 watch(search, () => {
   clearTimeout(timer);
   timer = setTimeout(() => {
@@ -1679,7 +1790,7 @@ onBeforeUnmount(() => {
         icon="i-lucide-graduation-cap"
       >
         <template #actions>
-          <UButton to="/librarian/student-registration-approvals" label="Approvals" icon="i-lucide-clipboard-check" color="warning" variant="soft" />
+          <UButton to="/librarian/student-registration-approvals" label="Account assistance" icon="i-lucide-key-round" color="neutral" variant="outline" />
           <UButton to="/librarian/student-self-registration" label="Registration QR" icon="i-lucide-qr-code" color="neutral" variant="outline" />
           <UButton to="/librarian/memberships" label="Renew membership" icon="i-lucide-scan-barcode" color="neutral" variant="outline" />
         </template>
@@ -1787,6 +1898,7 @@ onBeforeUnmount(() => {
                 <template #meta>
                   <span>{{ student.educationalLevel }} · {{ yearGradeLabel(student.educationalLevel, student.yearLevel) }}</span>
                   <span>Card {{ student.libraryCardNo }}</span>
+                  <span class="flex flex-wrap items-center gap-1.5">Card status: <UBadge :color="cardStatusColor(student.libraryCardStatus)" variant="soft">{{ student.libraryCardStatus }}</UBadge></span>
                   <span v-if="student.membership">Valid until {{ student.membership.expiryDate }}</span>
                   <span v-else>No active membership</span>
                 </template>
@@ -1862,8 +1974,7 @@ onBeforeUnmount(() => {
 
                           <span
                             v-if="
-                              row.original
-                                .libraryCardReleaseDate
+                              row.original.libraryCardStatus === 'Released' && row.original.libraryCardReleaseDate
                             "
                             class="text-xs text-muted"
                           >
@@ -2560,6 +2671,92 @@ onBeforeUnmount(() => {
             :student="selectedStudent"
             :membership="selectedStudent.membership"
           />
+        </div>
+      </template>
+    </UModal>
+
+    <UModal :open="detailsOpen" title="Student details" description="Student information, account and registration history." :dismissible="!enrollmentSaving" :close="!enrollmentSaving" :ui="{ content: 'sm:max-w-2xl' }" @update:open="closeStudentDetails">
+      <template #body>
+        <div v-if="detailStudent" class="space-y-5">
+          <div class="flex items-center gap-3">
+            <UAvatar :src="detailStudent.photoUrl || undefined" :alt="detailStudent.fullName" size="xl" />
+            <div class="min-w-0"><h3 class="break-words text-lg font-semibold text-highlighted">{{ detailStudent.fullName }}</h3><p class="text-sm text-muted">{{ detailStudent.studentNo }} · {{ detailStudent.course }}</p></div>
+            <UBadge class="ml-auto" :color="detailStudent.status === 'Active' ? 'success' : 'warning'" variant="soft">{{ detailStudent.status }}</UBadge>
+          </div>
+          <section class="rounded-lg border border-default p-4 space-y-3">
+            <h4 class="font-semibold text-highlighted">Personal and school information</h4>
+            <dl class="grid gap-3 text-sm sm:grid-cols-2">
+              <div v-for="entry in [{label:'Educational level',value:detailStudent.educationalLevel},{label:'Course / program',value:detailStudent.course},{label:'Year / grade',value:detailStudent.yearLevel},{label:'Section',value:detailStudent.section},{label:'Email',value:detailStudent.email},{label:'Contact number',value:detailStudent.contactNo},{label:'Address',value:detailStudent.address},{label:'Sex',value:detailStudent.sex}]" :key="entry.label" class="min-w-0"><dt class="text-muted">{{ entry.label }}</dt><dd class="break-words text-highlighted">{{ entry.value || '—' }}</dd></div>
+            </dl>
+          </section>
+          <section class="rounded-lg border border-default p-4 space-y-3">
+            <h4 class="font-semibold text-highlighted">Library card and membership</h4>
+            <dl class="grid gap-3 text-sm sm:grid-cols-2">
+              <div><dt class="text-muted">Library card</dt><dd>{{ detailStudent.libraryCardNo || 'Not issued' }}</dd></div>
+              <div><dt class="text-muted">Card status</dt><dd>{{ detailStudent.libraryCardStatus }}</dd></div>
+              <div><dt class="text-muted">Release date</dt><dd>{{ detailStudent.libraryCardReleaseDate || 'Not released' }}</dd></div>
+              <div><dt class="text-muted">Membership</dt><dd>{{ detailStudent.membership?.status || 'Not registered' }}</dd></div>
+              <div><dt class="text-muted">Academic term</dt><dd>{{ detailStudent.membership?.academicYear || '—' }} {{ detailStudent.membership?.semester || '' }}</dd></div>
+              <div><dt class="text-muted">Enrollment</dt><dd>{{ detailStudent.membership?.enrollmentVerified ? 'Verified' : 'Not verified' }}</dd></div>
+            </dl>
+            <div v-if="detailStudent.status === 'Active' && detailStudent.membership?.storedStatus === 'Active' && !detailStudent.membership.enrollmentVerified" class="border-t border-default pt-3 space-y-3">
+              <UCheckbox v-model="enrollmentConfirmed" label="I have checked the student's current proof of enrollment." :disabled="enrollmentSaving" />
+              <UButton label="Verify enrollment" icon="i-lucide-check-circle" :disabled="!enrollmentConfirmed" :loading="enrollmentSaving" @click="confirmEnrollment" />
+            </div>
+          </section>
+          <section class="space-y-3">
+            <h4 class="font-semibold text-highlighted">Registration history</h4>
+            <UAlert v-if="detailsError" color="error" variant="soft" :description="detailsError" />
+            <USkeleton v-if="detailsLoading" class="h-20 w-full" />
+            <p v-else-if="!registrationDetails.length && !detailsError" class="text-sm text-muted">No online registration record found. This student may have been registered by the librarian.</p>
+            <div v-for="record in registrationDetails" :key="record.documentId" class="rounded-lg border border-default p-3 space-y-2 text-sm">
+              <div class="flex flex-wrap items-center justify-between gap-2"><p class="font-medium">{{ record.requestNo }}</p><UBadge variant="soft" :color="record.status === 'Verified' ? 'success' : 'neutral'">{{ record.status === 'Verified' ? 'Registered' : record.status }}</UBadge></div>
+              <p class="text-muted">Submitted: {{ record.submittedAt ? new Date(record.submittedAt).toLocaleString() : '—' }}</p>
+              <dl class="grid gap-2 sm:grid-cols-2"><div><dt class="text-muted">Submitted name</dt><dd>{{ record.fullName }}</dd></div><div><dt class="text-muted">Username</dt><dd>{{ record.account?.username || record.portalUsername || '—' }}</dd></div><div><dt class="text-muted">Account</dt><dd>{{ record.account ? (record.account.blocked ? 'Blocked' : record.account.confirmed ? 'Ready to sign in' : 'Not activated') : 'Not linked' }}</dd></div><div><dt class="text-muted">Enrollment reference</dt><dd>{{ record.enrollmentReference || '—' }}</dd></div><div><dt class="text-muted">Submitted course</dt><dd>{{ record.course || '—' }}</dd></div><div><dt class="text-muted">Submitted term</dt><dd>{{ record.academicYear }} {{ record.semester }}</dd></div></dl>
+              <p v-if="record.reviewNotes" class="break-words text-muted">{{ record.reviewNotes }}</p>
+              <UButton v-if="record.status === 'Pending Verification'" :to="{ path: '/librarian/student-registration-approvals', query: { legacy: '1', studentNo: detailStudent.studentNo } }" label="Review earlier registration" variant="outline" color="neutral" />
+            </div>
+          </section>
+        </div>
+      </template>
+      <template #footer>
+        <div class="flex w-full flex-wrap justify-end gap-2"><UButton v-if="detailStudent" :to="`/librarian/students/${encodeURIComponent(detailStudent.documentId)}/record`" label="Full student record" variant="outline" color="neutral" :disabled="enrollmentSaving"/><UButton label="Close" color="neutral" :disabled="enrollmentSaving" @click="closeStudentDetails(false)"/></div>
+      </template>
+    </UModal>
+
+    <UModal
+      :open="cardStatusOpen"
+      title="Update library card status"
+      description="Record the progress of the printed library card."
+      :dismissible="!cardStatusSaving"
+      :close="!cardStatusSaving"
+      :ui="{ content: 'sm:max-w-md' }"
+      @update:open="closeCardStatus"
+    >
+      <template #body>
+        <div v-if="cardStatusStudent" class="space-y-4">
+          <div class="rounded-lg border border-default p-3">
+            <p class="break-words font-semibold text-highlighted">{{ cardStatusStudent.fullName }}</p>
+            <p class="mt-1 text-sm text-muted">{{ cardStatusStudent.libraryCardNo }}</p>
+            <div class="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted">
+              Current status
+              <UBadge :color="cardStatusColor(cardStatusStudent.libraryCardStatus)" variant="soft">{{ cardStatusStudent.libraryCardStatus }}</UBadge>
+            </div>
+            <p v-if="cardStatusStudent.libraryCardStatus === 'Released' && cardStatusStudent.libraryCardReleaseDate" class="mt-1 text-xs text-muted">Released {{ cardStatusStudent.libraryCardReleaseDate }}</p>
+          </div>
+          <UFormField label="New status">
+            <USelect v-model="quickCardStatus" :items="quickCardStatuses" :disabled="cardStatusSaving" class="w-full" />
+          </UFormField>
+          <p v-if="quickCardStatus === 'Released' && cardStatusStudent.libraryCardStatus !== 'Released'" class="text-sm text-muted">Confirm that the printed card has been handed to the student. Today's Philippine date will be recorded.</p>
+          <p v-else-if="cardStatusStudent.libraryCardStatus === 'Released' && quickCardStatus !== 'Released'" class="text-sm text-warning">Use this only to correct an incorrect release. The recorded release date will be cleared.</p>
+          <p v-else-if="quickCardStatus === 'Printed'" class="text-sm text-muted">Confirm that the physical card has been printed and checked.</p>
+          <UAlert v-if="cardStatusError" color="error" variant="soft" title="Unable to update card status" :description="cardStatusError" />
+        </div>
+      </template>
+      <template #footer>
+        <div class="flex w-full flex-wrap justify-end gap-2">
+          <UButton label="Cancel" color="neutral" variant="outline" :disabled="cardStatusSaving" @click="closeCardStatus(false)" />
+          <UButton label="Save status" color="primary" :loading="cardStatusSaving" :disabled="cardStatusSaving || !cardStatusStudent || quickCardStatus === cardStatusStudent.libraryCardStatus" @click="saveCardStatus" />
         </div>
       </template>
     </UModal>

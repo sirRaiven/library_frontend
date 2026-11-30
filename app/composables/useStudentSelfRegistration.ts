@@ -290,6 +290,7 @@ export function useStudentSelfRegistration() {
     type?: StudentAccessRequestType;
     status?: StudentAccessRequestStatus | "All";
     search?: string;
+    studentDocumentId?: string;
     page?: number;
     pageSize?: number;
   }): Promise<RequestListResponse> {
@@ -300,6 +301,7 @@ export function useStudentSelfRegistration() {
           type: filters.type,
           status: filters.status === "All" ? undefined : filters.status,
           search: filters.search,
+          studentDocumentId: filters.studentDocumentId,
           page: filters.page ?? 1,
           pageSize: filters.pageSize ?? 20,
         },

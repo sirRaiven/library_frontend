@@ -719,6 +719,9 @@ export function useLibraryMembers() {
     },
 
     async renewMembership(input: {
+      verifyEnrollmentOnly?: boolean;
+      studentDocumentId?: string;
+      membershipDocumentId?: string;
       barcode: string;
       academicYear: string;
       semester: string;

@@ -20,7 +20,9 @@ export function notificationPreviewAction(item: PreviewNotification, portalPath:
     const source = String(item.sourceType ?? '').toLowerCase();
     const label = String(item.actionLabel ?? '').toLowerCase();
     if (source.includes('student registration') || label.includes('registration approval') || String(item.metadata?.requestType ?? '').toLowerCase() === 'registration' || item.title.toLowerCase().includes('student registration')) {
-      return '/librarian/student-registration-approvals';
+      const studentNo = String(item.metadata?.studentNo ?? '');
+      if (item.title.toLowerCase() === 'new student registered' && studentNo) return `/librarian/students?studentNo=${encodeURIComponent(studentNo)}`;
+      return `/librarian/student-registration-approvals?legacy=1${studentNo ? `&studentNo=${encodeURIComponent(studentNo)}` : ''}`;
     }
   }
   const raw = item.actionUrl;
