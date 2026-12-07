@@ -5,6 +5,7 @@ import AppDataSkeleton from "~/components/shared/AppDataSkeleton.vue";
 import type { ComponentPublicInstance } from "vue";
 import type { StudentMember } from "~/composables/useLibraryMembers";
 import StudentLibraryCard from "~/components/librarian/StudentLibraryCard.vue";
+import { CARD_CANVAS_HEIGHT_PX, CARD_CANVAS_WIDTH_PX, getCardPrintLayout, MAX_CARD_PRINT_PERCENT, MIN_CARD_PRINT_PERCENT, mirrorCardPrintSlots, paginateCardPrintQueue, STANDARD_CARD_PRINT_PERCENT } from "~/utils/library-card-print-layout";
 
 definePageMeta({
   layout: false,
@@ -29,6 +30,20 @@ const componentRefs = new Map<string, CardComponentRef>();
 
 const printMode = ref<PrintMode>("both");
 const mirrorBack = ref(true);
+const cardPrintPercent = ref(STANDARD_CARD_PRINT_PERCENT);
+const cardPrintLayout = computed(() => getCardPrintLayout(cardPrintPercent.value));
+const cardPrintDimensions = computed(() => `${cardPrintLayout.value.widthMm.toFixed(2)} × ${cardPrintLayout.value.heightMm.toFixed(2)} mm`);
+const cardPrintStyle = computed(() => ({
+  "--card-print-width": `${cardPrintLayout.value.widthMm}mm`,
+  "--card-print-height": `${cardPrintLayout.value.heightMm}mm`,
+  "--card-print-columns": String(cardPrintLayout.value.columns),
+  "--card-print-scale": String(cardPrintLayout.value.scale),
+  "--card-canvas-width": `${CARD_CANVAS_WIDTH_PX}px`,
+  "--card-canvas-height": `${CARD_CANVAS_HEIGHT_PX}px`,
+}));
+function resetCardPrintSize() {
+  cardPrintPercent.value = STANDARD_CARD_PRINT_PERCENT;
+}
 const preparing = ref(true);
 let preparationSequence = 0;
 const preparationError = ref("");
@@ -89,28 +104,11 @@ const statusCandidates = computed(() =>
   statusTarget.value === "Printed" ? markPrintedCandidates.value : releaseCandidates.value,
 );
 
-const pages = computed(() => {
-  const results: Array<Array<StudentMember | null>> = [];
-
-  for (let start = 0; start < students.value.length; start += 8) {
-    const page = students.value.slice(start, start + 8);
-    results.push([
-      ...page,
-      ...Array<StudentMember | null>(Math.max(8 - page.length, 0)).fill(null),
-    ]);
-  }
-
-  return results;
-});
+const pages = computed(() => paginateCardPrintQueue(students.value, cardPrintLayout.value.capacity));
+const printedSheetCount = computed(() => pages.value.length * (printMode.value === "both" ? 2 : 1));
 
 function backPageSlots(slots: Array<StudentMember | null>) {
-  if (!mirrorBack.value) return slots;
-
-  const mirrored: Array<StudentMember | null> = [];
-  for (let index = 0; index < slots.length; index += 2) {
-    mirrored.push(slots[index + 1] ?? null, slots[index] ?? null);
-  }
-  return mirrored;
+  return mirrorBack.value ? mirrorCardPrintSlots(slots, cardPrintLayout.value.columns) : slots;
 }
 
 function setCardRef(
@@ -319,10 +317,11 @@ watch(
   [
     printMode,
     mirrorBack,
+    () => cardPrintLayout.value.columns,
+    () => cardPrintLayout.value.rows,
     () => students.value.map((student) => student.documentId),
   ],
   async () => {
-    await nextTick();
     await prepareCards();
   },
   { deep: true },
@@ -375,7 +374,7 @@ const reportChoices: LibrarianExportChoice[] = [{
               <UBadge label="Print and Release" color="primary" variant="soft" />
             </div>
             <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              {{ students.length }} {{ students.length === 1 ? "card" : "cards" }} queued · Standard CR80 size
+              {{ students.length }} {{ students.length === 1 ? "card" : "cards" }} queued · {{ cardPrintDimensions }}
             </p>
           </div>
         </div>
@@ -496,15 +495,32 @@ const reportChoices: LibrarianExportChoice[] = [{
               <USelect v-model="printMode" :items="modeItems" value-key="value" class="w-full" />
             </UFormField>
 
+            <fieldset class="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-700">
+              <legend class="sr-only">Card print size</legend>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label for="library-card-print-size" class="text-sm font-semibold">Card size</label>
+                <UButton label="Reset to standard" color="neutral" variant="outline" size="sm" :disabled="cardPrintPercent === STANDARD_CARD_PRINT_PERCENT" @click="resetCardPrintSize" />
+              </div>
+              <div class="flex items-baseline justify-between gap-2 text-sm">
+                <output for="library-card-print-size" class="font-semibold tabular-nums">{{ cardPrintDimensions }}</output>
+                <span class="tabular-nums text-muted">{{ cardPrintPercent }}%</span>
+              </div>
+              <input id="library-card-print-size" v-model.number="cardPrintPercent" type="range" :min="MIN_CARD_PRINT_PERCENT" :max="MAX_CARD_PRINT_PERCENT" step="1" :aria-valuetext="`${cardPrintPercent}% · ${cardPrintDimensions}`" aria-describedby="library-card-size-help" class="card-size-slider block w-full" />
+              <div class="flex justify-between text-xs text-muted" aria-hidden="true"><span>90%</span><span>150%</span></div>
+              <p id="library-card-size-help" class="text-xs text-muted">Standard: 85.60 × 53.98 mm. Both sides resize together without stretching. Applies only to this print session.</p>
+              <p class="text-sm font-medium" aria-live="polite">{{ cardPrintLayout.capacity }} cards per A4 side · {{ printedSheetCount }} printed {{ printedSheetCount === 1 ? 'page' : 'pages' }}</p>
+              <p v-if="cardPrintPercent < STANDARD_CARD_PRINT_PERCENT" class="text-xs text-muted">Test a smaller card with the library scanner before printing the full batch.</p>
+            </fieldset>
+
             <label
-              v-if="printMode === 'both'"
+              v-if="printMode !== 'front'"
               class="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-700 dark:bg-slate-800/60"
             >
               <UCheckbox v-model="mirrorBack" aria-label="Mirror backs for duplex" class="mt-0.5" />
               <span>
                 <span class="block font-semibold text-slate-800 dark:text-slate-100">Mirror backs for duplex</span>
                 <span class="mt-0.5 block text-xs leading-5 text-slate-500 dark:text-slate-400">
-                  Keep enabled for long-edge double-sided printing.
+                  Keep enabled for long-edge double-sided printing, including separately printed backs.
                 </span>
               </span>
             </label>
@@ -609,14 +625,14 @@ const reportChoices: LibrarianExportChoice[] = [{
         />
       </div>
 
-      <section v-if="students.length" class="preview-area rounded-2xl border border-slate-200 bg-slate-200/60 p-4 shadow-inner dark:border-slate-800 dark:bg-slate-900/70 sm:p-6">
+      <section v-if="students.length" :style="cardPrintStyle" class="preview-area rounded-2xl border border-slate-200 bg-slate-200/60 p-4 shadow-inner dark:border-slate-800 dark:bg-slate-900/70 sm:p-6">
         <div class="no-print mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 class="font-bold text-slate-950 dark:text-white">A4 Print Preview</h2>
             <p class="text-sm text-slate-500 dark:text-slate-400">The paper preview remains white in both themes to match the printed output.</p>
           </div>
           <p class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-            {{ pages.length }} front sheet{{ pages.length === 1 ? "" : "s" }}
+            {{ cardPrintDimensions }} · {{ printedSheetCount }} printed {{ printedSheetCount === 1 ? 'page' : 'pages' }}
           </p>
         </div>
 
@@ -771,7 +787,8 @@ const reportChoices: LibrarianExportChoice[] = [{
 .print-sheet {
   position: relative;
   width: 210mm;
-  min-height: 297mm;
+  height: 297mm;
+  box-sizing: border-box;
   margin-inline: auto;
   overflow: hidden;
   background: #ffffff;
@@ -794,52 +811,63 @@ const reportChoices: LibrarianExportChoice[] = [{
 
 .cards-grid {
   display: grid;
-  grid-template-columns: repeat(2, 85.6mm);
-  grid-auto-rows: 53.98mm;
+  grid-template-columns: repeat(var(--card-print-columns), var(--card-print-width));
+  grid-auto-rows: var(--card-print-height);
   justify-content: center;
   gap: 5mm;
 }
 
 .card-slot {
   position: relative;
-  width: 85.6mm;
-  height: 53.98mm;
+  width: var(--card-print-width);
+  height: var(--card-print-height);
   overflow: hidden;
 }
 
 .card-scale {
-  width: 560px;
-  height: 353.09px;
-  transform: scale(0.5775);
+  width: var(--card-canvas-width);
+  height: var(--card-canvas-height);
+  transform: scale(var(--card-print-scale));
   transform-origin: top left;
 }
 
 .card-scale :deep(.library-card-pair) {
   display: block !important;
-  width: 560px !important;
+  width: var(--card-canvas-width) !important;
   gap: 0 !important;
 }
 
 .card-scale :deep(.library-card-shell) {
-  width: 560px !important;
-  min-width: 560px !important;
-  max-width: 560px !important;
-  height: 353.09px !important;
+  width: var(--card-canvas-width) !important;
+  min-width: var(--card-canvas-width) !important;
+  max-width: var(--card-canvas-width) !important;
+  height: var(--card-canvas-height) !important;
   aspect-ratio: auto !important;
   border-radius: 18px !important;
   box-shadow: none !important;
 }
 
 .card-scale :deep(.card-preview-viewport) {
-  width: 560px !important;
+  width: var(--card-canvas-width) !important;
   max-width: none !important;
-  height: 353.09px !important;
+  height: var(--card-canvas-height) !important;
   overflow: visible !important;
 }
 
 .card-scale :deep(.single-side-preview),
 .card-scale :deep(.space-y-5) {
-  width: 560px !important;
+  width: var(--card-canvas-width) !important;
+}
+
+/* Native keyboard-operable range with a generous touch target. */
+.card-size-slider {
+  min-height: 32px;
+  accent-color: var(--ui-primary, #087b60);
+}
+.card-size-slider:focus-visible {
+  outline: 2px solid var(--ui-primary, #087b60);
+  outline-offset: 3px;
+  border-radius: 4px;
 }
 
 @media screen and (max-width: 900px) {
@@ -884,7 +912,9 @@ const reportChoices: LibrarianExportChoice[] = [{
 
   .print-sheet {
     width: 210mm !important;
-    min-height: 297mm !important;
+    height: 297mm !important;
+    box-sizing: border-box !important;
+    break-inside: avoid !important;
     margin: 0 !important;
     padding: 10mm !important;
     box-shadow: none !important;
