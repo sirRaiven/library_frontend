@@ -13,7 +13,11 @@ const DEFAULT_STATUS: SystemMaintenanceStatus = {
   startedAt: null,
 };
 
+// A Nuxt application is request-local during SSR and shared in the browser.
+const pendingRefreshes = new WeakMap<object, Promise<SystemMaintenanceStatus>>();
+
 export function useSystemMaintenance() {
+  const app = useNuxtApp();
   const config = useRuntimeConfig();
   const apiBase = String(config.public.strapiUrl || "").replace(/\/+$/, "");
   const status = useState<SystemMaintenanceStatus>(
@@ -26,33 +30,35 @@ export function useSystemMaintenance() {
 
   const enabled = computed(() => Boolean(status.value.enabled));
 
-  async function refresh() {
-    if (loading.value) return status.value;
+  function refresh(): Promise<SystemMaintenanceStatus> {
+    const existing = pendingRefreshes.get(app);
+    if (existing) return existing;
+    const previousStatus = status.value;
     loading.value = true;
     error.value = "";
-    try {
-      const response = await $fetch<{ data: SystemMaintenanceStatus }>(
-        `${apiBase}/api/system-status/maintenance`,
-        {
-          method: "GET",
-          credentials: "include",
-          cache: "no-store",
-          query: { timestamp: Date.now() },
-        },
-      );
-      status.value = {
-        ...DEFAULT_STATUS,
-        ...(response.data ?? {}),
-      };
-      initialized.value = true;
-      return status.value;
-    } catch (caught) {
-      error.value = "Maintenance status is temporarily unavailable.";
-      initialized.value = true;
-      throw caught;
-    } finally {
-      loading.value = false;
-    }
+    const request = Promise.resolve().then(async () => {
+      try {
+        const response = await $fetch<{ data: SystemMaintenanceStatus }>(
+          `${apiBase}/api/system-status/maintenance`,
+          { method: "GET", credentials: "include", cache: "no-store", retry: 0 },
+        );
+        // An administrator update or server denial can arrive during this read.
+        if (status.value === previousStatus) {
+          status.value = { ...DEFAULT_STATUS, ...(response.data ?? {}) };
+        }
+        initialized.value = true;
+        return status.value;
+      } catch (caught) {
+        error.value = "Maintenance status is temporarily unavailable.";
+        initialized.value = true;
+        throw caught;
+      } finally {
+        pendingRefreshes.delete(app);
+        loading.value = false;
+      }
+    });
+    pendingRefreshes.set(app, request);
+    return request;
   }
 
   function applyReadOnlyError(caught: unknown) {
