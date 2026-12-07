@@ -52,6 +52,14 @@ const selectedStudentKeys = ref<string[]>([]);
 const statusDialogOpen = ref(false);
 const statusTarget = ref<WorkflowStatus>("Printed");
 const statusUpdating = ref(false);
+const activeSheet = ref(0);
+const previewViewport = ref<HTMLElement | null>(null);
+const fitPreview = ref(true);
+const previewWidth = ref(0);
+const previewZoom = computed(() => fitPreview.value
+  ? Math.min(1, Math.max(0.1, (previewWidth.value - 24) / (210 * 96 / 25.4)))
+  : 1);
+const initializedSelection = ref(false);
 
 const modeItems = [
   { label: "Front and Back", value: "both" },
@@ -106,6 +114,31 @@ const statusCandidates = computed(() =>
 
 const pages = computed(() => paginateCardPrintQueue(students.value, cardPrintLayout.value.capacity));
 const printedSheetCount = computed(() => pages.value.length * (printMode.value === "both" ? 2 : 1));
+const sheetOptions = computed(() => pages.value.flatMap((_, index) =>
+  (printMode.value === "both" ? ["Front", "Back"] : [printMode.value === "front" ? "Front" : "Back"])
+    .map(side => `${side} · Sheet ${index + 1}`),
+));
+function sheetIndex(pageIndex: number, side: "front" | "back") {
+  return printMode.value === "both" ? pageIndex * 2 + (side === "back" ? 1 : 0) : pageIndex;
+}
+watch(printedSheetCount, count => { activeSheet.value = Math.max(0, Math.min(activeSheet.value, count - 1)); });
+watch(printMode, () => { activeSheet.value = 0; });
+watch(previewViewport, (element, _, onCleanup) => {
+  if (!element || !import.meta.client) return;
+  const measure = () => { previewWidth.value = element.clientWidth; };
+  measure();
+  if (typeof ResizeObserver === "undefined") return;
+  const observer = new ResizeObserver(measure);
+  observer.observe(element);
+  onCleanup(() => observer.disconnect());
+}, { flush: "post" });
+function canUpdateStatus(student: StudentMember) {
+  return student.libraryCardStatus === "On Process" || student.libraryCardStatus === "Printed";
+}
+const actionableCount = computed(() => students.value.filter(canUpdateStatus).length);
+const printDisabled = computed(() => !students.value.length || preparing.value || !!preparationError.value || statusUpdating.value);
+const markPrintedDisabled = computed(() => !markPrintedCandidates.value.length || !printDialogOpened.value || preparing.value || !!preparationError.value || statusUpdating.value);
+const releaseDisabled = computed(() => !releaseCandidates.value.length || statusUpdating.value);
 
 function backPageSlots(slots: Array<StudentMember | null>) {
   return mirrorBack.value ? mirrorCardPrintSlots(slots, cardPrintLayout.value.columns) : slots;
@@ -129,9 +162,17 @@ async function waitForImages() {
   await Promise.all(
     images.map((image) => {
       if (image.complete) return Promise.resolve();
-      return new Promise<void>((resolve) => {
-        image.addEventListener("load", () => resolve(), { once: true });
-        image.addEventListener("error", () => resolve(), { once: true });
+      return new Promise<void>((resolve, reject) => {
+        const finish = () => { cleanup(); resolve(); };
+        const timeout = window.setTimeout(() => { cleanup(); reject(new Error("Image loading timed out.")); }, 15000);
+        function cleanup() {
+          window.clearTimeout(timeout);
+          image.removeEventListener("load", finish);
+          image.removeEventListener("error", finish);
+        }
+        image.addEventListener("load", finish, { once: true });
+        image.addEventListener("error", finish, { once: true });
+        if (image.complete) finish();
       });
     }),
   );
@@ -167,21 +208,13 @@ async function prepareCards() {
 }
 
 function syncSelection() {
-  const actionableKeys = new Set(
-    students.value
-      .filter((student) => student.libraryCardStatus !== "Released")
-      .map(studentKey),
-  );
-  const preserved = selectedStudentKeys.value.filter((key) =>
-    actionableKeys.has(key),
-  );
-
-  if (preserved.length > 0) {
-    selectedStudentKeys.value = preserved;
+  const actionableKeys = new Set(students.value.filter(canUpdateStatus).map(studentKey));
+  if (!initializedSelection.value) {
+    selectedStudentKeys.value = [...actionableKeys];
+    initializedSelection.value = true;
     return;
   }
-
-  selectedStudentKeys.value = [...actionableKeys];
+  selectedStudentKeys.value = selectedStudentKeys.value.filter(key => actionableKeys.has(key));
 }
 
 function isSelected(student: StudentMember): boolean {
@@ -189,6 +222,7 @@ function isSelected(student: StudentMember): boolean {
 }
 
 function setSelected(student: StudentMember, selected: boolean) {
+  if (!canUpdateStatus(student) || statusUpdating.value) return;
   const key = studentKey(student);
   const current = new Set(selectedStudentKeys.value);
   if (selected) current.add(key);
@@ -218,7 +252,7 @@ function triggerPrint() {
     !import.meta.client ||
     students.value.length === 0 ||
     preparing.value ||
-    preparationError.value
+    preparationError.value || statusUpdating.value
   ) {
     return;
   }
@@ -228,7 +262,10 @@ function triggerPrint() {
 }
 
 function openStatusDialog(target: WorkflowStatus) {
+  if (statusUpdating.value) return;
   statusTarget.value = target;
+
+  if (target === "Printed" && (preparing.value || preparationError.value)) return;
 
   if (target === "Printed" && !printDialogOpened.value) {
     toast.add({
@@ -258,7 +295,8 @@ function openStatusDialog(target: WorkflowStatus) {
 }
 
 async function confirmStatusUpdate() {
-  if (statusUpdating.value || statusCandidates.value.length === 0) return;
+  if (statusUpdating.value || statusCandidates.value.length === 0 ||
+      (statusTarget.value === "Printed" && markPrintedDisabled.value)) return;
 
   statusUpdating.value = true;
   const candidates = [...statusCandidates.value];
@@ -269,9 +307,8 @@ async function confirmStatusUpdate() {
     try {
       const response = await members.updateStudent(student.documentId, {
         libraryCardStatus: statusTarget.value,
-        ...(statusTarget.value === "Printed"
-          ? { libraryCardReleaseDate: null }
-          : {}),
+        expectedLibraryCardStatus: student.libraryCardStatus,
+        expectedLibraryCardReleaseDate: student.libraryCardReleaseDate ?? null,
       });
       updatedStudents.push(response.data);
     } catch (error) {
@@ -313,13 +350,15 @@ async function confirmStatusUpdate() {
   });
 }
 
+watch([printMode, mirrorBack, cardPrintPercent, () => students.value.map(studentKey).join("|")], () => { printDialogOpened.value = false; }, { flush: "sync" });
+
 watch(
   [
     printMode,
     mirrorBack,
     () => cardPrintLayout.value.columns,
     () => cardPrintLayout.value.rows,
-    () => students.value.map((student) => student.documentId),
+    () => students.value.map((student) => student.documentId).join("|"),
   ],
   async () => {
     await prepareCards();
@@ -353,153 +392,52 @@ const reportChoices: LibrarianExportChoice[] = [{
 <template>
   <AppSkipLink class="no-print" />
   <div class="print-page sncbt-staff-page sncbt-specialist-page sncbt-staff-print-page min-h-dvh bg-slate-50 text-slate-950 dark:bg-slate-950 dark:text-slate-50">
-    <header
-      class="no-print sncbt-print-toolbar sticky top-0 z-30 border-b border-slate-200 bg-white px-4 py-3 shadow-sm dark:border-slate-800 dark:bg-slate-950/95"
-    >
-      <div class="mx-auto flex max-w-[1500px] flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+    <header class="no-print sncbt-print-toolbar print-topbar border-b border-default bg-default px-4 py-3">
+      <div class="print-topbar-inner mx-auto flex max-w-[1500px] flex-wrap items-center justify-between gap-3">
         <div class="flex min-w-0 items-center gap-3">
-          <UButton
-            label="Back"
-            icon="i-lucide-arrow-left"
-            color="neutral"
-            variant="outline"
-            @click="goBack"
-          />
-
+          <UButton label="Back" icon="i-lucide-arrow-left" color="neutral" variant="outline" :disabled="statusUpdating" @click="goBack" />
           <div class="min-w-0">
-            <div class="flex flex-wrap items-center gap-2">
-              <h1 class="truncate text-lg font-bold text-slate-950 dark:text-white">
-                Student Library Card Printing
-              </h1>
-              <UBadge label="Print and Release" color="primary" variant="soft" />
-            </div>
-            <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              {{ students.length }} {{ students.length === 1 ? "card" : "cards" }} queued · {{ cardPrintDimensions }}
-            </p>
+            <h1 class="text-lg font-semibold text-highlighted">Library card printing</h1>
+            <p class="text-sm text-muted">{{ students.length }} {{ students.length === 1 ? 'card' : 'cards' }} in queue</p>
           </div>
         </div>
-
-        <div class="sncbt-print-actions flex flex-wrap items-center gap-2">
-          <LibrarianReportExport :choices="reportChoices" :disabled="!students.length" />
-          <UButton
-            label="Print Cards"
-            icon="i-lucide-printer"
-            color="primary"
-            size="lg"
-            :loading="preparing"
-            :disabled="students.length === 0 || preparing || Boolean(preparationError)"
-            @click="triggerPrint"
-          />
-          <UButton
-            :label="`Mark Printed (${markPrintedCandidates.length})`"
-            icon="i-lucide-printer-check"
-            color="primary"
-            variant="soft"
-            size="lg"
-            :disabled="markPrintedCandidates.length === 0 || !printDialogOpened"
-            @click="openStatusDialog('Printed')"
-          />
-          <UButton
-            :label="`Release Cards (${releaseCandidates.length})`"
-            icon="i-lucide-handshake"
-            color="primary"
-            size="lg"
-            :disabled="releaseCandidates.length === 0"
-            @click="openStatusDialog('Released')"
-          />
+        <div class="flex flex-wrap items-center gap-2">
+          <LibrarianReportExport :choices="reportChoices" :disabled="!students.length || statusUpdating" />
+          <UButton label="Print cards" icon="i-lucide-printer" size="lg" :loading="preparing" :disabled="printDisabled" @click="triggerPrint" />
         </div>
       </div>
     </header>
 
-    <main id="main-content" tabindex="-1" class="sncbt-staff-content mx-auto max-w-[1500px] space-y-5 p-4 sm:p-6">
-      <UAlert
-        v-if="preparationError"
-        class="no-print"
-        color="error"
-        variant="soft"
-        icon="i-lucide-circle-alert"
-        title="Unable to prepare the cards"
-        :description="preparationError"
-      />
-      <UButton v-if="preparationError" class="no-print" label="Retry preview" icon="i-lucide-refresh-cw" :disabled="preparing" @click="prepareCards" />
+    <main id="main-content" tabindex="-1" class="print-content mx-auto max-w-[1500px] p-3 sm:p-5">
+      <div v-if="preparationError" class="no-print mb-3 flex flex-wrap items-center gap-3" role="alert">
+        <UAlert class="min-w-0 flex-1" color="error" variant="soft" title="Unable to prepare the cards" :description="preparationError" />
+        <UButton label="Retry" icon="i-lucide-refresh-cw" color="neutral" variant="outline" :disabled="preparing" @click="prepareCards" />
+      </div>
+      <AppDataSkeleton v-if="preparing && !students.length" class="no-print" variant="preview" :rows="4" label="Preparing library cards" />
+      <section v-if="!preparing && !students.length" class="no-print print-panel p-6 text-center">
+        <h2 class="font-semibold">No cards in the print queue</h2>
+        <p class="mt-1 text-sm text-muted">Select students to print their library cards.</p>
+        <UButton class="mt-4" label="Back to student selection" icon="i-lucide-arrow-left" color="neutral" variant="outline" @click="goBack" />
+      </section>
 
-      <section class="no-print grid gap-4 2xl:grid-cols-[minmax(0,1fr)_360px]">
-        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div>
-              <p class="text-xs font-bold uppercase tracking-[0.16em] text-primary">Card workflow</p>
-              <h2 class="mt-2 text-xl font-bold text-slate-950 dark:text-white">
-                Print, verify, and release in one place
-              </h2>
-              <p class="mt-1 max-w-3xl text-sm leading-6 text-slate-500 dark:text-slate-400">
-                Complete each step only after the physical action has been performed. This keeps the Student Portal and Librarian records accurate.
-              </p>
-            </div>
-            <div class="flex flex-wrap gap-2">
-              <UBadge :label="`${onProcessCount} On Process`" color="warning" variant="soft" />
-              <UBadge :label="`${printedCount} Printed`" color="primary" variant="soft" />
-              <UBadge :label="`${releasedCount} Released`" color="success" variant="soft" />
-            </div>
-          </div>
-
-          <ol class="mt-5 grid gap-3 md:grid-cols-3">
-            <li class="rounded-xl border border-primary/30 bg-primary/5 p-4">
-              <div class="flex items-start gap-3">
-                <div class="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-white">1</div>
-                <div>
-                  <p class="font-semibold text-slate-950 dark:text-white">Print Cards</p>
-                  <p class="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
-                    Review the preview, choose the sides, then open the browser print dialog.
-                  </p>
-                </div>
+      <div v-if="students.length" class="print-workspace">
+        <section class="no-print print-panel settings-panel" aria-labelledby="print-settings-title">
+          <h2 id="print-settings-title" class="panel-heading">Print settings</h2>
+          <div class="space-y-4 p-4">
+            <fieldset :disabled="statusUpdating" class="space-y-2">
+              <legend class="text-sm font-medium">Print sides</legend>
+              <div class="side-choices">
+                <label v-for="mode in modeItems" :key="mode.value" class="side-choice" :class="{ 'side-chosen': printMode === mode.value }">
+                  <input v-model="printMode" type="radio" name="print-side" :value="mode.value" />
+                  <span>{{ mode.label }}</span>
+                </label>
               </div>
-            </li>
-            <li class="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/60">
-              <div class="flex items-start gap-3">
-                <div class="flex size-9 shrink-0 items-center justify-center rounded-full bg-slate-200 font-bold text-slate-700 dark:bg-slate-700 dark:text-slate-100">2</div>
-                <div>
-                  <p class="font-semibold text-slate-950 dark:text-white">Mark as Printed</p>
-                  <p class="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
-                    After successful printing and visual checking, update the selected cards to Printed.
-                  </p>
-                </div>
-              </div>
-            </li>
-            <li class="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/60">
-              <div class="flex items-start gap-3">
-                <div class="flex size-9 shrink-0 items-center justify-center rounded-full bg-slate-200 font-bold text-slate-700 dark:bg-slate-700 dark:text-slate-100">3</div>
-                <div>
-                  <p class="font-semibold text-slate-950 dark:text-white">Release to Student</p>
-                  <p class="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
-                    Mark a Printed card as Released only when the physical card is handed to the Student.
-                  </p>
-                </div>
-              </div>
-            </li>
-          </ol>
-        </div>
-
-        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div class="flex items-center gap-3">
-            <div class="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <UIcon name="i-lucide-settings-2" class="size-5" />
-            </div>
-            <div>
-              <h2 class="font-bold text-slate-950 dark:text-white">Print Settings</h2>
-              <p class="text-xs text-slate-500 dark:text-slate-400">Choose how the queued cards will be printed.</p>
-            </div>
-          </div>
-
-          <div class="mt-4 space-y-4">
-            <UFormField label="Print sides">
-              <USelect v-model="printMode" :items="modeItems" value-key="value" class="w-full" />
-            </UFormField>
-
-            <fieldset class="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-700">
+            </fieldset>
+            <fieldset :disabled="statusUpdating" class="space-y-2 border-t border-default pt-3">
               <legend class="sr-only">Card print size</legend>
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <label for="library-card-print-size" class="text-sm font-semibold">Card size</label>
-                <UButton label="Reset to standard" color="neutral" variant="outline" size="sm" :disabled="cardPrintPercent === STANDARD_CARD_PRINT_PERCENT" @click="resetCardPrintSize" />
+                <label for="library-card-print-size" class="text-sm font-medium">Card size</label>
+                <UButton label="Reset" aria-label="Reset to standard card size" color="neutral" variant="ghost" :disabled="statusUpdating || cardPrintPercent === STANDARD_CARD_PRINT_PERCENT" @click="resetCardPrintSize" />
               </div>
               <div class="flex items-baseline justify-between gap-2 text-sm">
                 <output for="library-card-print-size" class="font-semibold tabular-nums">{{ cardPrintDimensions }}</output>
@@ -507,140 +445,52 @@ const reportChoices: LibrarianExportChoice[] = [{
               </div>
               <input id="library-card-print-size" v-model.number="cardPrintPercent" type="range" :min="MIN_CARD_PRINT_PERCENT" :max="MAX_CARD_PRINT_PERCENT" step="1" :aria-valuetext="`${cardPrintPercent}% · ${cardPrintDimensions}`" aria-describedby="library-card-size-help" class="card-size-slider block w-full" />
               <div class="flex justify-between text-xs text-muted" aria-hidden="true"><span>90%</span><span>150%</span></div>
-              <p id="library-card-size-help" class="text-xs text-muted">Standard: 85.60 × 53.98 mm. Both sides resize together without stretching. Applies only to this print session.</p>
-              <p class="text-sm font-medium" aria-live="polite">{{ cardPrintLayout.capacity }} cards per A4 side · {{ printedSheetCount }} printed {{ printedSheetCount === 1 ? 'page' : 'pages' }}</p>
-              <p v-if="cardPrintPercent < STANDARD_CARD_PRINT_PERCENT" class="text-xs text-muted">Test a smaller card with the library scanner before printing the full batch.</p>
+              <p id="library-card-size-help" class="text-xs text-muted">Standard: 85.60 × 53.98 mm.</p>
+              <p v-if="cardPrintPercent < STANDARD_CARD_PRINT_PERCENT" class="text-xs text-muted">Test a smaller card with the scanner before printing the batch.</p>
             </fieldset>
-
-            <label
-              v-if="printMode !== 'front'"
-              class="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-700 dark:bg-slate-800/60"
-            >
-              <UCheckbox v-model="mirrorBack" aria-label="Mirror backs for duplex" class="mt-0.5" />
-              <span>
-                <span class="block font-semibold text-slate-800 dark:text-slate-100">Mirror backs for duplex</span>
-                <span class="mt-0.5 block text-xs leading-5 text-slate-500 dark:text-slate-400">
-                  Keep enabled for long-edge double-sided printing, including separately printed backs.
-                </span>
-              </span>
+            <label v-if="printMode !== 'front'" class="flex min-h-11 items-center gap-3 text-sm">
+              <input v-model="mirrorBack" type="checkbox" :disabled="statusUpdating" class="native-check" />
+              <span>Mirror backs for long-edge duplex</span>
             </label>
-
-            <UAlert
-              color="info"
-              variant="soft"
-              icon="i-lucide-printer-check"
-              title="Recommended settings"
-              description="A4 paper · Portrait · Actual size or 100% · Browser headers and footers off."
-            />
-          </div>
-        </div>
-      </section>
-
-      <section class="no-print overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <div class="flex flex-col gap-4 border-b border-slate-200 p-5 dark:border-slate-800 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <h2 class="font-bold text-slate-950 dark:text-white">Cards selected for status update</h2>
-            <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              Printing always includes the complete queue. The checkboxes below control only which card statuses will be updated.
-            </p>
-          </div>
-          <div class="flex flex-wrap gap-2">
-            <UButton
-              label="Select On Process and Printed"
-              icon="i-lucide-list-checks"
-              color="neutral"
-              variant="outline"
-              size="sm"
-              @click="selectActionableCards"
-            />
-            <UButton
-              label="Clear Selection"
-              icon="i-lucide-x"
-              color="neutral"
-              variant="ghost"
-              size="sm"
-              @click="clearSelection"
-            />
-          </div>
-        </div>
-
-        <div v-if="students.length" class="grid gap-3 p-4 md:grid-cols-2 xl:grid-cols-3">
-          <label
-            v-for="student in students"
-            :key="studentKey(student)"
-            class="flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition"
-            :class="
-              isSelected(student)
-                ? 'border-primary/50 bg-primary/5'
-                : 'border-slate-200 bg-slate-50 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-800/50 dark:hover:border-slate-600'
-            "
-          >
-            <UCheckbox
-              :model-value="isSelected(student)"
-              :aria-label="`Select ${student.fullName} for status update`"
-              :disabled="student.libraryCardStatus === 'Released'"
-              @update:model-value="setSelected(student, Boolean($event))"
-            />
-            <img
-              v-if="student.photoUrl"
-              :src="student.photoUrl"
-              :alt="student.fullName"
-              class="size-11 rounded-full border border-slate-200 object-cover dark:border-slate-700"
-            >
-            <div
-              v-else
-              class="flex size-11 shrink-0 items-center justify-center rounded-full bg-slate-200 text-sm font-bold text-slate-700 dark:bg-slate-700 dark:text-slate-100"
-            >
-              {{ student.firstName?.charAt(0) }}{{ student.lastName?.charAt(0) }}
+            <div class="border-t border-default pt-3 text-sm" aria-live="polite">
+              <div class="flex justify-between gap-2"><span class="text-muted">Cards per A4 side</span><span class="font-medium tabular-nums">{{ cardPrintLayout.capacity }}</span></div>
+              <div class="mt-1 flex justify-between gap-2"><span class="text-muted">Pages to print</span><span class="font-medium tabular-nums">{{ printedSheetCount }}</span></div>
             </div>
-            <div class="min-w-0 flex-1">
-              <p class="truncate text-sm font-semibold text-slate-950 dark:text-white">{{ student.fullName }}</p>
-              <p class="mt-0.5 truncate font-mono text-xs text-slate-500 dark:text-slate-400">{{ student.libraryCardNo }}</p>
-            </div>
-            <UBadge :label="cardStatusLabel(student)" :color="cardStatusColor(student.libraryCardStatus)" variant="soft" />
-          </label>
-        </div>
-      </section>
-
-      <AppDataSkeleton v-if="preparing" class="no-print" variant="preview" :rows="4" label="Preparing Library Cards" />
-
-      <div
-        v-if="!preparing && students.length === 0"
-        class="no-print flex flex-col items-center rounded-2xl border border-slate-200 bg-white px-6 py-16 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900"
-      >
-        <div class="flex size-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-          <UIcon name="i-lucide-id-card" class="size-7" />
-        </div>
-        <h2 class="mt-4 font-semibold text-slate-950 dark:text-white">No Library Cards queued</h2>
-        <p class="mt-1 max-w-md text-sm text-slate-500 dark:text-slate-400">
-          Select Print Card from the Student Library Members page.
-        </p>
-        <UButton
-          label="Back to Students"
-          icon="i-lucide-arrow-left"
-          color="neutral"
-          variant="outline"
-          class="mt-5"
-          @click="goBack"
-        />
-      </div>
-
-      <section v-if="students.length" :style="cardPrintStyle" class="preview-area rounded-2xl border border-slate-200 bg-slate-200/60 p-4 shadow-inner dark:border-slate-800 dark:bg-slate-900/70 sm:p-6">
-        <div class="no-print mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 class="font-bold text-slate-950 dark:text-white">A4 Print Preview</h2>
-            <p class="text-sm text-slate-500 dark:text-slate-400">The paper preview remains white in both themes to match the printed output.</p>
+            <details class="border-t border-default pt-2 text-sm">
+              <summary class="cursor-pointer py-2 font-medium">Printer settings</summary>
+              <p class="pb-2 text-xs leading-relaxed text-muted">A4 · Portrait · Actual size (100%). Turn off headers and footers, enable background graphics. For duplex, flip on the long edge.</p>
+            </details>
           </div>
-          <p class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-            {{ cardPrintDimensions }} · {{ printedSheetCount }} printed {{ printedSheetCount === 1 ? 'page' : 'pages' }}
-          </p>
-        </div>
+        </section>
 
-        <div class="space-y-6 overflow-x-auto pb-2">
+        <section :style="cardPrintStyle" class="preview-area print-panel" aria-labelledby="preview-title">
+          <div class="no-print preview-header">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="preview-title" class="font-semibold">A4 print preview</h2>
+              <span v-if="preparing" role="status" class="text-sm text-muted">Preparing…</span>
+              <span v-else class="text-xs text-muted">{{ cardPrintDimensions }}</span>
+            </div>
+            <div class="preview-tools">
+              <div class="flex min-w-0 flex-wrap items-center gap-1">
+                <UButton icon="i-lucide-chevron-left" aria-label="Previous preview page" color="neutral" variant="outline" :disabled="activeSheet === 0" @click="activeSheet--" />
+                <label for="preview-sheet" class="sr-only">Preview page</label>
+                <select id="preview-sheet" v-model.number="activeSheet" class="preview-select" :disabled="!printedSheetCount">
+                  <option v-for="(label, index) in sheetOptions" :key="index" :value="index">{{ index + 1 }} / {{ printedSheetCount }} · {{ label }}</option>
+                </select>
+                <UButton icon="i-lucide-chevron-right" aria-label="Next preview page" color="neutral" variant="outline" :disabled="activeSheet >= printedSheetCount - 1" @click="activeSheet++" />
+              </div>
+              <div class="flex items-center gap-1" role="group" aria-label="Preview zoom">
+                <UButton label="Fit" color="neutral" :variant="fitPreview ? 'soft' : 'ghost'" :aria-pressed="fitPreview" @click="fitPreview = true" />
+                <UButton label="100%" color="neutral" :variant="!fitPreview ? 'soft' : 'ghost'" :aria-pressed="!fitPreview" @click="fitPreview = false" />
+              </div>
+            </div>
+          </div>
+          <div ref="previewViewport" class="sheet-stack" :style="{ '--sheet-preview-zoom': String(previewZoom) }" :aria-busy="preparing">
           <template v-for="(slots, pageIndex) in pages" :key="pageIndex">
             <section
               v-if="printMode === 'both' || printMode === 'front'"
               class="print-sheet"
+              :class="{ 'sheet-inactive': activeSheet !== sheetIndex(pageIndex, 'front') }"
               :aria-label="`Front cards page ${pageIndex + 1}`"
             >
               <div class="sheet-label no-print">Front Sheet {{ pageIndex + 1 }}</div>
@@ -667,6 +517,7 @@ const reportChoices: LibrarianExportChoice[] = [{
             <section
               v-if="printMode === 'both' || printMode === 'back'"
               class="print-sheet"
+              :class="{ 'sheet-inactive': activeSheet !== sheetIndex(pageIndex, 'back') }"
               :aria-label="`Back cards page ${pageIndex + 1}`"
             >
               <div class="sheet-label no-print">Back Sheet {{ pageIndex + 1 }}</div>
@@ -690,44 +541,61 @@ const reportChoices: LibrarianExportChoice[] = [{
               </div>
             </section>
           </template>
-        </div>
-      </section>
+          </div>
+        </section>
+
+        <section class="no-print print-panel queue-panel" aria-labelledby="queue-title">
+          <div class="panel-heading">
+            <h2 id="queue-title" class="font-semibold">Card status</h2>
+            <p class="mt-1 text-xs font-normal text-muted">Selection affects status updates only. All queued cards are printed.</p>
+          </div>
+          <div class="space-y-3 p-3">
+            <p class="text-xs text-muted">{{ onProcessCount }} on process · {{ printedCount }} printed · {{ releasedCount }} released</p>
+            <div class="flex flex-wrap items-center justify-between gap-1">
+              <span class="text-sm font-medium" aria-live="polite">{{ selectedStudents.length }} selected</span>
+              <div class="flex flex-wrap gap-1">
+                <UButton label="Select eligible" color="neutral" variant="ghost" :disabled="!actionableCount || statusUpdating" @click="selectActionableCards" />
+                <UButton label="Clear" aria-label="Clear status selection" color="neutral" variant="ghost" :disabled="!selectedStudents.length || statusUpdating" @click="clearSelection" />
+              </div>
+            </div>
+            <div class="queue-list divide-y divide-default" role="group" aria-label="Queued students">
+              <label v-for="student in students" :key="studentKey(student)" class="queue-row" :class="{ 'queue-selected': isSelected(student) }">
+                <input type="checkbox" class="native-check" :checked="isSelected(student)" :disabled="!canUpdateStatus(student) || statusUpdating" :aria-label="`Select ${student.fullName} for status update`" @change="setSelected(student, ($event.target as HTMLInputElement).checked)" />
+                <span class="min-w-0 flex-1">
+                  <span class="block break-words text-sm font-medium">{{ student.fullName }}</span>
+                  <span class="block break-all text-xs text-muted">{{ student.libraryCardNo }}</span>
+                </span>
+                <UBadge :label="cardStatusLabel(student)" :color="cardStatusColor(student.libraryCardStatus)" variant="soft" />
+              </label>
+            </div>
+            <div class="grid gap-2">
+              <UButton :label="`Mark printed (${markPrintedCandidates.length})`" icon="i-lucide-printer-check" variant="outline" block :disabled="markPrintedDisabled" @click="openStatusDialog('Printed')" />
+              <UButton :label="`Release cards (${releaseCandidates.length})`" icon="i-lucide-handshake" color="neutral" variant="outline" block :disabled="releaseDisabled" @click="openStatusDialog('Released')" />
+            </div>
+            <p class="text-xs leading-relaxed text-muted">{{ !actionableCount ? 'No cards awaiting a status update. You can still print them.' : !selectedStudents.length ? 'Select an On Process or Printed card.' : markPrintedCandidates.length && !printDialogOpened ? 'Print and check the physical cards before marking them printed.' : 'Confirm release only after handing the card to the student.' }}</p>
+          </div>
+        </section>
+      </div>
     </main>
 
     <UModal
       v-model:open="statusDialogOpen"
       :dismissible="!statusUpdating"
+      :title="statusTarget === 'Released' ? 'Release library cards' : 'Mark cards as printed'"
+      :description="statusTarget === 'Released' ? 'Confirm physical handover.' : 'Confirm successful physical printing.'"
       :ui="{ content: 'sm:max-w-xl' }"
     >
       <template #content>
         <div class="space-y-5 p-6">
-          <div class="flex items-start gap-3">
-            <div
-              class="flex size-11 shrink-0 items-center justify-center rounded-xl"
-              :class="statusTarget === 'Released' ? 'bg-success/10 text-success' : 'bg-primary/10 text-primary'"
-            >
-              <UIcon
-                :name="statusTarget === 'Released' ? 'i-lucide-handshake' : 'i-lucide-printer-check'"
-                class="size-5"
-              />
-            </div>
-            <div>
-              <h2 class="text-xl font-bold text-highlighted">
-                {{ statusTarget === "Released" ? "Release Library Cards" : "Mark Library Cards as Printed" }}
-              </h2>
-              <p class="mt-1 text-sm leading-6 text-muted">
-                {{ statusTarget === "Released"
-                  ? "Confirm only the cards that were physically handed to their Students."
-                  : "Confirm that printing finished successfully and each physical card was checked." }}
-              </p>
-            </div>
+          <div>
+            <h2 class="text-lg font-semibold text-highlighted">{{ statusTarget === "Released" ? "Release library cards" : "Mark cards as printed" }}</h2>
+            <p class="mt-1 text-sm text-muted">{{ statusTarget === "Released" ? "Confirm only cards already handed to students. The release date will be recorded." : "Confirm only cards that have been physically printed and checked." }}</p>
           </div>
-
-          <div class="rounded-2xl border border-default bg-elevated p-4">
+          <div class="rounded-lg border border-default p-3">
             <div class="flex items-center justify-between gap-4">
               <div>
-                <p class="text-xs font-semibold uppercase tracking-wide text-muted">Selected cards</p>
-                <p class="mt-1 text-3xl font-black text-highlighted">{{ statusCandidates.length }}</p>
+                <p class="text-sm text-muted">Selected cards</p>
+                <p class="mt-1 text-xl font-semibold text-highlighted">{{ statusCandidates.length }}</p>
               </div>
               <UBadge
                 :label="statusTarget"
@@ -750,16 +618,6 @@ const reportChoices: LibrarianExportChoice[] = [{
               </div>
             </div>
           </div>
-
-          <UAlert
-            :color="statusTarget === 'Released' ? 'success' : 'primary'"
-            variant="soft"
-            :icon="statusTarget === 'Released' ? 'i-lucide-calendar-check' : 'i-lucide-shield-check'"
-            :title="statusTarget === 'Released' ? 'Release date will be recorded' : 'Status will move to Printed'"
-            :description="statusTarget === 'Released'
-              ? 'The current Philippine date will be saved for each released card.'
-              : 'The next available action for these cards will be Release Cards.'"
-          />
 
           <div class="flex justify-end gap-2">
             <UButton
@@ -859,6 +717,34 @@ const reportChoices: LibrarianExportChoice[] = [{
   width: var(--card-canvas-width) !important;
 }
 
+/* Screen workspace only: keep all sheets mounted for barcode preparation and printing. */
+@media screen {
+  .print-topbar { position: sticky; top: 0; z-index: 30; }
+  .print-workspace { display: grid; gap: 16px; align-items: start; grid-template-columns: minmax(0, 1fr); }
+  .print-panel { min-width: 0; border: 1px solid var(--ui-border); border-radius: 10px; background: var(--ui-bg); }
+  .panel-heading, .preview-header { padding: 14px 16px; border-bottom: 1px solid var(--ui-border); font-weight: 600; }
+  .preview-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; justify-content: space-between; margin-top: 12px; font-weight: 400; }
+  .preview-select { min-height: 38px; max-width: 100%; border: 1px solid var(--ui-border); border-radius: 6px; color: var(--ui-text); background: var(--ui-bg); padding: 4px 8px; font-size: 13px; }
+  .sheet-stack { overflow: auto; padding: 12px; background: var(--ui-bg-elevated); min-width: 0; overscroll-behavior-inline: contain; }
+  .sheet-stack .print-sheet { zoom: var(--sheet-preview-zoom, 1); margin-inline: auto; box-shadow: 0 1px 6px rgb(15 23 42 / 16%); }
+  .sheet-stack .sheet-inactive { display: none; }
+  .side-choices { display: grid; gap: 6px; }
+  .side-choice { display: flex; align-items: center; gap: 8px; border: 1px solid var(--ui-border); border-radius: 6px; padding: 8px 10px; min-height: 40px; font-size: 14px; cursor: pointer; }
+  .side-chosen { border-color: var(--ui-primary); }
+  .native-check, .side-choice input { width: 18px; height: 18px; flex: none; accent-color: var(--ui-primary, #087b60); }
+  .queue-list { max-height: 260px; overflow: auto; border: 1px solid var(--ui-border); border-radius: 6px; }
+  .queue-row { display: flex; align-items: center; gap: 8px; padding: 10px 8px; min-height: 52px; }
+  .queue-selected { background: var(--ui-bg-elevated); }
+  .print-page :is(button, input, select, summary):focus-visible { outline: 2px solid var(--ui-primary, #087b60); outline-offset: 3px; }
+  @media (min-width: 1000px) {
+    .print-workspace { grid-template-columns: minmax(300px, 340px) minmax(0, 1fr); grid-template-rows: auto 1fr; }
+    .settings-panel { grid-column: 1; grid-row: 1; }
+    .preview-area { grid-column: 2; grid-row: 1 / span 2; }
+    .queue-panel { grid-column: 1; grid-row: 2; }
+  }
+  @media (max-width: 767px) { .print-topbar { position: static; } }
+}
+
 /* Native keyboard-operable range with a generous touch target. */
 .card-size-slider {
   min-height: 32px;
@@ -897,9 +783,13 @@ const reportChoices: LibrarianExportChoice[] = [{
     display: none !important;
   }
 
+  .print-page,
   main,
+  .print-workspace,
   .preview-area,
-  .preview-area > div {
+  .preview-area > .sheet-stack {
+    min-height: 0 !important;
+    display: block !important;
     width: auto !important;
     max-width: none !important;
     margin: 0 !important;
@@ -911,6 +801,8 @@ const reportChoices: LibrarianExportChoice[] = [{
   }
 
   .print-sheet {
+    display: block !important;
+    zoom: 1 !important;
     width: 210mm !important;
     height: 297mm !important;
     box-sizing: border-box !important;
