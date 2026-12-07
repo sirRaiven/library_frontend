@@ -6,8 +6,6 @@ import { sectionOptions, sectionFromSelection, validStudentSection, compactYearS
 import AppDataSkeleton from "~/components/shared/AppDataSkeleton.vue";
 import AppSkipLink from "~/components/shared/AppSkipLink.vue";
 import type { FormError, FormSubmitEvent } from "@nuxt/ui";
-import StudentPhotoEditor from "~/components/librarian/StudentPhotoEditor.vue";
-import type { CroppedStudentPhoto } from "~/types/studentPhoto";
 import type {
   CredentialHelpInput,
   CredentialHelpResult,
@@ -42,22 +40,20 @@ const registrationResult = ref<StudentRegistrationResult | null>(null);
 const registrationSuccessOpen = ref(false);
 const helpResult = ref<CredentialHelpResult | null>(null);
 const credentialHelpSuccessOpen = ref(false);
-const registrationPhoto = ref<CroppedStudentPhoto | null>(null);
 const showPassword = ref(false);
 const showConfirmPassword = ref(false);
 const registrationStep = ref(0);
 const registrationStepErrors = ref<FormError[]>([]);
-const registrationSteps = ["Student details", "Library card photo", "Membership & account"];
+const registrationSteps = ["Student details", "Membership & account"];
 function stepForError(name: string | undefined) {
-  if (name === "photo") return 1;
   if (name?.startsWith("student.")) return 0;
-  return 2;
+  return 1;
 }
 function advanceRegistration() {
   const errors = registrationErrors(registration).filter(error => stepForError(error.name) <= registrationStep.value);
   registrationStepErrors.value = errors;
   if (errors.length) { registrationStep.value = Math.min(...errors.map(error => stepForError(error.name))); return; }
-  registrationStep.value = Math.min(2, registrationStep.value + 1);
+  registrationStep.value = Math.min(registrationSteps.length - 1, registrationStep.value + 1);
 }
 function previousRegistration() {
   registrationStepErrors.value = [];
@@ -93,11 +89,6 @@ const registration = reactive<PublicStudentRegistrationInput>({
   account: {
     password: "",
     confirmPassword: "",
-  },
-  photo: {
-    data: "",
-    mimeType: "",
-    fileName: "",
   },
   privacyNoticeAccepted: false,
   termsAccepted: false,
@@ -200,12 +191,6 @@ function registrationErrors(state: PublicStudentRegistrationInput): FormError[] 
   if (state.student.programCode && !programOptions.value.some(item => item.value === state.student.programCode)) errors.push({ name: "student.programCode", message: "Select an available program." });
   if (state.student.yearLevelCode && !yearOptions.value.some(item => item.value === state.student.yearLevelCode)) errors.push({ name: "student.yearLevelCode", message: "Select an available year or grade level." });
   if (state.student.sex && !sexOptions.some(item => item.value === state.student.sex)) errors.push({ name: "student.sex", message: "Select a valid sex option." });
-  if (!registrationPhoto.value) {
-    errors.push({
-      name: "photo",
-      message: "Upload and crop the Student Library Card photo.",
-    });
-  }
   if (state.account.password.length > 0 && (state.account.password.length < 12 || state.account.password.length > 128)) {
     errors.push({
       name: "account.password",
@@ -269,11 +254,6 @@ async function loadRegistrationChoices(force = false) {
 function resetRegistrationForm() {
   registrationStep.value = 0;
   registrationStepErrors.value = [];
-  const previewUrl = registrationPhoto.value?.previewUrl;
-  if (previewUrl?.startsWith("blob:")) {
-    URL.revokeObjectURL(previewUrl);
-  }
-
   Object.assign(registration.student, {
     studentNo: "",
     firstName: "",
@@ -291,10 +271,8 @@ function resetRegistrationForm() {
   });
   Object.assign(registration.membership, { enrollmentReference: "" });
   Object.assign(registration.account, { password: "", confirmPassword: "" });
-  registration.photo = { data: "", mimeType: "", fileName: "" };
   registration.privacyNoticeAccepted = false;
   registration.termsAccepted = false;
-  registrationPhoto.value = null;
   syncRegistrationChoices();
   showPassword.value = false;
   showConfirmPassword.value = false;
@@ -326,11 +304,10 @@ async function proceedAfterCredentialHelp() {
 async function submitRegistration(
   event: FormSubmitEvent<PublicStudentRegistrationInput>,
 ) {
-  if (registrationStep.value < 2) { advanceRegistration(); return; }
+  if (registrationStep.value < registrationSteps.length - 1) { advanceRegistration(); return; }
   if (
     submitting.value ||
     !access.value ||
-    !registrationPhoto.value ||
     !registrationAvailable.value ||
     !registrationChoicesAvailable.value
   ) {
@@ -355,13 +332,7 @@ async function submitRegistration(
   registrationResult.value = null;
 
   try {
-    const photo = await selfRegistration.fileToPhotoPayload(
-      registrationPhoto.value.file,
-    );
-    registrationResult.value = await selfRegistration.register({
-      ...event.data,
-      photo,
-    });
+    registrationResult.value = await selfRegistration.register(event.data);
     resetRegistrationForm();
     registrationSuccessOpen.value = true;
   } catch (error) {
@@ -489,7 +460,7 @@ onMounted(() => {
           class="space-y-6"
           @submit="submitRegistration" @error="handleRegistrationError"
         >
-          <nav aria-label="Registration progress" class="grid grid-cols-3 gap-2 rounded-xl border border-default bg-default p-3">
+          <nav aria-label="Registration progress" class="grid grid-cols-2 gap-2 rounded-xl border border-default bg-default p-3">
             <div v-for="(label, index) in registrationSteps" :key="label" :aria-current="registrationStep === index ? 'step' : undefined" class="rounded-lg px-2 py-2 text-sm" :class="registrationStep === index ? 'bg-primary/10 font-semibold text-primary' : 'text-muted'">
               {{ index + 1 }}. {{ label }}
             </div>
@@ -541,23 +512,7 @@ onMounted(() => {
             </div>
           </section>
 
-          <section v-show="registrationStep === 1" class="sncbt-form-section">
-            <div class="mb-5">
-              <h3 class="text-xl font-bold text-highlighted">Student Library Card Photo</h3>
-              <p class="mt-1 text-sm text-muted">Upload a clear, recent, front-facing photo and complete the 1:1 crop.</p>
-            </div>
-            <UFormField name="photo">
-              <StudentPhotoEditor
-                v-model="registrationPhoto"
-                required
-                :disabled="submitting"
-                title="Student Photo"
-                description="This photo will be used on your printed library card."
-              />
-            </UFormField>
-          </section>
-
-          <section v-show="registrationStep === 2" class="sncbt-form-section border-primary/25 bg-primary/5">
+          <section v-show="registrationStep === 1" class="sncbt-form-section border-primary/25 bg-primary/5">
             <h3 class="text-xl font-bold text-highlighted">Student Portal Account</h3>
             <p class="mt-1 text-sm text-muted">Your Student number is automatically used as your username and cannot be changed during registration.</p>
             <div class="mt-5 grid gap-4 md:grid-cols-2">
@@ -583,7 +538,7 @@ onMounted(() => {
             <UAlert class="mt-4" color="info" variant="soft" icon="i-lucide-shield-check" title="Password requirements" description="Use 12 or more characters with uppercase, lowercase, number, and symbol. Do not include your Student number or email name." />
           </section>
 
-          <section v-show="registrationStep === 2" class="sncbt-form-section">
+          <section v-show="registrationStep === 1" class="sncbt-form-section">
             <h3 class="text-xl font-bold text-highlighted">Initial Library Membership</h3>
             <div class="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
               <div class="rounded-xl border border-default p-4"><p class="text-xs uppercase text-muted">Academic Year</p><p class="mt-2 font-semibold">{{ access.membership.academicYear }}</p></div>
@@ -593,15 +548,15 @@ onMounted(() => {
             </div>
           </section>
 
-          <section v-show="registrationStep === 2" class="sncbt-form-section">
+          <section v-show="registrationStep === 1" class="sncbt-form-section">
             <LibraryInformationLinks new-tab class="mb-4" />
-            <UFormField name="privacyNoticeAccepted"><UCheckbox v-model="registration.privacyNoticeAccepted" label="I understand that the information and photo will be used for Library membership, account verification, and Library Card processing." /></UFormField>
+            <UFormField name="privacyNoticeAccepted"><UCheckbox v-model="registration.privacyNoticeAccepted" label="I understand that my information will be used for library membership, account verification, and library card processing." /></UFormField>
             <UFormField name="termsAccepted" class="mt-4"><UCheckbox v-model="registration.termsAccepted" label="I confirm that the submitted information is complete and matches my school records." /></UFormField>
           </section>
 
           <div class="flex flex-wrap items-center justify-between gap-2">
             <UButton type="button" label="Back" icon="i-lucide-arrow-left" color="neutral" variant="outline" :disabled="registrationStep === 0 || submitting" @click="previousRegistration" />
-            <UButton v-if="registrationStep < 2" type="button" label="Continue" trailing-icon="i-lucide-arrow-right" :disabled="submitting || !registrationAvailable || !registrationChoicesAvailable" @click="advanceRegistration" />
+            <UButton v-if="registrationStep < registrationSteps.length - 1" type="button" label="Continue" trailing-icon="i-lucide-arrow-right" :disabled="submitting || !registrationAvailable || !registrationChoicesAvailable" @click="advanceRegistration" />
             <UButton
               v-else
               type="submit"
@@ -669,7 +624,7 @@ onMounted(() => {
             variant="soft"
             icon="i-lucide-check-circle"
             title="You can sign in now"
-            description="Use your student number and the password you created. Your printed card is issued at the Library."
+            description="Use your student number and the password you created. Visit the Library to have your ID photo added and your printed card prepared."
           />
 
           <div class="flex justify-end">

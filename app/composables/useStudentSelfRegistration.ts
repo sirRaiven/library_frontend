@@ -38,12 +38,6 @@ export interface RegistrationAccessDetails {
   };
 }
 
-export interface RegistrationPhotoPayload {
-  data: string;
-  mimeType: string;
-  fileName: string;
-}
-
 export interface PublicStudentRegistrationInput {
   student: {
     studentNo: string;
@@ -67,7 +61,6 @@ export interface PublicStudentRegistrationInput {
     password: string;
     confirmPassword: string;
   };
-  photo: RegistrationPhotoPayload;
   privacyNoticeAccepted: boolean;
   termsAccepted: boolean;
 }
@@ -231,21 +224,6 @@ export function useStudentSelfRegistration() {
     });
   }
 
-  async function fileToPhotoPayload(file: File): Promise<RegistrationPhotoPayload> {
-    const data = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result ?? ""));
-      reader.onerror = () => reject(new Error("The Student photo could not be read."));
-      reader.readAsDataURL(file);
-    });
-
-    return {
-      data,
-      mimeType: file.type || "image/jpeg",
-      fileName: file.name || "student-library-card-photo.jpg",
-    };
-  }
-
   async function validateAccess(): Promise<RegistrationAccessDetails> {
     const response = await publicFetch<{ data: RegistrationAccessDetails }>(
       "/api/public-student-registration/access",
@@ -373,7 +351,6 @@ export function useStudentSelfRegistration() {
 
   return {
     validateAccess,
-    fileToPhotoPayload,
     register,
     requestCredentialHelp,
     createAccessLink,
