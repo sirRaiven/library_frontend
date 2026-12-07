@@ -8,6 +8,7 @@ import type {
 } from "~/composables/useLibraryCirculation";
 import LiveBarcodeScanner from "~/components/librarian/visits/LiveBarcodeScanner.vue";
 import type { BarcodeScanResult } from "~/composables/useBarcodeScanResult";
+import { useScannerFocus } from "~/composables/useScannerFocus";
 
 definePageMeta({
   layout: "librarian",
@@ -95,6 +96,18 @@ const isLookingUpBookBarcode = ref(false);
 
 const remarks = ref("");
 const createErrors = ref<string[]>([]);
+const createScannerFocus = useScannerFocus({
+  target: () => "reservation-member-scanner",
+  active: () => isCreateOpen.value,
+  ready: () => !isSaving.value && !isLookingUpMember.value && !isLookingUpBookBarcode.value && !isSearchingBooks.value,
+  select: true,
+});
+const checkoutScannerFocus = useScannerFocus({
+  target: () => "reservation-checkout-scanner",
+  active: () => isCheckoutOpen.value,
+  ready: () => !isCheckingOut.value,
+  select: true,
+});
 
 function dateInputValue(date: Date): string {
   return date.toISOString().slice(0, 10);
@@ -323,6 +336,7 @@ async function lookupReservationMember() {
     return;
   }
 
+  const focusTicket = createScannerFocus.capture();
   isLookingUpMember.value = true;
 
   try {
@@ -368,6 +382,7 @@ async function lookupReservationMember() {
     });
   } finally {
     isLookingUpMember.value = false;
+    createScannerFocus.request(focusTicket, reservationMember.value?.canBorrow ? "reservation-book-search" : "reservation-member-scanner");
   }
 }
 
@@ -770,6 +785,7 @@ async function confirmReservedCheckout() {
     return;
   }
 
+  const focusTicket = checkoutScannerFocus.capture();
   isCheckingOut.value = true;
 
   try {
@@ -805,6 +821,7 @@ async function confirmReservedCheckout() {
     });
   } finally {
     isCheckingOut.value = false;
+    checkoutScannerFocus.request(focusTicket);
   }
 }
 
@@ -1131,6 +1148,7 @@ onMounted(() => {
             </label>
             <div class="flex flex-col gap-2 sm:flex-row">
               <UInput
+                id="reservation-checkout-scanner" data-library-scan-input aria-label="Physical book barcode"
                 v-model="checkoutCopyBarcode" :disabled="isCheckingOut"
                 placeholder="Scan or enter barcode"
                 icon="i-lucide-barcode"
@@ -1325,8 +1343,9 @@ onMounted(() => {
                 class="flex flex-col gap-3 sm:flex-row sm:items-stretch"
               >
                 <UInput
+                  id="reservation-member-scanner" data-library-scan-input aria-label="Member barcode"
                   v-model="memberBarcode"
-                  :disabled="isSaving"
+                  :disabled="isSaving || isLookingUpMember || isLookingUpBookBarcode || isSearchingBooks"
                   icon="i-lucide-id-card"
                   placeholder="Member barcode"
                   autocomplete="off"
@@ -1475,8 +1494,9 @@ onMounted(() => {
                 class="flex flex-col gap-3 sm:flex-row sm:items-stretch"
               >
                 <UInput
+                  id="reservation-book-search" data-library-scan-input aria-label="Search reservation book titles"
                   v-model="bookSearch"
-                  :disabled="isSaving"
+                  :disabled="isSaving || isLookingUpMember || isLookingUpBookBarcode || isSearchingBooks"
                   icon="i-lucide-search"
                   placeholder="Title, author or ISBN"
                   :loading="

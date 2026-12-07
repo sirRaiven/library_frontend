@@ -11,6 +11,7 @@ import type { TableColumn } from "@nuxt/ui";
 import StudentLibraryCard from "~/components/librarian/StudentLibraryCard.vue";
 import LiveBarcodeScanner from "~/components/librarian/visits/LiveBarcodeScanner.vue";
 import type { BarcodeScanResult } from "~/composables/useBarcodeScanResult";
+import { useScannerFocus } from "~/composables/useScannerFocus";
 
 definePageMeta({ layout: "librarian", title: "Library Cards" });
 
@@ -34,6 +35,12 @@ const replacementOpen = ref(false);
 const replacementSaving = ref(false);
 const replacementReason = ref("");
 const previewSide = ref<"front" | "back">("front");
+const scannerFocus = useScannerFocus({
+  target: () => "membership-scanner",
+  active: () => workspace.value === "work",
+  ready: () => !lookupLoading.value && !renewing.value && !replacementOpen.value && !replacementSaving.value,
+  select: true,
+});
 
 const memberships = ref<MembershipListItem[]>([]);
 const search = ref("");
@@ -112,7 +119,8 @@ function statusColor(value?: string | null) {
 }
 
 async function lookupCard() {
-  if (!barcode.value.trim()) return;
+  if (!barcode.value.trim() || lookupLoading.value || renewing.value || replacementOpen.value || replacementSaving.value) return;
+  const focusTicket = scannerFocus.capture();
   lookupLoading.value = true;
   try {
     const response = await members.lookupStudentCard(barcode.value);
@@ -126,6 +134,7 @@ async function lookupCard() {
     toast.add({ title: "Card not found", description: auth.getErrorMessage(error), color: "error", icon: "i-lucide-circle-alert" });
   } finally {
     lookupLoading.value = false;
+    scannerFocus.request(focusTicket);
   }
 }
 
@@ -171,6 +180,7 @@ async function renewMembership() {
     return;
   }
 
+  const focusTicket = scannerFocus.capture();
   renewing.value = true;
   try {
     const response = await members.renewMembership({
@@ -191,6 +201,7 @@ async function renewMembership() {
     toast.add({ title: "Renewal failed", description: auth.getErrorMessage(error), color: "error", icon: "i-lucide-circle-alert" });
   } finally {
     renewing.value = false;
+    scannerFocus.request(focusTicket);
   }
 }
 
@@ -234,6 +245,7 @@ function clearScanner() {
   previewSide.value = "front";
   canRenew.value = false;
   lookupReason.value = null;
+  scannerFocus.request();
 }
 
 let membershipRequest = 0;
@@ -299,7 +311,6 @@ watch(
 
 onMounted(async () => {
   if (workspace.value === "records") void loadMemberships();
-  else document.getElementById("membership-scanner")?.focus();
 
   const [settingsResult, termResult] = await Promise.allSettled([
     librarySettings.load(true),
@@ -380,6 +391,8 @@ onMounted(async () => {
                     autocomplete="off"
                     size="xl"
                     id="membership-scanner"
+                    data-library-scan-input
+                    :disabled="lookupLoading || renewing || replacementOpen || replacementSaving"
                     aria-label="Library card barcode or student number"
                     :loading="lookupLoading"
                     class="w-full md:min-w-52 md:flex-1"

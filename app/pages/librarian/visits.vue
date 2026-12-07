@@ -11,6 +11,7 @@ import type {
 } from "~/composables/useLibraryVisits";
 import LiveBarcodeScanner from "~/components/librarian/visits/LiveBarcodeScanner.vue";
 import type { BarcodeScanResult } from "~/composables/useBarcodeScanResult";
+import { useScannerFocus } from "~/composables/useScannerFocus";
 
 definePageMeta({
   layout: "librarian",
@@ -23,10 +24,6 @@ const visitsApi =
 const auth = useAuth();
 const toast = useToast();
 
-const scanInputWrapper =
-  ref<HTMLElement | null>(
-    null,
-  );
 const barcode = ref("");
 const scanning = ref(false);
 const loading = ref(false);
@@ -163,25 +160,15 @@ function studentRecordPath(visit: LibraryVisitRecord): string | null {
   return `/librarian/students/${encodeURIComponent(visit.memberDocumentId)}/record`;
 }
 
-function focusScanner() {
-  nextTick(() => {
-    if (workspace.value !== "work") return;
-    const input =
-      scanInputWrapper.value
-        ?.querySelector(
-          "input",
-        );
+const scannerFocus = useScannerFocus({
+  target: () => "visit-scanner",
+  active: () => workspace.value === "work",
+  ready: () => !scanning.value,
+  select: true,
+});
 
-    if (
-      !(input instanceof
-        HTMLInputElement)
-    ) {
-      return;
-    }
-
-    input.focus();
-    input.select();
-  });
+function focusScanner(ticket?: number) {
+  scannerFocus.request(ticket);
 }
 
 function formatTime(
@@ -287,6 +274,7 @@ async function loadVisits() {
 }
 
 async function recordTimeIn() {
+  if (scanning.value) return;
   const value =
     barcode.value.trim();
 
@@ -295,6 +283,7 @@ async function recordTimeIn() {
     return;
   }
 
+  const focusTicket = scannerFocus.capture();
   scanning.value = true;
 
   try {
@@ -346,7 +335,7 @@ async function recordTimeIn() {
     });
   } finally {
     scanning.value = false;
-    focusScanner();
+    focusScanner(focusTicket);
   }
 }
 
@@ -391,7 +380,6 @@ watch(workspace, (value) => {
 });
 onMounted(() => {
   if (workspace.value === "records") void loadVisits();
-  else focusScanner();
 });
 </script>
 
@@ -452,10 +440,11 @@ onMounted(() => {
               "
             >
               <div
-                ref="scanInputWrapper"
                 class="w-full"
               >
                 <UInput
+                  id="visit-scanner"
+                  data-library-scan-input
                   v-model="barcode"
                   aria-label="Student library card or faculty digital barcode"
                   icon="i-lucide-scan-barcode"

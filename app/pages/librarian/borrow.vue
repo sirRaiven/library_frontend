@@ -6,6 +6,7 @@ import type {
 } from "~/composables/useLibraryCirculation";
 import LiveBarcodeScanner from "~/components/librarian/visits/LiveBarcodeScanner.vue";
 import type { BarcodeScanResult } from "~/composables/useBarcodeScanResult";
+import { useScannerFocus } from "~/composables/useScannerFocus";
 
 definePageMeta({
   layout: "librarian",
@@ -85,19 +86,14 @@ const canConfirm = computed(
     !isConfirming.value,
 );
 
-function focusScanner() {
-  if (!import.meta.client) {
-    return;
-  }
+const scannerFocus = useScannerFocus({
+  target: () => "borrow-scanner",
+  active: () => workspace.value === "work",
+  ready: () => !isScanning.value && !isConfirming.value,
+});
 
-  nextTick(() => {
-    if (workspace.value !== "work") return;
-    document
-      .querySelector<HTMLInputElement>(
-        "#borrow-scanner",
-      )
-      ?.focus();
-  });
+function focusScanner(ticket?: number) {
+  scannerFocus.request(ticket);
 }
 
 async function scanMember(code: string) {
@@ -221,10 +217,11 @@ async function handleScan() {
     .trim()
     .toUpperCase();
 
-  if (!code || isScanning.value) {
+  if (!code || isScanning.value || isConfirming.value) {
     return;
   }
 
+  const focusTicket = scannerFocus.capture();
   isScanning.value = true;
 
   try {
@@ -246,7 +243,7 @@ async function handleScan() {
   } finally {
     scannerInput.value = "";
     isScanning.value = false;
-    focusScanner();
+    focusScanner(focusTicket);
   }
 }
 
@@ -258,13 +255,13 @@ function removeCopy(documentId: string) {
   focusScanner();
 }
 
-function clearTransaction() {
+function clearTransaction(restoreFocus = true) {
   member.value = null;
   copies.value = [];
   remarks.value = "";
   dueDate.value = defaultDueDate();
   scannerInput.value = "";
-  focusScanner();
+  if (restoreFocus) focusScanner();
 }
 
 async function confirmBorrowing() {
@@ -272,6 +269,7 @@ async function confirmBorrowing() {
     return;
   }
 
+  const focusTicket = scannerFocus.capture();
   isConfirming.value = true;
 
   try {
@@ -306,7 +304,7 @@ async function confirmBorrowing() {
       icon: "i-lucide-circle-check-big",
     });
 
-    clearTransaction();
+    clearTransaction(false);
   } catch (error) {
     toast.add({
       title: "Borrowing failed",
@@ -317,13 +315,10 @@ async function confirmBorrowing() {
     });
   } finally {
     isConfirming.value = false;
-    focusScanner();
+    focusScanner(focusTicket);
   }
 }
 
-onMounted(() => {
-  focusScanner();
-});
 </script>
 
 <template>
@@ -379,6 +374,8 @@ onMounted(() => {
             >
               <UInput
                 id="borrow-scanner"
+                data-library-scan-input
+                :disabled="isScanning || isConfirming"
                 v-model="scannerInput"
                 :placeholder="scannerPlaceholder"
                 icon="i-lucide-barcode"
@@ -478,7 +475,7 @@ onMounted(() => {
                         color="neutral"
                         variant="ghost"
                         size="sm"
-                        @click="clearTransaction"
+                        @click="clearTransaction()"
                       />
                     </div>
                   </div>
@@ -786,7 +783,7 @@ onMounted(() => {
                       color="neutral"
                       variant="ghost"
                       :disabled="isConfirming"
-                      @click="clearTransaction"
+                      @click="clearTransaction()"
                     />
 
                     <UButton

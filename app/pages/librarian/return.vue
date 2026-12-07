@@ -8,6 +8,7 @@ import type {
 } from "~/composables/useLibraryCirculation";
 import LiveBarcodeScanner from "~/components/librarian/visits/LiveBarcodeScanner.vue";
 import type { BarcodeScanResult } from "~/composables/useBarcodeScanResult";
+import { useScannerFocus } from "~/composables/useScannerFocus";
 
 definePageMeta({
   layout: "librarian",
@@ -131,34 +132,19 @@ const canProcess = computed(
     ),
 );
 
-function focusMemberScanner() {
-  if (!import.meta.client) {
-    return;
-  }
+const scannerFocus = useScannerFocus({
+  target: () => memberReturns.value?.totalActive ? "book-return-scanner" : "member-return-scanner",
+  active: () => workspace.value === "work",
+  ready: () => !isScanning.value && !isVerifyingBook.value && !isProcessing.value,
+  select: true,
+});
 
-  nextTick(() => {
-    if (workspace.value !== "work") return;
-    document
-      .querySelector<HTMLInputElement>(
-        "#member-return-scanner",
-      )
-      ?.focus();
-  });
+function focusMemberScanner(ticket?: number) {
+  scannerFocus.request(ticket, "member-return-scanner");
 }
 
-function focusBookScanner() {
-  if (!import.meta.client) {
-    return;
-  }
-
-  nextTick(() => {
-    if (workspace.value !== "work") return;
-    document
-      .querySelector<HTMLInputElement>(
-        "#book-return-scanner",
-      )
-      ?.focus();
-  });
+function focusBookScanner(ticket?: number) {
+  scannerFocus.request(ticket, "book-return-scanner");
 }
 
 function resetWorkflow() {
@@ -309,12 +295,6 @@ async function loadMemberReturns(
 
   bookScannerInput.value = "";
 
-  if (
-    memberReturns.value.totalActive >
-    0
-  ) {
-    focusBookScanner();
-  }
 
   if (options.showToast !== false) {
     toast.add({
@@ -383,11 +363,12 @@ async function handleScan() {
 
   if (
     !barcode ||
-    isScanning.value
+    isScanning.value || isProcessing.value || isVerifyingBook.value
   ) {
     return;
   }
 
+  const focusTicket = scannerFocus.capture();
   isScanning.value = true;
 
   try {
@@ -417,9 +398,9 @@ async function handleScan() {
     if (
       memberReturns.value?.totalActive
     ) {
-      focusBookScanner();
+      focusBookScanner(focusTicket);
     } else {
-      focusMemberScanner();
+      focusMemberScanner(focusTicket);
     }
   }
 }
@@ -454,11 +435,12 @@ async function handleBookScan() {
   if (
     !memberReturns.value ||
     !scannedBarcode ||
-    isVerifyingBook.value
+    isVerifyingBook.value || isScanning.value || isProcessing.value
   ) {
     return;
   }
 
+  const focusTicket = scannerFocus.capture();
   isVerifyingBook.value = true;
 
   try {
@@ -518,7 +500,7 @@ async function handleBookScan() {
     bookScannerInput.value = "";
     isVerifyingBook.value =
       false;
-    focusBookScanner();
+    focusBookScanner(focusTicket);
   }
 }
 
@@ -618,6 +600,7 @@ async function processSelectedReturns() {
         }),
       );
 
+  const focusTicket = scannerFocus.capture();
   isProcessing.value = true;
 
   try {
@@ -702,11 +685,11 @@ async function processSelectedReturns() {
       false;
 
     if (
-      memberReturns.value
+      memberReturns.value?.totalActive
     ) {
-      focusBookScanner();
+      focusBookScanner(focusTicket);
     } else {
-      focusMemberScanner();
+      focusMemberScanner(focusTicket);
     }
   }
 }
@@ -748,7 +731,6 @@ function formatCurrency(
 }
 
 onMounted(() => {
-  focusMemberScanner();
   void librarySettings.load(true);
 });
 </script>
@@ -806,6 +788,8 @@ onMounted(() => {
             >
               <UInput
                 id="member-return-scanner"
+                data-library-scan-input
+                :disabled="isScanning || isVerifyingBook || isProcessing"
                 v-model="scannerInput"
                 icon="i-lucide-scan-barcode"
                 placeholder="Scan LC-2026-000001 or faculty digital barcode"
@@ -1188,6 +1172,9 @@ onMounted(() => {
                   >
                     <UInput
                       id="book-return-scanner"
+                      data-library-scan-input
+                      aria-label="Physical book barcode for return"
+                      :disabled="isScanning || isVerifyingBook || isProcessing"
                       v-model="
                         bookScannerInput
                       "
