@@ -1,3 +1,4 @@
+import { resolveStudentRecordPhotoUrl } from "~/utils/student-record-photo";
 import type { LibraryCardStatus } from "~/constants/studentPrograms";
 
 export type StudentStatus =
@@ -325,9 +326,7 @@ export function useLibraryMembers() {
   ): StudentMember {
     return {
       ...student,
-      photoUrl: resolveMediaUrl(
-        student.photoUrl,
-      ),
+      photoUrl: resolveStudentRecordPhotoUrl(student.photoUrl, strapiBaseUrl()),
     };
   }
 

@@ -1893,14 +1893,14 @@ onBeforeUnmount(() => {
                 :subtitle="`${student.studentNo} · ${student.course}`"
               >
                 <template #status>
-                  <AppStatusBadge :label="student.membership?.status || student.status" :tone="student.membership?.status === 'Active' ? 'success' : student.membership?.status === 'Suspended' ? 'warning' : student.status === 'Active' ? 'neutral' : 'warning'" />
+                  <span class="inline-flex flex-wrap items-center gap-1 text-xs text-muted">Profile <AppStatusBadge :label="student.status" :tone="student.status === 'Active' ? 'success' : 'warning'" /></span>
                 </template>
                 <template #meta>
                   <span>{{ student.educationalLevel }} · {{ yearGradeLabel(student.educationalLevel, student.yearLevel) }}</span>
                   <span>Card {{ student.libraryCardNo }}</span>
                   <span class="flex flex-wrap items-center gap-1.5">Card status: <UBadge :color="cardStatusColor(student.libraryCardStatus)" variant="soft">{{ student.libraryCardStatus }}</UBadge></span>
-                  <span v-if="student.membership">Valid until {{ student.membership.expiryDate }}</span>
-                  <span v-else>No active membership</span>
+                  <span v-if="student.membership" class="flex flex-wrap items-center gap-1.5">Membership: <UBadge :color="membershipColor(student.membership.status)" variant="soft">{{ student.membership.status }}</UBadge><span>Until {{ student.membership.expiryDate }}</span></span>
+                  <span v-else>No membership record</span>
                 </template>
                 <template #actions>
                   <UCheckbox :model-value="isStudentSelected(student)" :aria-label="`Select ${student.fullName} for printing`" @update:model-value="setStudentSelected(student, Boolean($event))" />
@@ -1927,26 +1927,23 @@ onBeforeUnmount(() => {
                       </template>
 
                       <template #student-cell="{ row }">
-                        <div class="flex items-center gap-3">
-                          <UAvatar :src="row.original.photoUrl ?? undefined" :alt="row.original.fullName" size="md" />
-                          <div class="min-w-0">
-                            <p class="truncate font-semibold text-highlighted">{{ row.original.fullName }}</p>
-                            <p class="truncate text-xs text-muted">
-                              {{ row.original.studentNo }}
-                              •
-                              {{ row.original.educationalLevel }}
-                              •
-                              {{
-                                yearGradeLabel(
-                                  row.original.educationalLevel,
-                                  row.original.yearLevel,
-                                )
-                              }}
-                            </p>
-                            <p class="truncate text-xs text-muted">
-                              {{ row.original.course }}
-                            </p>
-                          </div>
+                        <div class="min-w-0">
+                          <p class="break-words font-semibold text-highlighted">{{ row.original.fullName }}</p>
+                          <p class="truncate text-xs text-muted">
+                            {{ row.original.studentNo }}
+                            •
+                            {{ row.original.educationalLevel }}
+                            •
+                            {{
+                              yearGradeLabel(
+                                row.original.educationalLevel,
+                                row.original.yearLevel,
+                              )
+                            }}
+                          </p>
+                          <p class="break-words text-xs text-muted">
+                            {{ row.original.course }}
+                          </p>
                         </div>
                       </template>
                       <template #card-cell="{ row }">
@@ -2679,14 +2676,13 @@ onBeforeUnmount(() => {
       <template #body>
         <div v-if="detailStudent" class="space-y-5">
           <div class="flex items-center gap-3">
-            <UAvatar :src="detailStudent.photoUrl || undefined" :alt="detailStudent.fullName" size="xl" />
-            <div class="min-w-0"><h3 class="break-words text-lg font-semibold text-highlighted">{{ detailStudent.fullName }}</h3><p class="text-sm text-muted">{{ detailStudent.studentNo }} · {{ detailStudent.course }}</p></div>
+            <div class="min-w-0"><h3 class="break-words text-lg font-semibold text-highlighted">{{ detailStudent.fullName }}</h3><p class="text-sm text-muted">{{ detailStudent.studentNo }}</p></div>
             <UBadge class="ml-auto" :color="detailStudent.status === 'Active' ? 'success' : 'warning'" variant="soft">{{ detailStudent.status }}</UBadge>
           </div>
           <section class="rounded-lg border border-default p-4 space-y-3">
             <h4 class="font-semibold text-highlighted">Personal and school information</h4>
             <dl class="grid gap-3 text-sm sm:grid-cols-2">
-              <div v-for="entry in [{label:'Educational level',value:detailStudent.educationalLevel},{label:'Course / program',value:detailStudent.course},{label:'Year / grade',value:detailStudent.yearLevel},{label:'Section',value:detailStudent.section},{label:'Email',value:detailStudent.email},{label:'Contact number',value:detailStudent.contactNo},{label:'Address',value:detailStudent.address},{label:'Sex',value:detailStudent.sex}]" :key="entry.label" class="min-w-0"><dt class="text-muted">{{ entry.label }}</dt><dd class="break-words text-highlighted">{{ entry.value || '—' }}</dd></div>
+              <div v-for="entry in [{label:'Educational level',value:detailStudent.educationalLevel},{label:'Course / program',value:detailStudent.course},{label:'Year / grade',value:yearGradeLabel(detailStudent.educationalLevel, detailStudent.yearLevel)},{label:'Section',value:detailStudent.section},{label:'Email',value:detailStudent.email},{label:'Contact number',value:detailStudent.contactNo},{label:'Address',value:detailStudent.address},{label:'Sex',value:detailStudent.sex}]" :key="entry.label" class="min-w-0"><dt class="text-muted">{{ entry.label }}</dt><dd class="break-words text-highlighted">{{ entry.value || '—' }}</dd></div>
             </dl>
           </section>
           <section class="rounded-lg border border-default p-4 space-y-3">

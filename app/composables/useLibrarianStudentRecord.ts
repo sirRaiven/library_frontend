@@ -1,3 +1,5 @@
+import { resolveStudentRecordPhotoUrl } from "~/utils/student-record-photo";
+
 export type StudentRecordCategory =
   | "all"
   | "borrowing"
@@ -132,22 +134,6 @@ export function useLibrarianStudentRecord() {
   const auth = useAuth();
   const config = useRuntimeConfig();
 
-  function resolveMediaUrl(value?: string | null): string | null {
-    const url = value?.trim();
-    if (!url) return null;
-
-    if (
-      /^https?:\/\//i.test(url) ||
-      url.startsWith("data:") ||
-      url.startsWith("blob:")
-    ) {
-      return url;
-    }
-
-    const base = String(config.public.strapiUrl ?? "").replace(/\/+$/, "");
-    return `${base}/${url.replace(/^\/+/, "")}`;
-  }
-
   async function load(
     identifier: string,
     query: LibrarianStudentRecordQuery = {},
@@ -171,8 +157,9 @@ export function useLibrarianStudentRecord() {
       },
     );
 
-    response.data.student.photoUrl = resolveMediaUrl(
+    response.data.student.photoUrl = resolveStudentRecordPhotoUrl(
       response.data.student.photoUrl,
+      String(config.public.strapiUrl ?? ""),
     );
 
     return response;

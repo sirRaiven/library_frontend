@@ -75,6 +75,20 @@ const renewal = reactive({
 
 const activeTerm = computed(() => termManager.term.value);
 const termIsOpen = computed(() => activeTerm.value.status === "Open");
+const needsEnrollment = computed(() => activeTerm.value.requireEnrollmentVerification);
+const termReady = ref(false);
+const termLoading = ref(false);
+const operationBusy = computed(() => lookupLoading.value || renewing.value || replacementOpen.value || replacementSaving.value);
+const alreadyCurrent = computed(() => {
+  const membership = scannedStudent.value?.membership;
+  return membership?.status === "Active" && membership.academicYear === activeTerm.value.academicYear && membership.semester === activeTerm.value.semester;
+});
+function resetRenewalFields() {
+  renewal.enrollmentVerified = false;
+  renewal.enrollmentReference = "";
+  renewal.remarks = "";
+}
+
 
 function syncRenewalTerm() {
   const selectedTerm = activeTerm.value.academicTerm
@@ -122,6 +136,10 @@ async function lookupCard() {
   if (!barcode.value.trim() || lookupLoading.value || renewing.value || replacementOpen.value || replacementSaving.value) return;
   const focusTicket = scannerFocus.capture();
   lookupLoading.value = true;
+  resetRenewalFields();
+  scannedStudent.value = null;
+  canRenew.value = false;
+  lookupReason.value = null;
   try {
     const response = await members.lookupStudentCard(barcode.value);
     scannedStudent.value = response.data.student;
@@ -156,8 +174,8 @@ async function handleCameraBarcodeDetected(
 }
 
 async function renewMembership() {
-  if (!scannedStudent.value) return;
-  if (!termIsOpen.value) {
+  if (!scannedStudent.value || operationBusy.value || !canRenew.value || alreadyCurrent.value) return;
+  if (!termReady.value || !termIsOpen.value) {
     toast.add({
       title: "Membership renewal is closed",
       description: "Open the academic term before renewing Student memberships.",
@@ -168,7 +186,7 @@ async function renewMembership() {
   }
   syncRenewalTerm();
   if (
-    librarySettings.settings.value.membership.requireEnrollmentVerification &&
+    needsEnrollment.value &&
     !renewal.enrollmentVerified
   ) {
     toast.add({
@@ -194,9 +212,7 @@ async function renewMembership() {
       color: "success",
       icon: "i-lucide-circle-check",
     });
-    renewal.enrollmentVerified = false;
-    renewal.enrollmentReference = "";
-    renewal.remarks = "";
+    resetRenewalFields();
   } catch (error) {
     toast.add({ title: "Renewal failed", description: auth.getErrorMessage(error), color: "error", icon: "i-lucide-circle-alert" });
   } finally {
@@ -206,13 +222,13 @@ async function renewMembership() {
 }
 
 function openReplacementCharge() {
-  if (!scannedStudent.value) return;
+  if (!scannedStudent.value || operationBusy.value) return;
   replacementReason.value = "Lost Library Card replacement";
   replacementOpen.value = true;
 }
 
 async function createReplacementCharge() {
-  if (!scannedStudent.value || !replacementReason.value.trim()) return;
+  if (!scannedStudent.value || replacementSaving.value || !replacementReason.value.trim()) return;
   replacementSaving.value = true;
   try {
     const response = await fines.createCardReplacement(
@@ -240,6 +256,8 @@ async function createReplacementCharge() {
 }
 
 function clearScanner() {
+  if (operationBusy.value) return;
+  resetRenewalFields();
   barcode.value = "";
   scannedStudent.value = null;
   previewSide.value = "front";
@@ -309,9 +327,10 @@ watch(
   },
 );
 
-onMounted(async () => {
-  if (workspace.value === "records") void loadMemberships();
-
+async function loadRenewalContext() {
+  if (termLoading.value) return;
+  termLoading.value = true;
+  termReady.value = false;
   const [settingsResult, termResult] = await Promise.allSettled([
     librarySettings.load(true),
     termManager.load(true),
@@ -325,10 +344,15 @@ onMounted(async () => {
     });
   }
 
+  termReady.value = termResult.status === "fulfilled";
+  termLoading.value = false;
   syncRenewalTerm();
-  renewal.enrollmentVerified =
-    !librarySettings.settings.value.membership.requireEnrollmentVerification;
+  resetRenewalFields();
+}
 
+onMounted(async () => {
+  if (workspace.value === "records") void loadMemberships();
+  await loadRenewalContext();
   if (typeof route.query.barcode === "string") {
     barcode.value = route.query.barcode.trim();
     await lookupCard();
@@ -342,7 +366,7 @@ onMounted(async () => {
       <LibrarianPageHeader
         eyebrow="Membership & Cards"
         title="Membership Renewal"
-        description="Scan a Student Library Card, verify enrollment, and renew membership using the current academic term."
+        description="Scan a card to check or renew student membership."
         icon="i-lucide-id-card"
       >
         <template #actions>
@@ -363,242 +387,108 @@ onMounted(async () => {
 
       <LibrarianWorkspaceTabs v-model="workspace" work-label="Renew Membership" records-label="Membership History">
         <template #work>
-          <div class="sncbt-workflow-layout grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_19rem]">
+          <div class="space-y-4">
             <UCard class="sncbt-scanner-station">
-              <template #header>
-                <div class="flex items-center gap-3">
-                  <div class="flex size-10 items-center justify-center rounded-xl bg-success/10 text-success">
-                    <UIcon name="i-lucide-scan-barcode" class="size-5" />
-                  </div>
-                  <div>
-                    <h2 class="font-semibold text-highlighted">Scan Library Card</h2>
-                    <p class="text-sm text-muted">Barcode scanners can submit by pressing Enter.</p>
-                  </div>
-                </div>
-              </template>
-
-              <form
-                class="space-y-3"
-                @submit.prevent="lookupCard"
-              >
-                <div
-                  class="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-stretch"
-                >
+              <form class="space-y-2" @submit.prevent="lookupCard">
+                <label for="membership-scanner" class="block text-sm font-semibold text-highlighted">Scan library card</label>
+                <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
                   <UInput
-                    v-model="barcode"
-                    icon="i-lucide-scan-barcode"
-                    placeholder="Scan barcode, card number, or student number"
-                    autocomplete="off"
-                    size="xl"
                     id="membership-scanner"
+                    v-model="barcode"
                     data-library-scan-input
-                    :disabled="lookupLoading || renewing || replacementOpen || replacementSaving"
-                    aria-label="Library card barcode or student number"
+                    icon="i-lucide-scan-barcode"
+                    placeholder="Barcode or student number"
+                    autocomplete="off"
+                    size="lg"
+                    :disabled="operationBusy"
                     :loading="lookupLoading"
-                    class="w-full md:min-w-52 md:flex-1"
+                    class="w-full sm:min-w-48 sm:flex-1"
                   >
-                    <template #trailing>
-                      <UKbd>Enter</UKbd>
-                    </template>
+                    <template #trailing><UKbd>Enter</UKbd></template>
                   </UInput>
-
                   <LiveBarcodeScanner
-                    :disabled="lookupLoading || renewing"
+                    :disabled="operationBusy"
                     title="Scan Student Library Card"
                     button-label="Use Camera"
-                    ready-description="Place the complete permanent Library Card barcode inside the guide."
+                    ready-description="Place the barcode inside the guide."
                     processing-label="Finding student"
-                    processing-description="Please wait while the student and membership record are being checked."
+                    processing-description="Checking membership."
                     storage-key="sncbt-membership-renewal-camera"
                     :duplicate-cooldown-ms="60000"
                     :detection-hold-ms="900"
                     @detected="handleCameraBarcodeDetected"
                   />
-
-                  <UButton
-                    type="submit"
-                    label="Find Student"
-                    icon="i-lucide-search"
-                    color="primary"
-                    size="xl"
-                    :loading="lookupLoading"
-                    :disabled="!barcode.trim() || lookupLoading"
-                    class="shrink-0"
-                  />
+                  <UButton type="submit" label="Find student" icon="i-lucide-search" size="lg" :loading="lookupLoading" :disabled="!barcode.trim() || operationBusy" />
                 </div>
-
-                <p class="text-xs text-muted">
-                  Use a physical barcode scanner, the camera scanner, or type the student number manually.
-                </p>
               </form>
+            </UCard>
 
-              <div
-                v-if="scannedStudent"
-                class="mt-6 grid gap-6 lg:grid-cols-2"
-              >
-                <div class="min-w-0 space-y-3">
-                  <div
-                    class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
-                  >
-                    <div>
-                      <h3 class="font-semibold text-highlighted">
-                        Library Card Preview
-                      </h3>
-                      <p class="mt-1 text-sm text-muted">
-                        Preview one full side at a time. The card is scaled
-                        proportionally without clipping its content, and the Back
-                        side renders the permanent library-card barcode.
-                      </p>
-                    </div>
-
-                    <div
-                      class="inline-flex w-full rounded-xl border border-default bg-elevated p-1 sm:w-auto"
-                      role="group"
-                      aria-label="Choose library card side"
-                    >
-                      <UButton
-                        label="Front"
-                        icon="i-lucide-contact"
-                        size="sm"
-                        class="flex-1 sm:flex-none"
-                        :color="previewSide === 'front' ? 'primary' : 'neutral'"
-                        :variant="previewSide === 'front' ? 'solid' : 'ghost'"
-                        :aria-pressed="previewSide === 'front'"
-                        @click="() => { previewSide = 'front' }"
-                      />
-
-                      <UButton
-                        label="Back"
-                        icon="i-lucide-scan-barcode"
-                        size="sm"
-                        class="flex-1 sm:flex-none"
-                        :color="previewSide === 'back' ? 'primary' : 'neutral'"
-                        :variant="previewSide === 'back' ? 'solid' : 'ghost'"
-                        :aria-pressed="previewSide === 'back'"
-                        @click="() => { previewSide = 'back' }"
-                      />
+            <div v-if="scannedStudent" class="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+              <UCard class="min-w-0">
+                <template #header>
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 class="font-semibold text-highlighted">Library card</h2>
+                    <div class="inline-flex gap-1" role="group" aria-label="Library card side">
+                      <UButton label="Front" size="sm" :color="previewSide === 'front' ? 'primary' : 'neutral'" :variant="previewSide === 'front' ? 'solid' : 'outline'" :aria-pressed="previewSide === 'front'" @click="previewSide = 'front'" />
+                      <UButton label="Back" size="sm" :color="previewSide === 'back' ? 'primary' : 'neutral'" :variant="previewSide === 'back' ? 'solid' : 'outline'" :aria-pressed="previewSide === 'back'" @click="previewSide = 'back'" />
                     </div>
                   </div>
-
-                  <div
-                    class="rounded-2xl border border-default bg-elevated/30 p-3 sm:p-5"
-                  >
-                    <StudentLibraryCard
-                      :student="scannedStudent"
-                      :membership="scannedStudent.membership"
-                      :show-actions="false"
-                      :display-side="previewSide"
-                      fit-preview
-                    />
-                  </div>
-
-                  <UAlert
-                    color="info"
-                    variant="soft"
-                    icon="i-lucide-scan-barcode"
-                    title="Permanent barcode"
-                    :description="`Barcode value: ${scannedStudent.barcode}. Membership validity and renewal are verified in the system instead of being printed on the card.`"
-                  />
+                </template>
+                <div class="mx-auto w-full min-w-0 max-w-[34rem]">
+                  <StudentLibraryCard :student="scannedStudent" :membership="scannedStudent.membership" :show-actions="false" :display-side="previewSide" fit-preview />
                 </div>
-
-                <div
-                  class="min-w-0 space-y-4 rounded-2xl border border-default bg-elevated/20 p-4 sm:p-5"
-                >
-                  <div class="rounded-2xl border border-default bg-elevated/50 p-4">
-                    <div class="flex items-start justify-between gap-3">
-                      <div>
-                        <p class="font-semibold text-highlighted">{{ scannedStudent.fullName }}</p>
-                        <p class="mt-1 text-sm text-muted">{{ scannedStudent.studentNo }} • {{ scannedStudent.course }}</p>
-                      </div>
-                      <UBadge :color="statusColor(scannedStudent.membership?.status)" variant="soft">{{ scannedStudent.membership?.status ?? "Expired" }}</UBadge>
-                    </div>
+                <template #footer>
+                  <div class="flex flex-wrap gap-2">
+                    <UButton label="Scan another" icon="i-lucide-scan-line" color="neutral" variant="outline" :disabled="operationBusy" @click="clearScanner" />
+                    <UButton label="Replace lost card" icon="i-lucide-credit-card" color="neutral" variant="ghost" :disabled="operationBusy" @click="openReplacementCharge" />
                   </div>
+                </template>
+              </UCard>
 
+              <UCard class="min-w-0">
+                <template #header>
+                  <div class="flex flex-wrap items-start justify-between gap-2">
+                    <div class="min-w-0">
+                      <h2 class="break-words font-semibold text-highlighted">{{ scannedStudent.fullName }}</h2>
+                      <p class="mt-1 text-sm text-muted">{{ scannedStudent.studentNo }}</p>
+                    </div>
+                    <UBadge :color="scannedStudent.membership ? statusColor(scannedStudent.membership.status) : 'neutral'" variant="soft">{{ scannedStudent.membership?.status ?? 'No membership' }}</UBadge>
+                  </div>
+                </template>
+                <div class="space-y-4">
+                  <dl v-if="termReady" class="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
+                    <div class="min-w-0"><dt class="text-muted">Academic term</dt><dd class="mt-1 font-medium text-highlighted">{{ activeTerm.semester }} · {{ activeTerm.academicYear }}</dd></div>
+                    <div><dt class="text-muted">Renewal validity</dt><dd class="mt-1 font-medium text-highlighted">{{ activeTerm.validFrom }} to {{ activeTerm.validUntil }}</dd></div>
+                    <div v-if="scannedStudent.membership"><dt class="text-muted">Current membership expires</dt><dd class="mt-1 font-medium text-highlighted">{{ scannedStudent.membership.expiryDate }}</dd></div>
+                  </dl>
                   <UAlert v-if="!canRenew" color="error" variant="soft" icon="i-lucide-circle-alert" title="Renewal unavailable" :description="lookupReason ?? 'This student cannot be renewed.'" />
-
-                  <div class="rounded-2xl border border-primary/25 bg-primary/5 p-4">
-                    <div class="flex items-start justify-between gap-3">
-                      <div>
-                        <p class="font-semibold text-highlighted">Active Academic Term</p>
-                        <p class="mt-1 text-xs text-muted">Renewal dates are controlled from Academic Term and Membership Validity.</p>
-                      </div>
-                      <UBadge :color="termIsOpen ? 'success' : 'warning'" variant="soft">
-                        {{ activeTerm.status }}
-                      </UBadge>
-                    </div>
-                    <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                      <div><p class="text-xs uppercase text-muted">Academic Year</p><p class="mt-1 font-semibold">{{ activeTerm.academicYear }}</p></div>
-                      <div><p class="text-xs uppercase text-muted">Semester</p><p class="mt-1 font-semibold">{{ activeTerm.semester }}</p></div>
-                      <div><p class="text-xs uppercase text-muted">Valid From</p><p class="mt-1 font-semibold">{{ activeTerm.validFrom }}</p></div>
-                      <div><p class="text-xs uppercase text-muted">Valid Until</p><p class="mt-1 font-semibold">{{ activeTerm.validUntil }}</p></div>
-                    </div>
+                  <div v-else-if="!termReady" class="flex flex-wrap items-center gap-2 text-sm text-muted" role="status">
+                    <span>{{ termLoading ? "Loading academic term…" : "Academic term could not be loaded." }}</span>
+                    <UButton v-if="!termLoading" label="Retry" size="sm" color="neutral" variant="outline" @click="loadRenewalContext" />
                   </div>
-
-                  <UAlert
-                    v-if="!termIsOpen"
-                    color="warning"
-                    variant="soft"
-                    icon="i-lucide-calendar-x-2"
-                    title="Membership renewal is closed"
-                    description="Open the academic term before renewing a Student membership."
-                  />
-
-                  <div class="grid gap-4 md:grid-cols-2">
-                    <UFormField
-                      label="Enrollment Reference"
-                      hint="Optional"
-                      description="Reference number or document identifier when available."
-                      class="sm:col-span-2"
-                    >
-                      <UInput
-                        v-model="renewal.enrollmentReference"
-                        placeholder="Leave blank when not applicable"
-                        class="w-full"
-                      />
+                  <UAlert v-else-if="!termIsOpen" color="warning" variant="soft" icon="i-lucide-calendar-x-2" title="Renewal is closed" description="Open the academic term to renew memberships." />
+                  <div v-else-if="alreadyCurrent" class="space-y-2 border-t border-default pt-3" role="status">
+                    <p class="flex items-center gap-2 text-sm font-medium text-success"><UIcon name="i-lucide-check-circle" class="size-4" /> Already active for this term</p>
+                    <p v-if="needsEnrollment && !scannedStudent.membership?.enrollmentVerified" class="text-sm text-muted">Enrollment still needs verification in the student details.</p>
+                    <UButton :to="{ path: '/librarian/students', query: { studentNo: scannedStudent.studentNo } }" label="View student" color="neutral" variant="outline" size="sm" />
+                  </div>
+                  <form v-else class="space-y-3 border-t border-default pt-3" @submit.prevent="renewMembership">
+                    <UCheckbox v-if="needsEnrollment" v-model="renewal.enrollmentVerified" :disabled="operationBusy" label="I verified the student's current enrollment document." />
+                    <UFormField label="Enrollment reference" hint="Optional">
+                      <UInput v-model="renewal.enrollmentReference" :disabled="operationBusy" class="w-full" />
                     </UFormField>
-
-                    <UFormField
-                      label="Remarks"
-                      hint="Optional"
-                      class="sm:col-span-2"
-                    >
-                      <UTextarea
-                        v-model="renewal.remarks"
-                        :rows="2"
-                        placeholder="Additional renewal notes"
-                        class="w-full"
-                      />
+                    <UFormField label="Remarks" hint="Optional">
+                      <UTextarea v-model="renewal.remarks" :disabled="operationBusy" :rows="2" class="w-full" />
                     </UFormField>
-                  </div>
-
-                  <div class="rounded-xl border border-default bg-default p-4">
-                    <UCheckbox v-if="librarySettings.settings.value.membership.requireEnrollmentVerification" v-model="renewal.enrollmentVerified" label="The student submitted a copy of enrollment for the selected semester." />
-                  </div>
-
-                  <div class="grid gap-3 sm:grid-cols-3">
-                    <UButton label="Scan Another" icon="i-lucide-scan-line" color="neutral" variant="outline" block @click="clearScanner" />
-                    <UButton label="Lost Card / Replace" icon="i-lucide-credit-card" color="warning" variant="outline" block @click="openReplacementCharge" />
-                    <UButton label="Renew Membership" icon="i-lucide-rotate-cw" color="primary" block :disabled="!termIsOpen || !canRenew || (librarySettings.settings.value.membership.requireEnrollmentVerification && !renewal.enrollmentVerified)" :loading="renewing" @click="renewMembership" />
-                  </div>
+                    <div class="flex justify-end">
+                      <UButton type="submit" label="Renew membership" icon="i-lucide-rotate-cw" :loading="renewing" :disabled="operationBusy || !termReady || !termIsOpen || !canRenew || (needsEnrollment && !renewal.enrollmentVerified)" />
+                    </div>
+                  </form>
                 </div>
-              </div>
-            </UCard>
-
-            <UCard>
-              <template #header><h2 class="font-semibold text-highlighted">Renewal Checklist</h2></template>
-              <ol class="list-decimal space-y-2 pl-4">
-                <li v-for="step in [
-                  'Receive the student library card.',
-                  'Verify the new-semester enrollment copy.',
-                  'Scan the permanent barcode.',
-                  'Confirm the academic term and validity date.',
-                  'Complete renewal and return the card.'
-                ]" :key="step" class="pl-1 text-sm text-muted">{{ step }}</li>
-              </ol>
-              <template #footer>
-                <UAlert color="info" variant="soft" icon="i-lucide-info" title="Faculty are excluded" description="Faculty use the digital library barcode and do not require semester membership renewal." />
-              </template>
-            </UCard>
+              </UCard>
+            </div>
+            <p v-else-if="lookupLoading" role="status" class="text-sm text-muted">Finding student…</p>
+            <p v-else class="text-sm text-muted">Scan a library card to view the student's membership.</p>
           </div>
         </template>
 
@@ -724,7 +614,7 @@ onMounted(async () => {
     </div>
 
 
-    <UModal v-model:open="replacementOpen" :ui="{ content: 'sm:max-w-lg' }">
+    <UModal v-model:open="replacementOpen" :dismissible="!replacementSaving" :ui="{ content: 'sm:max-w-lg' }">
       <template #content>
         <div class="space-y-5 bg-default p-6">
           <div>
@@ -742,8 +632,8 @@ onMounted(async () => {
             <UTextarea v-model="replacementReason" :rows="3" placeholder="Example: Lost Library Card" />
           </UFormField>
           <div class="flex justify-end gap-2">
-            <UButton label="Cancel" color="neutral" variant="ghost" @click="() => { replacementOpen = false; }" />
-            <UButton label="Create Replacement Charge" icon="i-lucide-receipt-text" color="warning" :loading="replacementSaving" :disabled="!replacementReason.trim()" @click="createReplacementCharge" />
+            <UButton label="Cancel" color="neutral" variant="ghost" :disabled="replacementSaving" @click="() => { replacementOpen = false; }" />
+            <UButton label="Create Replacement Charge" icon="i-lucide-receipt-text" color="warning" :loading="replacementSaving" :disabled="replacementSaving || !replacementReason.trim()" @click="createReplacementCharge" />
           </div>
         </div>
       </template>

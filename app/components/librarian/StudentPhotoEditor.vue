@@ -1,6 +1,7 @@
 
 <script setup lang="ts">
 
+import { resolveStudentRecordPhotoUrl } from "~/utils/student-record-photo";
 import { userFacingErrorMessage } from "~/utils/user-facing-error";
 import type {
   CroppedStudentPhoto,
@@ -84,10 +85,21 @@ const effectivePreview =
       resolvedExistingUrl.value,
   );
 
-const hasPhoto = computed(
-  () =>
-    Boolean(effectivePreview.value),
-);
+// Keep the saved-photo reference even when its download fails. Removal and
+// replacement must remain explicit user actions, not a side effect of loading.
+const failedPreviewUrl = ref<string | null>(null);
+const previewFailed = computed(() => Boolean(
+  effectivePreview.value && failedPreviewUrl.value === effectivePreview.value,
+));
+const hasPhoto = computed(() => Boolean(props.modelValue || props.existingUrl?.trim()));
+watch(effectivePreview, () => { failedPreviewUrl.value = null; });
+function markPreviewFailed(event: Event) {
+  const source = (event.currentTarget as HTMLImageElement | null)?.getAttribute("src");
+  if (source && source === effectivePreview.value) failedPreviewUrl.value = source;
+}
+function retryPreview() {
+  failedPreviewUrl.value = null;
+}
 
 const baseScale = computed(() => {
   if (
@@ -147,49 +159,11 @@ const imageStyle = computed(() => {
   };
 });
 
-function resolveAssetUrl(
-  value?: string | null,
-): string {
-  const source =
-    value?.trim() ?? "";
-
-  if (!source) {
-    return "";
-  }
-
-  if (
-    source.startsWith(
-      "http://",
-    ) ||
-    source.startsWith(
-      "https://",
-    ) ||
-    source.startsWith(
-      "blob:",
-    ) ||
-    source.startsWith(
-      "data:",
-    )
-  ) {
-    return source;
-  }
-
-  if (
-    source.startsWith(
-      "/uploads/",
-    )
-  ) {
-    const strapiUrl =
-      String(
-        runtimeConfig.public
-          .strapiUrl ??
-          "",
-      ).replace(/\/$/, "");
-
-    return `${strapiUrl}${source}`;
-  }
-
-  return source;
+function resolveAssetUrl(value?: string | null): string {
+  return resolveStudentRecordPhotoUrl(
+    value,
+    String(runtimeConfig.public.strapiUrl ?? ""),
+  ) ?? "";
 }
 
 function openFilePicker() {
@@ -699,8 +673,11 @@ onBeforeUnmount(() => {
       <div class="photo-preview-column">
         <div class="photo-preview-frame">
           <img
-            v-if="effectivePreview"
+            v-if="effectivePreview && !previewFailed"
+            :key="effectivePreview"
+            crossorigin="anonymous"
             :src="effectivePreview"
+            @error="markPreviewFailed"
             alt="Student photo preview"
             class="h-full w-full object-cover"
           />
@@ -714,12 +691,12 @@ onBeforeUnmount(() => {
               class="size-10"
             />
             <span class="mt-2 text-xs font-medium">
-              No photo selected
+              {{ hasPhoto ? "Photo unavailable" : "No photo selected" }}
             </span>
           </div>
 
           <div
-            v-if="hasPhoto"
+            v-if="effectivePreview && !previewFailed"
             class="absolute inset-x-0 bottom-0 bg-slate-950/75 px-2 py-1.5 text-center text-[11px] font-medium text-white"
           >
             1:1 Card Photo
@@ -788,26 +765,10 @@ onBeforeUnmount(() => {
           />
         </div>
 
-        <div class="photo-spec-grid">
-          <div class="photo-spec-item">
-            <UIcon name="i-lucide-ratio" class="size-4" />
-            <span>1:1 ratio</span>
-          </div>
-
-          <div class="photo-spec-item">
-            <UIcon name="i-lucide-scan" class="size-4" />
-            <span>800 × 800 px</span>
-          </div>
-
-          <div class="photo-spec-item">
-            <UIcon name="i-lucide-image" class="size-4" />
-            <span>JPG, PNG, WebP</span>
-          </div>
-
-          <div class="photo-spec-item">
-            <UIcon name="i-lucide-hard-drive-upload" class="size-4" />
-            <span>Maximum 10 MB</span>
-          </div>
+        <p class="text-xs text-muted">JPG, PNG or WebP · Up to 10 MB · Square crop</p>
+        <div v-if="previewFailed || (hasPhoto && !effectivePreview)" class="flex flex-wrap items-center gap-2 text-sm text-muted" role="status">
+          <span>The saved photo could not be displayed. It has not been removed.</span>
+          <UButton v-if="effectivePreview" label="Retry photo" color="neutral" variant="outline" size="xs" :disabled="disabled" @click="retryPreview" />
         </div>
 
         <p
@@ -1063,31 +1024,6 @@ onBeforeUnmount(() => {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.photo-spec-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.45rem;
-}
-
-.photo-spec-item {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 0.4rem;
-  border-radius: 0.65rem;
-  background: var(--ui-bg-elevated);
-  padding: 0.45rem 0.55rem;
-  color: var(--ui-text-muted);
-  font-size: 0.72rem;
-  font-weight: 600;
-  line-height: 1.2;
-}
-
-.photo-spec-item span {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
 @container (min-width: 31rem) {
   .photo-editor-main {
     grid-template-columns: 8.5rem minmax(0, 1fr);
@@ -1100,8 +1036,7 @@ onBeforeUnmount(() => {
 }
 
 @container (max-width: 20rem) {
-  .photo-editor-actions.has-remove-action,
-  .photo-spec-grid {
+  .photo-editor-actions.has-remove-action {
     grid-template-columns: minmax(0, 1fr);
   }
 }

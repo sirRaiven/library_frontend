@@ -20,9 +20,21 @@ const toast = useToast();
 const identifier = computed(() => String(route.params.identifier ?? "").trim());
 const loading = ref(false);
 const errorMessage = ref("");
+const failedPhotoUrl = ref<string | null>(null);
+let requestVersion = 0;
 const student = ref<LibrarianStudentRecordProfile | null>(null);
 const summary = ref<LibrarianStudentRecordSummary | null>(null);
 const activities = ref<LibrarianStudentRecordActivity[]>([]);
+const portraitUrl = computed(() => {
+  const url = student.value?.photoUrl;
+  return url && url !== failedPhotoUrl.value ? url : null;
+});
+
+function markPhotoUnavailable(event: Event) {
+  const source = (event.currentTarget as HTMLImageElement | null)?.getAttribute("src");
+  if (source && source === student.value?.photoUrl) failedPhotoUrl.value = source;
+}
+
 const page = ref(1);
 const pageSize = 12;
 const pagination = reactive({ page: 1, pageSize, pageCount: 1, total: 0 });
@@ -144,12 +156,14 @@ function formatMoney(value?: number | null) {
 }
 
 async function loadRecord() {
-  if (!identifier.value || loading.value) return;
+  const requestedIdentifier = identifier.value;
+  if (!requestedIdentifier) return;
+  const version = ++requestVersion;
   loading.value = true;
   errorMessage.value = "";
 
   try {
-    const response = await recordApi.load(identifier.value, {
+    const response = await recordApi.load(requestedIdentifier, {
       search: filters.search,
       category: filters.category,
       dateFrom: filters.dateFrom,
@@ -159,16 +173,19 @@ async function loadRecord() {
       pageSize,
     });
 
+    if (version !== requestVersion || identifier.value !== requestedIdentifier) return;
+    if (student.value?.photoUrl !== response.data.student.photoUrl) failedPhotoUrl.value = null;
     student.value = response.data.student;
     summary.value = response.data.summary;
     activities.value = response.data.activities;
     Object.assign(pagination, response.meta.pagination);
     Object.assign(historySummary, response.meta.summary);
   } catch (error) {
+    if (version !== requestVersion || identifier.value !== requestedIdentifier) return;
     appLogger.warn("Unable to load Librarian Student Record.", error);
     errorMessage.value = "The Student Record could not be loaded. Check the student profile or try again.";
   } finally {
-    loading.value = false;
+    if (version === requestVersion) loading.value = false;
   }
 }
 
@@ -183,8 +200,8 @@ function applyFilters() {
     return;
   }
 
-  page.value = 1;
-  void loadRecord();
+  if (page.value === 1) void loadRecord();
+  else page.value = 1;
 }
 
 function resetFilters() {
@@ -193,17 +210,32 @@ function resetFilters() {
   filters.dateFrom = "";
   filters.dateTo = "";
   filters.sort = "newest";
-  page.value = 1;
-  void loadRecord();
+  if (page.value === 1) void loadRecord();
+  else page.value = 1;
 }
 
-watch(page, () => {
+watch([identifier, page], ([currentIdentifier], [previousIdentifier]) => {
+  if (currentIdentifier !== previousIdentifier) {
+    ++requestVersion;
+    student.value = null;
+    summary.value = null;
+    activities.value = [];
+    failedPhotoUrl.value = null;
+    errorMessage.value = "";
+    Object.assign(pagination, { page: 1, pageCount: 1, total: 0 });
+    Object.assign(historySummary, { total: 0, borrowing: 0, return: 0, reservation: 0, fine: 0, visit: 0 });
+    if (page.value !== 1) {
+      page.value = 1;
+      return;
+    }
+  }
   void loadRecord();
 });
 
 onMounted(() => {
   void loadRecord();
 });
+onBeforeUnmount(() => { ++requestVersion; });
 
 const reportChoices: LibrarianExportChoice[] = [{
   label: "Student Library Activity",
@@ -231,7 +263,7 @@ const reportChoices: LibrarianExportChoice[] = [{
         :report-disabled="loading || !student || !!errorMessage"
         eyebrow="Library Users"
         title="Student Record"
-        description="Review one student's Library activity, borrowing and reservation history, and recorded time-ins in one place."
+        description="Membership and library activity history."
         icon="i-lucide-notebook-tabs"
       >
         <template #actions>
@@ -275,23 +307,34 @@ const reportChoices: LibrarianExportChoice[] = [{
       <template v-else-if="student && summary">
         <div class="grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(18rem,.8fr)]">
           <UCard class="sncbt-themed-card" aria-labelledby="student-record-profile-heading">
-            <div class="flex flex-col gap-5 sm:flex-row sm:items-start">
-              <UAvatar
-                :src="student.photoUrl ?? undefined"
-                :alt="student.fullName"
-                size="3xl"
-                class="shrink-0"
-              />
+            <div class="flex flex-col items-start gap-5 sm:flex-row">
+              <figure v-if="portraitUrl" class="w-32 max-w-full shrink-0 overflow-hidden rounded-md border border-default bg-elevated sm:w-36">
+                <img
+                  :key="portraitUrl"
+                  crossorigin="anonymous"
+                  :src="portraitUrl"
+                  :alt="`Photo of ${student.fullName}`"
+                  width="144"
+                  height="192"
+                  class="aspect-[3/4] w-full object-contain"
+                  decoding="async"
+                  @error="markPhotoUnavailable"
+                />
+              </figure>
               <div class="min-w-0 flex-1">
                 <div class="flex flex-wrap items-center gap-2">
-                  <h2 id="student-record-profile-heading" class="truncate text-xl font-bold text-highlighted sm:text-2xl">
+                  <h2 id="student-record-profile-heading" class="break-words text-xl font-bold text-highlighted sm:text-2xl">
                     {{ student.fullName }}
                   </h2>
-                  <AppStatusBadge :label="student.status" :tone="statusTone(student.status)" />
+                  <span class="inline-flex items-center gap-1.5 text-xs text-muted">
+                    Profile
+                    <AppStatusBadge :label="student.status" :tone="statusTone(student.status)" />
+                  </span>
                 </div>
                 <p class="mt-1 text-sm font-medium text-muted">
                   {{ student.studentNo }} · {{ student.course }}
                 </p>
+                <p v-if="student.photoUrl && !portraitUrl" class="mt-1 text-xs text-muted">Photo could not be loaded.</p>
                 <dl class="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
                   <div>
                     <dt class="text-xs font-semibold uppercase tracking-wide text-dimmed">Level</dt>
@@ -304,13 +347,13 @@ const reportChoices: LibrarianExportChoice[] = [{
                     <dt class="text-xs font-semibold uppercase tracking-wide text-dimmed">Library Card</dt>
                     <dd class="mt-1 font-mono text-highlighted">{{ student.libraryCardNo || "Not assigned" }}</dd>
                   </div>
-                  <div>
+                  <div v-if="student.barcode && student.barcode.trim() !== student.libraryCardNo?.trim()">
                     <dt class="text-xs font-semibold uppercase tracking-wide text-dimmed">Barcode</dt>
                     <dd class="mt-1 font-mono text-highlighted">{{ student.barcode || "—" }}</dd>
                   </div>
                   <div>
-                    <dt class="text-xs font-semibold uppercase tracking-wide text-dimmed">Contact</dt>
-                    <dd class="mt-1 truncate text-highlighted">{{ student.email || student.contactNo || "No contact information" }}</dd>
+                    <dt class="text-xs font-semibold uppercase tracking-wide text-dimmed">{{ student.email ? "Email" : "Contact number" }}</dt>
+                    <dd class="mt-1 break-words text-highlighted">{{ student.email || student.contactNo || "Not provided" }}</dd>
                   </div>
                 </dl>
               </div>
@@ -429,7 +472,7 @@ const reportChoices: LibrarianExportChoice[] = [{
           </UCard>
           </div>
           <p id="time-in-definition" class="mt-2 text-xs text-muted">
-            Time-ins count recorded Library entries. Visit duration is not calculated because current visit records do not include time-out.
+            Time-ins count entries, not visit duration.
           </p>
         </section>
 
@@ -438,7 +481,7 @@ const reportChoices: LibrarianExportChoice[] = [{
             <div>
               <h2 id="student-activity-heading" class="text-lg font-bold text-highlighted">Student Activity</h2>
               <p class="mt-1 text-sm text-muted">
-                Borrowing, returns, reservations, fines, and Library time-ins are shown from their existing system records.
+                Borrowings, returns, reservations, fines and time-ins.
               </p>
             </div>
             <div class="flex flex-wrap gap-2">
