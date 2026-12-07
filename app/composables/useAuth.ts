@@ -72,7 +72,7 @@ interface AuthFetchOptions {
   cache?: RequestCache;
 }
 
-let activeRefreshRequest: Promise<boolean> | null = null;
+let activeRefreshRequest: { generation: number; promise: Promise<boolean> } | null = null;
 const activeGetRequests = new Map<string, Promise<unknown>>();
 
 function stableRequestValue(value: unknown): unknown {
@@ -207,6 +207,7 @@ export function useAuth() {
   const user = useState<AuthUser | null>("auth-user", () => null);
 
   const initialized = useState<boolean>("auth-initialized", () => false);
+  const sessionGeneration = useState<number>("auth-session-generation", () => 0);
 
   const sessionHint = useCookie<string | null>("auth-session-hint", {
     default: () => null,
@@ -297,6 +298,7 @@ export function useAuth() {
   }
 
   function clearSession() {
+    sessionGeneration.value++;
     accessToken.value = null;
     user.value = null;
     sessionHint.value = null;
@@ -382,6 +384,11 @@ export function useAuth() {
     identifier: string,
     password: string,
   ): Promise<AuthUser> {
+    sessionGeneration.value++;
+    const generation = sessionGeneration.value;
+    const assertCurrentLogin = () => {
+      if (generation !== sessionGeneration.value) throw createError({ statusCode: 409, statusMessage: "Your sign-in changed. Please try again." });
+    };
     let response: LoginResponse;
 
     try {
@@ -398,14 +405,17 @@ export function useAuth() {
         },
       );
     } catch (error) {
+      assertCurrentLogin();
       await handleAccessRestriction(error);
       throw error;
     }
 
+    assertCurrentLogin();
     accessToken.value = response.jwt;
 
     try {
       const currentUser = await fetchCurrentUser(response.jwt);
+      assertCurrentLogin();
 
       user.value = currentUser;
       deviceAccessMessage.value = "";
@@ -415,6 +425,7 @@ export function useAuth() {
 
       return currentUser;
     } catch (error) {
+      assertCurrentLogin();
       await handleAccessRestriction(error);
       clearSession();
       initialized.value = true;
@@ -422,7 +433,7 @@ export function useAuth() {
     }
   }
 
-  async function performRefresh(): Promise<boolean> {
+  async function performRefresh(generation: number): Promise<boolean> {
     if (!sessionHint.value) {
       return false;
     }
@@ -437,13 +448,17 @@ export function useAuth() {
         },
       );
 
+      if (generation !== sessionGeneration.value) return false;
+      const currentUser = await fetchCurrentUser(response.jwt);
+      if (generation !== sessionGeneration.value) return false;
       accessToken.value = response.jwt;
-      user.value = await fetchCurrentUser(response.jwt);
+      user.value = currentUser;
       deviceAccessMessage.value = "";
       membershipAccessMessage.value = "";
 
       return true;
     } catch (error) {
+      if (generation !== sessionGeneration.value) return false;
       await handleAccessRestriction(error);
       clearSession();
       return false;
@@ -451,13 +466,13 @@ export function useAuth() {
   }
 
   async function refreshSession(): Promise<boolean> {
-    if (!activeRefreshRequest) {
-      activeRefreshRequest = performRefresh().finally(() => {
-        activeRefreshRequest = null;
-      });
-    }
-
-    return await activeRefreshRequest;
+    const generation = sessionGeneration.value;
+    if (activeRefreshRequest?.generation === generation) return await activeRefreshRequest.promise;
+    const promise = performRefresh(generation).finally(() => {
+      if (activeRefreshRequest?.promise === promise) activeRefreshRequest = null;
+    });
+    activeRefreshRequest = { generation, promise };
+    return await promise;
   }
 
   async function initialize(): Promise<boolean> {
@@ -481,10 +496,11 @@ export function useAuth() {
     path: string,
     options: AuthFetchOptions = {},
   ): Promise<T> {
+    const generation = sessionGeneration.value;
     if (!accessToken.value) {
       const refreshed = await refreshSession();
 
-      if (!refreshed || !accessToken.value) {
+      if (generation !== sessionGeneration.value || !refreshed || !accessToken.value) {
         throw createError({
           statusCode: 401,
           statusMessage: "Authentication required",
@@ -492,12 +508,18 @@ export function useAuth() {
       }
     }
 
+    const ensureSameSession = () => {
+      if (generation !== sessionGeneration.value) {
+        throw createError({ statusCode: 409, statusMessage: "Your sign-in changed. Please try again." });
+      }
+    };
     const requestUrl = `${strapiUrl}${
       path.startsWith("/") ? path : `/${path}`
     }`;
 
-    const executeRequest = () =>
-      $fetch<T>(requestUrl, {
+    const executeRequest = async () => {
+      ensureSameSession();
+      const result = await $fetch<T>(requestUrl, {
         ...options,
         credentials: "include",
         headers: createRequestHeaders(
@@ -505,11 +527,15 @@ export function useAuth() {
           accessToken.value!,
         ),
       });
+      ensureSameSession();
+      return result;
+    };
 
     const executeWithRefresh = async (): Promise<T> => {
       try {
         return await executeRequest();
       } catch (error) {
+        ensureSameSession();
         if (await handleAccessRestriction(error)) {
           throw error;
         }
@@ -519,6 +545,7 @@ export function useAuth() {
         }
 
         const refreshed = await refreshSession();
+        ensureSameSession();
 
         if (!refreshed || !accessToken.value) {
           throw error;
@@ -527,6 +554,7 @@ export function useAuth() {
         try {
           return await executeRequest();
         } catch (retryError) {
+          ensureSameSession();
           await handleAccessRestriction(retryError);
           throw retryError;
         }
@@ -574,7 +602,9 @@ export function useAuth() {
 
     // Coalesce only identical GETs that are currently in flight. This does not
     // cache completed responses, so later refreshes still reach Strapi.
-    const dedupeKey = requestDedupeKey(requestUrl, options);
+    const dedupeKey = `${generation}:${requestDedupeKey(requestUrl, {
+      ...options, headers: createRequestHeaders(options.headers, accessToken.value),
+    })}`;
     const existing = activeGetRequests.get(dedupeKey);
     if (existing) {
       return await (existing as Promise<T>);
@@ -591,6 +621,7 @@ export function useAuth() {
   }
 
   async function logout(allDevices = false): Promise<void> {
+    const generation = ++sessionGeneration.value;
     try {
       if (accessToken.value) {
         await $fetch(`${strapiUrl}/api/auth/logout`, {
@@ -612,8 +643,10 @@ export function useAuth() {
         error,
       );
     } finally {
-      clearSession();
-      initialized.value = true;
+      if (generation === sessionGeneration.value) {
+        clearSession();
+        initialized.value = true;
+      }
     }
   }
 

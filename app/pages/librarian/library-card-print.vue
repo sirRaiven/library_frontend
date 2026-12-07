@@ -16,6 +16,7 @@ type WorkflowStatus = "Printed" | "Released";
 
 type CardComponentRef = ComponentPublicInstance & {
   renderBarcode?: () => Promise<void>;
+  hasRenderedBarcode?: () => boolean;
 };
 
 const printQueue = useLibraryCardPrintQueue();
@@ -29,6 +30,7 @@ const componentRefs = new Map<string, CardComponentRef>();
 const printMode = ref<PrintMode>("both");
 const mirrorBack = ref(true);
 const preparing = ref(true);
+let preparationSequence = 0;
 const preparationError = ref("");
 const printDialogOpened = ref(false);
 const selectedStudentKeys = ref<string[]>([]);
@@ -140,6 +142,7 @@ async function waitForImages() {
 async function prepareCards() {
   if (!import.meta.client) return;
 
+  const sequence = ++preparationSequence;
   preparing.value = true;
   preparationError.value = "";
 
@@ -147,18 +150,21 @@ async function prepareCards() {
     await designStore.loadDesign();
     await nextTick();
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-    await Promise.all(
-      [...componentRefs.values()].map(async (component) => {
-        await component.renderBarcode?.();
-      }),
-    );
+    if (sequence !== preparationSequence) return;
+    const backCards = [...componentRefs.entries()].filter(([key]) => key.startsWith("back-")).map(([, component]) => component);
+    if (printMode.value !== "front") {
+      if (backCards.length !== students.value.length) throw new Error("Card previews are incomplete.");
+      await Promise.all(backCards.map(component => component.renderBarcode?.()));
+      if (sequence !== preparationSequence) return;
+      if (backCards.some(component => !component.hasRenderedBarcode?.())) throw new Error("A library barcode is missing or invalid.");
+    }
     await waitForImages();
     if ("fonts" in document) await document.fonts.ready;
   } catch {
-    preparationError.value =
-      "The Library Cards could not be prepared. Refresh the page and try again.";
+    if (sequence === preparationSequence) preparationError.value =
+      "The cards could not be prepared. Check the library barcodes and try again.";
   } finally {
-    preparing.value = false;
+    if (sequence === preparationSequence) preparing.value = false;
   }
 }
 
@@ -382,7 +388,7 @@ const reportChoices: LibrarianExportChoice[] = [{
             color="primary"
             size="lg"
             :loading="preparing"
-            :disabled="students.length === 0 || Boolean(preparationError)"
+            :disabled="students.length === 0 || preparing || Boolean(preparationError)"
             @click="triggerPrint"
           />
           <UButton
@@ -416,6 +422,7 @@ const reportChoices: LibrarianExportChoice[] = [{
         title="Unable to prepare the cards"
         :description="preparationError"
       />
+      <UButton v-if="preparationError" class="no-print" label="Retry preview" icon="i-lucide-refresh-cw" :disabled="preparing" @click="prepareCards" />
 
       <section class="no-print grid gap-4 2xl:grid-cols-[minmax(0,1fr)_360px]">
         <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
@@ -602,7 +609,7 @@ const reportChoices: LibrarianExportChoice[] = [{
         />
       </div>
 
-      <section v-if="students.length && !preparing" class="preview-area rounded-2xl border border-slate-200 bg-slate-200/60 p-4 shadow-inner dark:border-slate-800 dark:bg-slate-900/70 sm:p-6">
+      <section v-if="students.length" class="preview-area rounded-2xl border border-slate-200 bg-slate-200/60 p-4 shadow-inner dark:border-slate-800 dark:bg-slate-900/70 sm:p-6">
         <div class="no-print mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 class="font-bold text-slate-950 dark:text-white">A4 Print Preview</h2>

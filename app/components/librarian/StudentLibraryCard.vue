@@ -7,8 +7,6 @@ import type {
   MembershipRecord,
   StudentMember,
 } from "~/composables/useLibraryMembers";
-import { yearGradeLabel } from "~/constants/studentPrograms";
-import { compactYearSection } from "~/utils/student-registration-format";
 import {
   normalizeLibraryCardDesign,
   type LibraryCardDesign,
@@ -23,11 +21,6 @@ type DisplaySide =
   | "front"
   | "back"
   | "both";
-
-type StudentWithAddress =
-  StudentMember & {
-    address?: string;
-  };
 
 const props = withDefaults(
   defineProps<{
@@ -92,6 +85,7 @@ const logoFailed = ref(false);
 const backLogoFailed = ref(false);
 const backgroundFailed = ref(false);
 const barcodeError = ref("");
+let renderedBarcodeValue = "";
 
 const activeMembership = computed(
   () =>
@@ -136,13 +130,6 @@ const resolvedBackground = computed(
     designStore.assetUrl(
       cardDesign.value.backgroundImage,
     ),
-);
-
-const studentAddress = computed(
-  () =>
-    (
-      props.student as StudentWithAddress
-    ).address?.trim() ?? "",
 );
 
 const barcodeValue = computed(
@@ -190,12 +177,6 @@ const formattedName = computed(() =>
     .join(" "),
 );
 
-const yearSection = computed(() => compactYearSection(
-  props.student.yearLevel,
-  props.student.section,
-  yearGradeLabel(props.student.educationalLevel, props.student.yearLevel).toUpperCase(),
-));
-
 const membershipStatus = computed(
   () =>
     activeMembership.value?.status ??
@@ -220,7 +201,6 @@ const frontClass = computed(() => [
 
 const backClass = computed(() => [
   `back-${cardDesign.value.backStyle}`,
-  `back-layout-${cardDesign.value.backLayout}`,
 ]);
 
 const cssVariables = computed(
@@ -251,6 +231,7 @@ const cssVariables = computed(
         `${16 * (cardDesign.value.fontScale / 100)}px`,
       "--card-background-position":
         cardDesign.value.backgroundPosition,
+      "--card-back-logo-relative-size": `${cardDesign.value.backLogoSize / CARD_WIDTH * 100}cqw`,
       "--card-back-logo-size":
         `${cardDesign.value.backLogoSize}px`,
     }) as Record<string, string>,
@@ -388,7 +369,6 @@ async function renderBarcode() {
   if (
     !import.meta.client ||
     !barcodeElement.value ||
-    !cardDesign.value.showBarcode ||
     !barcodeValue.value
   ) {
     return;
@@ -396,27 +376,34 @@ async function renderBarcode() {
 
   try {
     barcodeError.value = "";
+    renderedBarcodeValue = "";
+    const element = barcodeElement.value;
+    const value = barcodeValue.value;
 
     const { default: JsBarcode } =
       await import("jsbarcode");
 
+    if (element !== barcodeElement.value || value !== barcodeValue.value) return;
     JsBarcode(
-      barcodeElement.value,
-      barcodeValue.value,
+      element,
+      value,
       {
         format: "CODE128",
-        width: 1.55,
-        height: 50,
-        margin: 3,
+        width: 2.4,
+        height: 78,
+        margin: 8,
+        marginLeft: 24,
+        marginRight: 24,
         displayValue: true,
-        fontSize: 11,
-        fontOptions: "bold",
+        fontSize: 16,
+        fontOptions: "",
         background: "#FFFFFF",
-        lineColor:
-          cardDesign.value.primaryColor,
+        lineColor: "#000000",
       },
     );
+    renderedBarcodeValue = value;
   } catch (error) {
+    renderedBarcodeValue = "";
     appLogger.error(error);
     barcodeError.value =
       "Unable to render barcode.";
@@ -426,8 +413,7 @@ async function renderBarcode() {
 async function renderBarcodeWhenReady() {
   if (
     !import.meta.client ||
-    !showBack.value ||
-    !cardDesign.value.showBarcode
+    !showBack.value
   ) {
     return;
   }
@@ -441,6 +427,11 @@ async function renderBarcodeWhenReady() {
   });
 
   await renderBarcode();
+}
+
+function hasRenderedBarcode(): boolean {
+  return Boolean(barcodeValue.value && renderedBarcodeValue === barcodeValue.value &&
+    !barcodeError.value && barcodeElement.value?.querySelector("rect"));
 }
 
 function downloadTarget(
@@ -482,6 +473,9 @@ async function captureCard(
 
   await nextTick();
   await renderBarcodeWhenReady();
+  if (side !== "front" && showBack.value && !hasRenderedBarcode()) {
+    throw new Error("The library barcode could not be prepared. Check the card information before downloading.");
+  }
 
   const { toPng } =
     await import("html-to-image");
@@ -769,9 +763,6 @@ watch(
 watch(
   [
     () => barcodeValue.value,
-    () => cardDesign.value.primaryColor,
-    () => cardDesign.value.showBarcode,
-    () => cardDesign.value.backLayout,
   ],
   async () => {
     await renderBarcodeWhenReady();
@@ -783,6 +774,7 @@ defineExpose({
   downloadCard,
   printCard,
   renderBarcode,
+  hasRenderedBarcode,
 });
 </script>
 
@@ -986,250 +978,31 @@ defineExpose({
         :class="backClass"
         aria-label="Back of student library card"
       >
-        <div class="back-decoration" />
-
         <div class="back-content">
           <header class="back-header">
-            <div>
-              <p class="back-eyebrow">
-                SNCBT LIBRARY
-              </p>
-              <h2>
-                {{ cardDesign.backTitle }}
-              </h2>
-            </div>
-
-            <div
-              v-if="
-                cardDesign.showBackLogo
-              "
-              class="back-logo"
-            >
-              <img
-                v-if="
-                  resolvedBackLogo &&
-                  !backLogoFailed
-                "
-                :src="
-                  resolvedBackLogo
-                "
-                alt="Library logo"
-                crossorigin="anonymous"
-                @error="
-                  backLogoFailed = true
-                "
-              />
-
-              <span v-else>
-                LIBRARY
-              </span>
+            <h2>SNCBT Library</h2>
+            <div v-if="cardDesign.showBackLogo" class="back-logo">
+              <img v-if="resolvedBackLogo && !backLogoFailed"
+                :src="resolvedBackLogo" alt="Library logo"
+                crossorigin="anonymous" @error="backLogoFailed = true" />
+              <span v-else>LIBRARY</span>
             </div>
           </header>
-
-          <div class="back-notice">
-            {{ cardDesign.noticeText }}
+          <div class="barcode-panel">
+            <svg v-if="barcodeValue" ref="barcodeElement" class="barcode-svg"
+              role="img" :aria-label="`Library barcode ${barcodeValue} for ${student.fullName}`"
+              :class="{ 'barcode-invalid': barcodeError }" />
+            <p v-if="!barcodeValue || barcodeError" class="barcode-error" role="status">
+              Barcode unavailable
+            </p>
           </div>
-
-          <div
-            class="back-body"
-            :class="{
-              'back-body-barcode-only':
-                !cardDesign.showBackStudentDetails,
-            }"
-          >
-            <div
-              v-if="
-                cardDesign
-                  .showBackStudentDetails
-              "
-              class="cardholder-panel"
-            >
-              <div class="cardholder-heading">
-                <div class="cardholder-avatar">
-                  {{ initials }}
-                </div>
-
-                <div>
-                  <span>
-                    CARDHOLDER
-                  </span>
-                  <strong>
-                    {{ formattedName }}
-                  </strong>
-                </div>
-              </div>
-
-              <dl class="student-detail-grid">
-                <div
-                  v-if="
-                    cardDesign
-                      .showStudentNumber
-                  "
-                >
-                  <dt>
-                    Student Number
-                  </dt>
-                  <dd>
-                    {{ student.studentNo }}
-                  </dd>
-                </div>
-
-                <div
-                  v-if="
-                    cardDesign
-                      .showCardNumber
-                  "
-                >
-                  <dt>
-                    Library Card
-                  </dt>
-                  <dd>
-                    {{
-                      student.libraryCardNo
-                    }}
-                  </dd>
-                </div>
-
-                <div>
-                  <dt>
-                    Educational Level
-                  </dt>
-                  <dd>
-                    {{
-                      student.educationalLevel
-                    }}
-                  </dd>
-                </div>
-
-                <div
-                  v-if="
-                    cardDesign.showCourse
-                  "
-                  class="detail-wide"
-                >
-                  <dt>
-                    Course / Program
-                  </dt>
-                  <dd>
-                    {{ student.course }}
-                  </dd>
-                </div>
-
-                <div
-                  v-if="
-                    cardDesign
-                      .showYearSection &&
-                    yearSection
-                  "
-                >
-                  <dt>
-                    Year / Section
-                  </dt>
-                  <dd>
-                    {{ yearSection }}
-                  </dd>
-                </div>
-
-                <div
-                  v-if="
-                    cardDesign.showEmail &&
-                    student.email
-                  "
-                >
-                  <dt>
-                    Email
-                  </dt>
-                  <dd>
-                    {{ student.email }}
-                  </dd>
-                </div>
-
-                <div
-                  v-if="
-                    cardDesign.showAddress &&
-                    studentAddress
-                  "
-                  class="detail-wide"
-                >
-                  <dt>
-                    Address
-                  </dt>
-                  <dd>
-                    {{ studentAddress }}
-                  </dd>
-                </div>
-              </dl>
-            </div>
-
-            <div class="credential-panel">
-              <div
-                v-if="cardDesign.showBarcode"
-                class="barcode-panel"
-              >
-                <svg
-                  v-if="barcodeValue"
-                  ref="barcodeElement"
-                  class="barcode-svg"
-                  role="img"
-                  :aria-label="`Library barcode ${barcodeValue} for ${student.fullName}`"
-                />
-
-                <div
-                  v-else
-                  class="barcode-missing"
-                >
-                  <strong>Barcode unavailable</strong>
-                  <span>No library-card number was returned.</span>
-                </div>
-
-                <p
-                  v-if="barcodeError"
-                  class="barcode-error"
-                >
-                  {{ barcodeError }}
-                </p>
-              </div>
-
-              <div
-                v-if="
-                  cardDesign.showCardNumber
-                "
-                class="credential-card-no"
-              >
-                <span>
-                  LIBRARY CARD NUMBER
-                </span>
-                <strong>
-                  {{
-                    student.libraryCardNo
-                  }}
-                </strong>
-              </div>
-
-              <div class="signature-block">
-                <span class="signature-line" />
-                <strong>
-                  {{
-                    cardDesign
-                      .librarianLabel
-                  }}
-                </strong>
-                <small>
-                  LIBRARIAN
-                </small>
-              </div>
-            </div>
+          <div v-if="cardDesign.librarianLabel.trim()" class="signature-block">
+            <span class="signature-line" />
+            <span>{{ cardDesign.librarianLabel }}</span>
           </div>
-
-          <footer class="back-footer">
-            <span>
-              {{
-                cardDesign.backFooterText
-              }}
-            </span>
-            <strong>
-              {{ student.studentNo }}
-            </strong>
+          <footer v-if="cardDesign.backFooterText.trim()" class="back-footer">
+            {{ cardDesign.backFooterText === 'If found, please return this card to SNCBT Library. This card is non-transferable.'
+              ? 'If found, please return to SNCBT Library. Non-transferable.' : cardDesign.backFooterText }}
           </footer>
         </div>
       </section>
@@ -1872,485 +1645,93 @@ defineExpose({
   );
 }
 
-/* BACK */
+/* BACK — the original color treatments, with a single barcode-first layout. */
 .library-card-back {
+  container-type: inline-size;
   background: var(--card-primary);
+  color: #fff;
 }
-
-.back-decoration {
-  background:
-    radial-gradient(
-      circle at 90% 8%,
-      rgb(56 189 248 / 18%),
-      transparent 28%
-    ),
-    linear-gradient(
-      145deg,
-      transparent 0%,
-      rgb(255 255 255 / 5%)
-        48%,
-      transparent 49%
-    );
-}
-
+.back-light { background: #fff; color: #13243a; }
+.back-gradient { background: linear-gradient(135deg, var(--card-primary), var(--card-secondary)); }
 .back-content {
-  position: relative;
   display: flex;
-  height: 100%;
   flex-direction: column;
-  padding:
-    clamp(0.95rem, 3.2vw, 1.35rem);
+  height: 100%;
+  padding: 4% 5%;
+  gap: 2cqw;
+  min-height: 0;
 }
-
 .back-header {
   display: flex;
-  align-items: flex-start;
   justify-content: space-between;
-  gap: 1rem;
-}
-
-.back-eyebrow {
-  margin: 0;
-  color: var(--card-accent);
-  font-size: clamp(
-    0.42rem,
-    1.45vw,
-    0.56rem
-  );
-  font-weight: 900;
-  letter-spacing: 0.17em;
-}
-
-.back-header h2 {
-  margin: 0.18rem 0 0;
-  font-size: clamp(
-    0.78rem,
-    2.6vw,
-    1.05rem
-  );
-  font-weight: 900;
-  letter-spacing: 0.045em;
-}
-
-.back-notice {
-  margin-top: 0.45rem;
-  border-radius: 0.6rem;
-  background:
-    rgb(255 255 255 / 9%);
-  padding: 0.38rem 0.65rem;
-  color: var(--card-muted);
-  text-align: center;
-  font-size: clamp(
-    0.4rem,
-    1.35vw,
-    0.53rem
-  );
-  font-weight: 900;
-  letter-spacing: 0.065em;
-}
-
-.back-body {
-  display: grid;
-  grid-template-columns:
-    minmax(0, 1.15fr)
-    minmax(8.5rem, 0.85fr);
-  min-height: 0;
-  flex: 1;
-  gap: 0.7rem;
-  margin-top: 0.6rem;
-}
-
-.cardholder-panel,
-.credential-panel {
-  border: 1px solid
-    rgb(255 255 255 / 16%);
-  border-radius: 0.85rem;
-  background:
-    rgb(255 255 255 / 8%);
-}
-
-.cardholder-panel {
-  min-width: 0;
-  padding: 0.65rem;
-}
-
-.cardholder-heading {
-  display: flex;
   align-items: center;
-  gap: 0.55rem;
-  padding-bottom: 0.5rem;
-  border-bottom: 1px solid
-    rgb(255 255 255 / 14%);
-}
-
-.cardholder-avatar {
-  display: flex;
-  width: 2.35rem;
-  height: 2.35rem;
+  gap: 3cqw;
+  min-height: 8cqw;
   flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  border-radius: 9999px;
-  background:
-    var(--card-accent);
-  color: var(--card-primary);
-  font-size: 0.72rem;
-  font-weight: 900;
+  padding-bottom: 1.5cqw;
+  border-bottom: 1px solid currentColor;
 }
-
-.cardholder-heading span,
-.credential-card-no span {
-  display: block;
-  color: var(--card-muted);
-  font-size: clamp(
-    0.36rem,
-    1.2vw,
-    0.48rem
-  );
-  font-weight: 800;
-  letter-spacing: 0.1em;
+.back-header h2 {
+  margin: 0;
+  font-size: 3.5cqw;
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: .01em;
 }
-
-.cardholder-heading strong {
-  display: block;
-  margin-top: 0.08rem;
-  font-size: clamp(
-    0.5rem,
-    1.7vw,
-    0.68rem
-  );
-  line-height: 1.12;
+.back-content .back-logo {
+  width: var(--card-back-logo-relative-size);
+  height: var(--card-back-logo-relative-size);
+  max-width: 15cqw;
+  max-height: 15cqw;
+  font-size: 1.15cqw;
+  border: 0;
+  border-radius: 50%;
 }
-
-.student-detail-grid {
-  display: grid;
-  grid-template-columns:
-    repeat(2, minmax(0, 1fr));
-  gap: 0.42rem 0.6rem;
-  margin: 0.55rem 0 0;
-}
-
-.student-detail-grid div {
-  min-width: 0;
-}
-
-.student-detail-grid dt {
-  color: var(--card-muted);
-  font-size: clamp(
-    0.34rem,
-    1.05vw,
-    0.44rem
-  );
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.student-detail-grid dd {
-  margin: 0.08rem 0 0;
-  overflow: hidden;
-  color: var(--card-text);
-  font-size: clamp(
-    0.42rem,
-    1.35vw,
-    0.54rem
-  );
-  font-weight: 800;
-  line-height: 1.18;
-  text-overflow: ellipsis;
-}
-
-.detail-wide {
-  grid-column: 1 / -1;
-}
-
-.credential-panel {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  padding: 0.65rem;
-}
-
 .barcode-panel {
+  flex: 1 1 0;
+  min-height: 0;
   display: flex;
-  min-height: 4.7rem;
   align-items: center;
   justify-content: center;
+  width: 100%;
+  padding: 1.4cqw 3cqw;
+  border-radius: 1cqw;
+  background: #fff;
+  color: #000;
   overflow: hidden;
-  border-radius: 0.55rem;
-  background: #FFFFFF;
-  padding: 0.24rem;
+  border: 1px solid #d4dbe1;
 }
-
 .barcode-svg {
   display: block;
   width: 100%;
-  height: 4.2rem;
-  min-height: 4.2rem;
-  overflow: visible;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
 }
-
-.barcode-missing {
-  display: flex;
-  min-height: 4.2rem;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  color: #475569;
-  text-align: center;
-}
-
-.barcode-missing strong,
-.barcode-missing span {
-  display: block;
-}
-
-.barcode-missing strong {
-  font-size: 0.7rem;
-}
-
-.barcode-missing span {
-  margin-top: 0.15rem;
-  font-size: 0.55rem;
-}
-
-.barcode-error {
-  color: #B91C1C;
-  font-size: 0.55rem;
-}
-
-.credential-card-no {
-  margin-top: 0.48rem;
-  text-align: center;
-}
-
-.credential-card-no strong {
-  display: block;
-  margin-top: 0.1rem;
-  color: var(--card-text);
-  font-family:
-    "Courier New",
-    monospace;
-  font-size: clamp(
-    0.58rem,
-    2vw,
-    0.78rem
-  );
-  font-weight: 900;
-}
-
+.barcode-invalid { display: none; }
+.barcode-error { color: #991b1b; font-size: 2.6cqw; text-align: center; }
 .signature-block {
-  margin-top: auto;
-  padding-top: 0.55rem;
+  flex: 0 0 auto;
+  align-self: center;
+  width: 55%;
+  padding-top: 3cqw;
   text-align: center;
+  font-size: 2cqw;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
-
-.signature-line {
-  display: block;
-  margin-bottom: 0.18rem;
-  border-top: 1px solid
-    rgb(255 255 255 / 45%);
-}
-
-.signature-block strong,
-.signature-block small {
-  display: block;
-}
-
-.signature-block strong {
-  font-size: clamp(
-    0.4rem,
-    1.35vw,
-    0.54rem
-  );
-}
-
-.signature-block small {
-  margin-top: 0.08rem;
-  color: var(--card-muted);
-  font-size: clamp(
-    0.32rem,
-    1vw,
-    0.42rem
-  );
-  font-weight: 800;
-}
-
+.signature-line { display: block; margin-bottom: .8cqw; border-top: 1px solid currentColor; }
+.signature-block span:last-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .back-footer {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding-top: 0.42rem;
-  color: var(--card-muted);
-  font-size: clamp(
-    0.34rem,
-    1.1vw,
-    0.44rem
-  );
-  font-weight: 700;
-  line-height: 0;
-}
-
-.back-footer span {
-  max-width: 82%;
-}
-
-.back-footer strong {
-  color: var(--card-text);
-}
-
- .back-body-barcode-only {
-  grid-template-columns: 1fr;
-}
-
-.back-body-barcode-only
-  .credential-panel {
-  width: min(100%, 22rem);
-  justify-self: center;
-}
-
-/* BACK LAYOUT OPTIONS */
-.back-layout-profile
-  .back-body {
-  grid-template-columns: 1fr;
-  grid-template-rows:
-    minmax(0, 1fr)
-    auto;
-}
-
-.back-layout-profile
-  .cardholder-panel {
-  padding: 0.55rem 0.65rem;
-}
-
-.back-layout-profile
-  .student-detail-grid {
-  grid-template-columns:
-    repeat(3, minmax(0, 1fr));
-}
-
-.back-layout-profile
-  .credential-panel {
-  display: grid;
-  grid-template-columns:
-    minmax(0, 1fr)
-    minmax(8rem, 0.55fr);
-  grid-template-rows: auto auto;
-  align-items: center;
-  gap: 0.35rem 0.65rem;
-}
-
-.back-layout-profile
-  .barcode-panel {
-  grid-row: 1 / 3;
-}
-
-.back-layout-profile
-  .credential-card-no,
-.back-layout-profile
-  .signature-block {
-  margin: 0;
-  padding: 0;
-}
-
-.back-layout-minimal
-  .back-body {
-  grid-template-columns: 1fr;
-}
-
-.back-layout-minimal
-  .cardholder-panel {
-  display: none;
-}
-
-.back-layout-minimal
-  .credential-panel {
-  align-items: center;
-  justify-content: center;
-  padding: 1rem 1.5rem;
-}
-
-.back-layout-minimal
-  .barcode-panel {
-  width: 82%;
-  min-height: 5.4rem;
-}
-
-.back-layout-minimal
-  .signature-block {
-  width: 62%;
-}
-
-.back-light {
-  background:
-    var(--card-surface);
-  color: var(--card-primary);
-}
-
-.back-light
-  .back-decoration {
-  background:
-    linear-gradient(
-      145deg,
-      rgb(15 39 71 / 7%),
-      transparent
-    );
-}
-
-.back-light
-  .back-header h2,
-.back-light
-  .credential-card-no strong,
-.back-light
-  .back-footer strong,
-.back-light
-  .student-detail-grid dd,
-.back-light
-  .cardholder-heading strong {
-  color: var(--card-primary);
-}
-
-.back-light
-  .back-notice,
-.back-light
-  .cardholder-panel,
-.back-light
-  .credential-panel {
-  border-color: #CBD5E1;
-  background: #F8FAFC;
-}
-
-.back-light
-  .back-notice,
-.back-light
-  .back-footer,
-.back-light
-  .back-eyebrow,
-.back-light
-  .cardholder-heading span,
-.back-light
-  .credential-card-no span,
-.back-light
-  .student-detail-grid dt,
-.back-light
-  .signature-block small {
-  color: #475569;
-}
-
-.back-light
-  .cardholder-heading,
-.back-light
-  .signature-line {
-  border-color: #94A3B8;
-}
-
-.back-gradient {
-  background:
-    linear-gradient(
-      135deg,
-      var(--card-primary),
-      var(--card-secondary)
-    );
+  flex: 0 0 auto;
+  text-align: center;
+  font-size: 1.85cqw;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 
 @media (min-width: 1240px) {
@@ -2372,14 +1753,5 @@ defineExpose({
     display: none;
   }
 
-  .back-body {
-    grid-template-columns:
-      minmax(0, 1fr)
-      minmax(6.8rem, 0.75fr);
-  }
-
-  .student-detail-grid {
-    grid-template-columns: 1fr;
-  }
 }
 </style>

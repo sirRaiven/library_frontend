@@ -142,6 +142,16 @@ function normalizeCopies(
     : [];
 }
 
+function validISBN(value: string) {
+  const isbn = value.replace(/[\s-]/g, "").toUpperCase();
+  if (!value.trim()) return true;
+  if (!/^(?:\d{9}[\dX]|\d{13})$/.test(isbn)) return false;
+  const digits = [...isbn];
+  return isbn.length === 10
+    ? digits.reduce((sum, digit, i) => sum + (digit === "X" ? 10 : Number(digit)) * (10 - i), 0) % 11 === 0
+    : digits.reduce((sum, digit, i) => sum + Number(digit) * (i % 2 ? 3 : 1), 0) % 10 === 0;
+}
+
 function validate(state: Partial<EditBookForm>): FormError[] {
   const errors: FormError[] = [];
 
@@ -203,6 +213,17 @@ function validate(state: Partial<EditBookForm>): FormError[] {
     });
   }
 
+  const limits = { title: 255, author: 255, subject: 255, publisher: 255, edition: 255, description: 2000 } as const;
+  for (const name of Object.keys(limits) as (keyof typeof limits)[]) {
+    const value = state[name] ?? "";
+    if (value.length > limits[name] || /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/.test(value)) {
+      errors.push({ name, message: `Use valid text up to ${limits[name]} characters.` });
+    }
+  }
+  const isbn = state.isbn?.trim() ?? "";
+  if (isbn !== (savedBook.value?.isbn?.trim() ?? "") && (isbn.length > 32 || !validISBN(isbn))) {
+    errors.push({ name: "isbn", message: "Check the ISBN-10 or ISBN-13, including its final digit." });
+  }
   return errors;
 }
 

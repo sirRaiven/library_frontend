@@ -818,6 +818,7 @@ export function useLibraryCardDesign() {
 
   async function loadDesign(
     force = false,
+    strict = false,
   ): Promise<LibraryCardDesign> {
     if (
       loaded.value &&
@@ -837,6 +838,7 @@ export function useLibraryCardDesign() {
         });
 
       design.value = unwrap(response);
+      loaded.value = true;
     } catch (error: any) {
       const status =
         Number(
@@ -844,6 +846,8 @@ export function useLibraryCardDesign() {
             error?.status ??
             error?.response?.status,
         ) || 0;
+
+      if (strict) throw error;
 
       if (
         status !== 404 &&
@@ -859,9 +863,9 @@ export function useLibraryCardDesign() {
         cloneLibraryCardDesign(
           DEFAULT_LIBRARY_CARD_DESIGN,
         );
+      loaded.value = true;
     } finally {
       loading.value = false;
-      loaded.value = true;
     }
 
     return design.value;
