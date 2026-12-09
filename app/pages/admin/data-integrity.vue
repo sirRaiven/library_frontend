@@ -11,15 +11,15 @@ const filter = ref<"all" | "review" | "pass" | "info">("all");
 const selectedId = ref<string | null>(null);
 const descriptions: Record<string, { scope: string; unit: string }> = {
   "schema_Columns": {
-    "scope": "Compares the 1,076 expected column definitions with the current database, including data types and nullability.",
+    "scope": "Compares source-controlled column definitions with the current database, including data types and nullability.",
     "unit": "Unmatched definitions"
   },
   "schema_Foreign keys": {
-    "scope": "Compares the 196 expected foreign-key definitions, including referenced columns, actions and validation state.",
+    "scope": "Compares source-controlled foreign-key definitions, including referenced columns, actions and validation state.",
     "unit": "Unmatched definitions"
   },
   "schema_Indexes": {
-    "scope": "Compares the 321 expected index definitions with the current database.",
+    "scope": "Compares source-controlled index definitions with the current database.",
     "unit": "Unmatched definitions"
   },
   "loan_member": {
@@ -90,25 +90,17 @@ const descriptions: Record<string, { scope: string; unit: string }> = {
     "scope": "Finds active, non-permanently-deleted Archive ledger entries with missing targets in the catalog, circulation, membership or visit domains checked by the report.",
     "unit": "Archive entries"
   },
-  "preserved_relationships": {
-    "scope": "Checks that the recovery evidence for previously detached invalid relationships is retained. The expected minimum is 12 evidence rows.",
-    "unit": "Preserved evidence rows"
-  },
-  "snapshot": {
-    "scope": "Counts retained recovery snapshots for borrowing, return, reservation and fine records. The expected minimum is 64 physical rows.",
-    "unit": "Preserved evidence rows"
-  },
-  "cleanup_record": {
-    "scope": "Checks that at least one cleanup receipt documenting the previous test-data cleanup is retained.",
-    "unit": "Cleanup receipts"
-  },
   "allocator": {
-    "scope": "Checks that the persistent reference counter table and allocation function exist. It does not test actual allocation, concurrency or rollback.",
+    "scope": "Checks the persistent counter table, allocation function, ownership registry, and database guards.",
     "unit": "Affected count"
   },
   "counter_seed": {
-    "scope": "Checks that previously recorded 2026 reference counter minimums remain available for borrowing, returns, reservations and fines.",
+    "scope": "Compares counters with the recorded historical reference floors for all retained years.",
     "unit": "Counter categories below baseline or missing"
+  },
+  "reference_owners": {
+    "scope": "Checks whether existing transaction references are registered to the correct logical document.",
+    "unit": "Unregistered or conflicting references"
   },
   "counter_live": {
     "scope": "Compares each kind and year of issued well-formed references with its persistent counter, including draft versions.",
@@ -180,7 +172,7 @@ function detailHeading(c: Check) {
   return "Document ID";
 }
 function hasSecondColumn(c: Check) {
-  return !c.id.startsWith("duplicate_") && c.id !== "receipt" && c.id !== "accession";
+  return !c.id.startsWith("duplicate_") && !["receipt", "accession", "student_no", "student_card", "student_barcode", "faculty_barcode", "faculty_employee", "term_duplicate"].includes(c.id);
 }
 function formatChecked(value: string) {
   return new Date(value).toLocaleString('en-PH', { timeZone: 'Asia/Manila' });
