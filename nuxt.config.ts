@@ -1,63 +1,14 @@
+import { normalizeStrapiOrigin } from "./config/strapi-origin.mjs";
+
 const isProduction = process.env.NODE_ENV === "production";
-
-function normalizeStrapiBaseUrl(value: unknown): string {
-  const raw = String(value ?? "").trim().replace(/\/+$/, "");
-
-  // Every frontend API path already begins with /api. A non-empty relative
-  // base such as /api would silently produce /api/api/... across the system.
-  // Use an empty value for same-origin reverse-proxy deployments instead.
-  if (!raw) return "";
-  if (raw.startsWith("/")) {
-    throw new Error(
-      "NUXT_PUBLIC_STRAPI_URL must be empty for same-origin deployment or an absolute origin such as https://api.example.edu. Do not set it to /api.",
-    );
-  }
-
-  let parsed: URL;
-  try {
-    parsed = new URL(raw);
-  } catch {
-    throw new Error(
-      "NUXT_PUBLIC_STRAPI_URL must be empty or an absolute http(s) origin.",
-    );
-  }
-
-  if (!["http:", "https:"].includes(parsed.protocol)) {
-    throw new Error("NUXT_PUBLIC_STRAPI_URL must use http: or https:.");
-  }
-
-  if (
-    parsed.pathname !== "/" ||
-    parsed.search ||
-    parsed.hash ||
-    parsed.username ||
-    parsed.password
-  ) {
-    throw new Error(
-      "NUXT_PUBLIC_STRAPI_URL must contain only the API origin (for example https://api.example.edu), with no /api path, query, fragment, or credentials.",
-    );
-  }
-
-  // Do not fail Nuxt config loading for an HTTP origin. Nuxt evaluates this
-  // file during npm install/postinstall (`nuxt prepare`), IDE tooling,
-  // typechecking, development and production builds. Treating NODE_ENV as a
-  // deployment signal here can therefore break a perfectly valid local
-  // install that talks to http://localhost:1337. Production HTTPS is enforced
-  // separately by `npm run verify:production-env`.
-  if (isProduction && parsed.protocol !== "https:") {
-    console.warn(
-      "[SNCBT security] NUXT_PUBLIC_STRAPI_URL is HTTP while NODE_ENV=production. " +
-        "This is allowed for install/build tooling, but run `npm run verify:production-env` before deployment.",
-    );
-  }
-
-  return parsed.origin;
-}
-
-const configuredStrapiUrl = normalizeStrapiBaseUrl(
-  process.env.NUXT_PUBLIC_STRAPI_URL ??
-    (isProduction ? "" : "http://localhost:1337"),
+const configuredStrapiUrl = normalizeStrapiOrigin(
+  process.env.NUXT_PUBLIC_STRAPI_URL ?? (isProduction ? "" : "http://localhost:1337"),
 );
+// Build/prepare may run against a development HTTP API; production deployment
+// is explicitly checked by build:production instead of breaking npm ci.
+if (isProduction && configuredStrapiUrl.startsWith("http:")) {
+  console.warn("[SNCBT security] HTTP API origin during build. Run npm run build:production before deployment.");
+}
 const optionalStrapiSource = configuredStrapiUrl
   ? ` ${configuredStrapiUrl}`
   : "";

@@ -19,3 +19,6 @@ The previous unit, Nuxt, browser, acceptance and E2E test suite has been removed
 Do not use production credentials, real library records, uploaded identity photos, or an operational database for automated tests.
 
 Original uploaded ZIPs retain the prior test suite for audit and rollback.
+
+## December 9, 2026 — Phase 1
+New isolated configuration contracts are available via `npm run test:phase1`. Retained historical test files and scripts are not evidence of successful current E2E coverage. Do not run historical migration or test-restoration scripts against operational data.

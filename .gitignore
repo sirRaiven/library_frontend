@@ -45,3 +45,9 @@ env-backup.txt
 *.db
 *.tsbuildinfo
 public/barcode/*.wasm
+
+# Local archival material and update tooling
+packagejson-backup.txt
+*.env.backup
+*.env.bak
+.sncbt-update-backups/
