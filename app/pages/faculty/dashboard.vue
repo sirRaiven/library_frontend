@@ -155,7 +155,7 @@ onMounted(load);
 
     <section aria-labelledby="faculty-overview-heading">
       <div class="mb-3">
-        <h2 id="faculty-overview-heading" class="text-base font-semibold text-highlighted">Your library at a glance</h2>
+        <h2 id="faculty-overview-heading" class="text-base font-semibold text-highlighted">My Library Activity</h2>
         <p class="mt-1 text-sm text-muted">See your borrowed books, upcoming reviews and book updates.</p>
       </div>
 

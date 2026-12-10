@@ -408,7 +408,7 @@ onMounted(refresh);
     <section aria-labelledby="overview-heading">
       <div class="mb-3 flex items-end justify-between gap-4">
         <div>
-          <h2 id="overview-heading" class="text-base font-semibold text-highlighted">Library at a glance</h2>
+          <h2 id="overview-heading" class="text-base font-semibold text-highlighted">My Library Activity</h2>
           <p class="mt-1 text-sm text-muted">Your current borrowing and reservation activity.</p>
         </div>
       </div>
