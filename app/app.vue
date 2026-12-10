@@ -1,7 +1,7 @@
 <template>
   <UApp>
     <NuxtLoadingIndicator
-      color="#047857"
+      color="var(--ui-primary)"
       error-color="#b91c1c"
       :height="3"
       :throttle="160"

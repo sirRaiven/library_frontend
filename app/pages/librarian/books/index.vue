@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LibraryBookCover from "~/components/shared/LibraryBookCover.vue";
 import CatalogArchiveDialog from "~/components/librarian/CatalogArchiveDialog.vue";
 import type { InventoryExportRow } from "~/composables/useLibraryInventoryExcel";
 import { useLibraryInventoryExcel } from "~/composables/useLibraryInventoryExcel";
@@ -418,40 +419,6 @@ function editBookRoute(book: CatalogBook) {
   return identifier
     ? `/librarian/books/${identifier}/edit`
     : "/librarian/books";
-}
-
-const bookCoverThemes = [
-  "bg-elevated text-muted ring-default",
-  "bg-elevated text-muted ring-default",
-  "bg-elevated text-muted ring-default",
-  "bg-elevated text-muted ring-default",
-] as const;
-
-function bookCoverTheme(book: CatalogBook): string {
-  const seed = `${book.title}|${book.author}|${book.call_number ?? ""}`;
-  let hash = 0;
-
-  for (let index = 0; index < seed.length; index += 1) {
-    hash = (hash * 31 + seed.charCodeAt(index)) >>> 0;
-  }
-
-  return bookCoverThemes[hash % bookCoverThemes.length] ?? bookCoverThemes[0];
-}
-
-function bookCoverLabel(book: CatalogBook): string {
-  return (
-    book.classification_number?.trim() ||
-    book.call_number?.trim() ||
-    "Library Book"
-  );
-}
-
-function bookCoverSecondaryLabel(book: CatalogBook): string {
-  return (
-    book.author_number?.trim() ||
-    book.call_number?.trim() ||
-    "SNCBT Collection"
-  );
 }
 
 function bookActionItems(book: CatalogBook) {
@@ -886,7 +853,7 @@ onBeforeUnmount(() => {
 
       <div
         v-if="isLoading"
-        class="grid gap-4 xl:grid-cols-2"
+        class="libis-staff-catalog-grid"
       >
         <UCard
           v-for="item in 6"
@@ -894,7 +861,7 @@ onBeforeUnmount(() => {
         >
           <div class="flex gap-4">
             <USkeleton
-              class="h-52 w-full shrink-0 rounded-2xl sm:min-h-[248px] sm:w-40"
+              class="h-36 w-24 shrink-0 rounded-lg sm:h-40 sm:w-28"
             />
 
             <div class="flex-1 space-y-3">
@@ -909,77 +876,35 @@ onBeforeUnmount(() => {
 
       <div
         v-else-if="books.length > 0"
-        class="grid gap-4 xl:grid-cols-2"
+        class="libis-staff-catalog-grid"
       >
         <UCard
           v-for="book in books"
           :key="book.documentId ?? book.id"
-          class="group transition-[transform,box-shadow,border-color] duration-200 hover:border-primary/25 hover:shadow-sm motion-reduce:transform-none dark:hover:shadow-black/20"
+          class="libis-staff-book-card group"
         >
-          <div
-            class="flex flex-col gap-5 sm:flex-row"
-          >
-            <button
-              type="button"
-              class="relative hidden min-h-[11rem] w-32 shrink-0 overflow-hidden rounded-xl ring-1 ring-inset transition-[box-shadow] duration-150 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:flex sm:self-stretch"
-              :class="bookCoverTheme(book)"
-              :aria-label="`Open ${book.title}`"
-              @click="openBook(book)"
-            >
-
-              <span
-                class="relative flex h-full w-full flex-col p-4 text-left sm:p-5"
-              >
-                <span
-                  class="flex size-12 items-center justify-center rounded-lg bg-default border border-default text-primary"
-                >
-                  <UIcon
-                    name="i-lucide-book-open"
-                    class="size-6.5 transition-transform duration-200 group-hover:scale-105"
-                  />
-                </span>
-
-                <span class="mt-auto min-w-0">
-                  <span
-                    class="block text-[10px] font-bold uppercase tracking-[0.2em] opacity-65"
-                  >
-                    SNCBT Library
-                  </span>
-                  <span
-                    class="mt-2 block break-words text-lg font-bold leading-tight tracking-tight sm:text-xl"
-                  >
-                    {{ bookCoverLabel(book) }}
-                  </span>
-                  <span
-                    class="mt-1.5 block truncate text-[11px] font-semibold uppercase tracking-[0.14em] opacity-60"
-                  >
-                    {{ bookCoverSecondaryLabel(book) }}
-                  </span>
-                </span>
-              </span>
+          <div class="libis-staff-book-card__layout">
+            <button type="button" class="libis-staff-book-card__cover" :aria-label="`Open ${book.title}`" @click="openBook(book)">
+              <LibraryBookCover :title="book.title" :author="book.author" :call-number="book.call_number" :classification="book.classification_number" :category="book.subject" />
             </button>
 
             <div class="min-w-0 flex-1">
               <div
                 class="flex items-start justify-between gap-3"
               >
-                <div class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary sm:hidden" aria-hidden="true">
-                  <UIcon name="i-lucide-book-open" class="size-5" />
-                </div>
-
                 <button
                   type="button"
                   class="min-w-0 flex-1 text-left focus-visible:outline-none"
                   @click="openBook(book)"
                 >
                   <h2
-                    class="line-clamp-2 text-lg font-semibold leading-snug text-highlighted transition-colors hover:text-primary focus-visible:text-primary"
+                    class="text-base font-semibold leading-snug text-highlighted transition-colors hover:text-primary focus-visible:text-primary sm:text-lg break-words"
                   >
                     {{ book.title }}
                   </h2>
 
                   <p
-                    class="mt-1 truncate text-sm text-muted"
+                    class="mt-1 break-words text-sm text-muted"
                   >
                     {{ book.author }}
                   </p>
@@ -1013,12 +938,12 @@ onBeforeUnmount(() => {
               <div
                 class="mt-4 grid gap-2 text-sm sm:grid-cols-2"
               >
-                <div>
+                <div v-if="book.isbn" class="min-w-0">
                   <p class="text-xs text-muted">
                     ISBN
                   </p>
                   <p
-                    class="truncate font-medium text-highlighted"
+                    class="break-all font-medium text-highlighted"
                   >
                     {{ book.isbn || "Not provided" }}
                   </p>
@@ -1029,34 +954,18 @@ onBeforeUnmount(() => {
                     Call number
                   </p>
                   <p
-                    class="truncate font-mono font-medium text-highlighted"
+                    class="break-words font-mono font-medium text-highlighted"
                   >
                     {{ book.call_number || "Not provided" }}
                   </p>
                 </div>
               </div>
 
-              <div
-                class="mt-4 flex flex-wrap gap-2"
-              >
-                <UBadge
-                  color="neutral"
-                  variant="soft"
-                >
-                  {{ book.totalCopies }} total
-                </UBadge>
-
-                <UBadge
-                  :color="
-                    book.availableCopies > 0
-                      ? 'success'
-                      : 'warning'
-                  "
-                  variant="soft"
-                >
-                  {{ book.availableCopies }}
-                  available
-                </UBadge>
+              <div class="mt-4 flex flex-wrap items-center gap-2 text-sm">
+                <span class="inline-flex items-center gap-1.5 font-medium" :class="book.availableCopies > 0 ? 'text-success' : 'text-warning'">
+                  <UIcon :name="book.availableCopies > 0 ? 'i-lucide-circle-check' : 'i-lucide-clock-3'" class="size-4" />
+                  {{ book.availableCopies }} of {{ book.totalCopies }} available
+                </span>
 
                 <UBadge
                   v-if="
@@ -1113,7 +1022,7 @@ onBeforeUnmount(() => {
                   View record
                   <UIcon
                     name="i-lucide-arrow-right"
-                    class="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
+                    class="size-4 libis-interaction-arrow"
                   />
                 </button>
               </div>

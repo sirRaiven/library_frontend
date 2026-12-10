@@ -258,19 +258,19 @@ onMounted(() => {
 
     <div
       v-if="collection.loading.value && !collection.books.value.length"
-      class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
+      class="libis-member-catalog-grid"
     >
       <UCard
         v-for="index in PAGE_SIZE"
         :key="index"
         :ui="{ body: 'space-y-4 p-0 sm:p-0' }"
       >
-        <USkeleton class="aspect-[4/3] w-full" />
+        <USkeleton class="h-40 w-full" />
         <div class="space-y-3 p-5">
           <USkeleton class="h-5 w-4/5" />
           <USkeleton class="h-4 w-1/2" />
-          <USkeleton class="h-16 w-full" />
-          <USkeleton class="h-9 w-full" />
+          <USkeleton class="h-10 w-full" />
+          <USkeleton class="h-6 w-3/4" />
         </div>
       </UCard>
     </div>
@@ -295,7 +295,7 @@ onMounted(() => {
 
     <div
       v-else-if="collection.books.value.length"
-      class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
+      class="libis-member-catalog-grid"
       :class="collection.loading.value ? 'pointer-events-none opacity-60' : ''"
     >
       <StudentBookCard

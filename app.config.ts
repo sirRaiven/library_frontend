@@ -29,7 +29,7 @@ export default defineAppConfig({
       slots: {
         base: [
           "min-h-9 rounded-md font-medium",
-          "transition-[color,background-color,border-color,box-shadow,transform] duration-150",
+          "transition-[color,background-color,border-color,box-shadow,transform] duration-150 motion-reduce:transition-none",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-default",
         ].join(" "),
       },
@@ -37,26 +37,26 @@ export default defineAppConfig({
 
     input: {
       slots: {
-        base: "rounded-md shadow-[var(--sncbt-shadow-control)] focus-visible:ring-2 focus-visible:ring-primary/35",
+        base: "rounded-md transition-[background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none shadow-[var(--sncbt-shadow-control)] focus-visible:ring-2 focus-visible:ring-primary/35",
       },
     },
 
     textarea: {
       slots: {
-        base: "rounded-md shadow-[var(--sncbt-shadow-control)] focus-visible:ring-2 focus-visible:ring-primary/35",
+        base: "rounded-md transition-[background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none shadow-[var(--sncbt-shadow-control)] focus-visible:ring-2 focus-visible:ring-primary/35",
       },
     },
 
     select: {
       slots: {
-        base: "rounded-md shadow-[var(--sncbt-shadow-control)]",
+        base: "rounded-md transition-[background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none shadow-[var(--sncbt-shadow-control)]",
         content: "rounded-lg shadow-[var(--sncbt-shadow-overlay)]",
       },
     },
 
     selectMenu: {
       slots: {
-        base: "rounded-md shadow-[var(--sncbt-shadow-control)]",
+        base: "rounded-md transition-[background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none shadow-[var(--sncbt-shadow-control)]",
         content: "rounded-lg shadow-[var(--sncbt-shadow-overlay)]",
       },
     },

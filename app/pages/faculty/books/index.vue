@@ -213,14 +213,14 @@ onBeforeUnmount(() => {
 
       <div
         v-if="portal.loading.value && !portal.books.value.length"
-        class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
+        class="libis-member-catalog-grid"
       >
-        <USkeleton v-for="item in 6" :key="item" class="h-64 rounded-2xl" />
+        <USkeleton v-for="item in 6" :key="item" class="h-[21rem] rounded-xl" />
       </div>
 
       <section
         v-else-if="portal.books.value.length"
-        class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
+        class="libis-member-catalog-grid"
         :class="portal.loading.value ? 'pointer-events-none opacity-60' : ''"
       >
         <PortalBookCard
