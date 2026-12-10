@@ -100,6 +100,8 @@ function httpStatus(error: unknown): number | undefined {
 
 export function useStudentBooks() {
   const auth = useAuth();
+  const catalogRevision = useState<number>("student-catalog-request-revision", () => 0);
+  const detailRevision = useState<number>("student-catalog-detail-revision", () => 0);
   const session = useStudentSession();
   const config = useRuntimeConfig();
   const route = useRoute();
@@ -196,6 +198,7 @@ export function useStudentBooks() {
       search: String(nextFilters.search ?? filters.value.search).trim(),
     };
 
+    const revision = ++catalogRevision.value;
     loading.value = true;
     error.value = "";
 
@@ -216,6 +219,7 @@ export function useStudentBooks() {
         },
       );
 
+      if (revision !== catalogRevision.value) return books.value;
       books.value = response.data.map(normalizeBook);
       categories.value = response.meta.categories;
       categoryOptions.value = response.meta.categoryOptions ?? [];
@@ -232,23 +236,26 @@ export function useStudentBooks() {
 
       return books.value;
     } catch (caught) {
+      if (revision !== catalogRevision.value) return books.value;
       if (await handleUnauthorized(caught)) return [];
       error.value = auth.getErrorMessage(caught);
       throw caught;
     } finally {
-      loading.value = false;
+      if (revision === catalogRevision.value) loading.value = false;
     }
   }
 
   async function loadBook(documentId: string): Promise<StudentBookRecord | null> {
+    const revision = ++detailRevision.value;
     const identifier = documentId.trim();
 
     if (!identifier) {
       detailError.value = "The book identifier is missing.";
       selectedBook.value = null;
+      detailLoading.value = false;
       return null;
     }
-
+    selectedBook.value = null;
     detailLoading.value = true;
     detailError.value = "";
 
@@ -261,15 +268,17 @@ export function useStudentBooks() {
         },
       );
 
+      if (revision !== detailRevision.value) return null;
       selectedBook.value = normalizeBook(response.data);
       return selectedBook.value;
     } catch (caught) {
+      if (revision !== detailRevision.value) return null;
       if (await handleUnauthorized(caught)) return null;
       detailError.value = auth.getErrorMessage(caught);
       selectedBook.value = null;
       throw caught;
     } finally {
-      detailLoading.value = false;
+      if (revision === detailRevision.value) detailLoading.value = false;
     }
   }
 

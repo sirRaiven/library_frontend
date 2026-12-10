@@ -96,11 +96,22 @@ async function syncRoute() {
   await router.replace({ query });
 }
 
+let loadRevision = 0;
+let settingPage = false;
+function setPage(value: number) {
+  settingPage = true;
+  try { page.value = value; } finally { settingPage = false; }
+}
 async function load() {
+  const revision = ++loadRevision;
   try {
     await collection.loadBooks(currentFilters());
-    page.value = collection.pagination.value.page;
+    if (revision === loadRevision && page.value !== collection.pagination.value.page) {
+      setPage(collection.pagination.value.page);
+      await syncRoute();
+    }
   } catch (error) {
+    if (revision !== loadRevision) return;
     toast.add({
       title: "Unable to load the book collection",
       description: collection.error.value || useAuth().getErrorMessage(error),
@@ -111,7 +122,7 @@ async function load() {
 }
 
 async function submitSearch() {
-  page.value = 1;
+  setPage(1);
   await syncRoute();
   await load();
 }
@@ -121,22 +132,23 @@ async function clearFilters() {
   category.value = ALL_CATEGORIES;
   availability.value = "all";
   sort.value = "title-asc";
-  page.value = 1;
+  setPage(1);
   collection.resetFilters();
   await syncRoute();
   await load();
 }
 
 watch(page, async (value, previous) => {
-  if (value === previous || collection.loading.value) return;
+  if (value === previous || settingPage) return;
   await syncRoute();
   await load();
 
   if (import.meta.client) {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
-});
+}, { flush: "sync" });
 
+onBeforeUnmount(() => { loadRevision++; });
 onMounted(() => {
   // Results and filter options are independent. Let the collection render first
   // if the option registry is slower or unavailable.

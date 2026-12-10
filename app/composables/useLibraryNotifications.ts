@@ -1,3 +1,4 @@
+import { createVisiblePoller } from "~/utils/visible-polling";
 export type NotificationSeverity =
   | "Info"
   | "Success"
@@ -437,45 +438,19 @@ export function useLibraryNotifications() {
     return response.data;
   }
 
-  function startPolling(
-    intervalMilliseconds = 120_000,
-  ) {
-    if (!import.meta.client || !auth.isLibrarian.value) {
-      return;
-    }
-
-    void loadSummary(true);
-
-    if (!pollingTimer) {
-      pollingTimer =
-        window.setInterval(
-          () => {
-            if (
-              document.visibilityState ===
-              "visible"
-            ) {
-              void loadSummary(true);
-            }
-          },
-          intervalMilliseconds,
-        );
-    }
-
-    if (!visibilityHandler) {
-      visibilityHandler = () => {
-        if (
-          document.visibilityState ===
-          "visible"
-        ) {
-          void loadSummary(true);
-        }
-      };
-
-      document.addEventListener(
-        "visibilitychange",
-        visibilityHandler,
-      );
-    }
+  function startPolling(intervalMilliseconds = 120_000) {
+    if (!import.meta.client || !auth.isLibrarian.value || pollingTimer !== null) return;
+    const tick = createVisiblePoller(
+      () => auth.isLibrarian.value ? loadSummary(true) : Promise.resolve(null),
+      () => document.visibilityState === "visible" && auth.isLibrarian.value,
+    );
+    // A brief cooldown avoids repeated fetches when the user switches tabs.
+    const gap = Math.min(30_000, intervalMilliseconds);
+    const refreshVisible = () => { void tick(gap); };
+    pollingTimer = window.setInterval(refreshVisible, intervalMilliseconds);
+    visibilityHandler = refreshVisible;
+    document.addEventListener("visibilitychange", visibilityHandler);
+    refreshVisible();
   }
 
   function stopPolling() {
@@ -483,7 +458,7 @@ export function useLibraryNotifications() {
       return;
     }
 
-    if (pollingTimer) {
+    if (pollingTimer !== null) {
       window.clearInterval(
         pollingTimer,
       );

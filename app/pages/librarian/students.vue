@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { passwordChecks as policyChecks } from "~/utils/password-policy";
+
 import StudentRestrictedInput from "~/components/shared/StudentRestrictedInput.vue";
 import { studentProfileInputErrors, studentInputError } from "~/utils/student-input-rules";
 import { sectionOptions, sectionFromSelection, validStudentSection, compactYearSection } from "~/utils/student-registration-format";
@@ -200,17 +202,9 @@ function manualPasswordIssues(
 ): string[] {
   const issues: string[] = [];
 
-  if (password.length < 12) {
-    issues.push(
-      "Use at least 12 characters.",
-    );
-  }
-
-  if (password.length > 128) {
-    issues.push(
-      "Use no more than 128 characters.",
-    );
-  }
+  const checks = policyChecks(password);
+  if (!checks.length) issues.push("Use at least 6 characters.");
+  if (!checks.byteLimit) issues.push("Use no more than 72 UTF-8 bytes.");
 
   if (password !== password.trim()) {
     issues.push(
@@ -218,29 +212,8 @@ function manualPasswordIssues(
     );
   }
 
-  if (!/[A-Z]/.test(password)) {
-    issues.push(
-      "Add at least one uppercase letter.",
-    );
-  }
-
-  if (!/[a-z]/.test(password)) {
-    issues.push(
-      "Add at least one lowercase letter.",
-    );
-  }
-
-  if (!/\d/.test(password)) {
-    issues.push(
-      "Add at least one number.",
-    );
-  }
-
-  if (!/[^A-Za-z0-9\s]/.test(password)) {
-    issues.push(
-      "Add at least one symbol.",
-    );
-  }
+  if (!checks.uppercase) issues.push("Add at least one uppercase letter (A–Z).");
+  if (!checks.special) issues.push("Add at least one special character (e.g. @#$%).");
 
   const loweredPassword =
     password.toLowerCase();
@@ -298,30 +271,9 @@ const manualPasswordChecks = computed(
         .temporaryPassword ?? "";
 
     return [
-      {
-        label: "12 to 128 characters",
-        met:
-          password.length >= 12 &&
-          password.length <= 128,
-      },
-      {
-        label:
-          "Uppercase and lowercase letters",
-        met:
-          /[A-Z]/.test(password) &&
-          /[a-z]/.test(password),
-      },
-      {
-        label: "At least one number",
-        met: /\d/.test(password),
-      },
-      {
-        label: "At least one symbol",
-        met:
-          /[^A-Za-z0-9\s]/.test(
-            password,
-          ),
-      },
+      { label: "At least 6 characters, max. 72 UTF-8 bytes", met: policyChecks(password).length && policyChecks(password).byteLimit },
+      { label: "At least one uppercase letter (A–Z)", met: policyChecks(password).uppercase },
+      { label: "At least one special character (e.g. @#$%)", met: policyChecks(password).special },
       {
         label:
           "Does not contain account identifiers",
@@ -2182,7 +2134,7 @@ onBeforeUnmount(() => {
                       v-model="registrationForm.portalAccount.temporaryPassword"
                       :type="showRegistrationPassword ? 'text' : 'password'"
                       autocomplete="new-password"
-                      placeholder="Enter 12–128 characters"
+                      placeholder="Enter a temporary password"
                       class="w-full font-mono"
                     >
                       <template #trailing>

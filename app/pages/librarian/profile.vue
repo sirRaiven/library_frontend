@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { meetsPasswordPolicy, PASSWORD_REQUIREMENTS } from "~/utils/password-policy";
+
 import AppPageHeader from "~/components/shared/AppPageHeader.vue";
 import MemberProfilePhoto from "~/components/shared/MemberProfilePhoto.vue";
 
@@ -30,7 +32,7 @@ const passwordFields = [
   { key: "password", label: "New password", autocomplete: "new-password" },
   { key: "passwordConfirmation", label: "Confirm new password", autocomplete: "new-password" },
 ] as const;
-const passwordValid = computed(() => form.password.length >= 12 && new TextEncoder().encode(form.password).length <= 72 && /[a-z]/.test(form.password) && /[A-Z]/.test(form.password) && /[0-9]/.test(form.password) && /[^A-Za-z0-9]/.test(form.password));
+const passwordValid = computed(() => meetsPasswordPolicy(form.password));
 const busy = ref(false);
 const passwordError = ref("");
 const canSave = computed(() => !!profile.value && !!form.currentPassword && passwordValid.value && form.password !== form.currentPassword && form.password === form.passwordConfirmation && !maintenance.enabled.value && !busy.value);
@@ -97,7 +99,7 @@ onMounted(() => { if (!profile.value && !account.loading.value && !account.error
               <template #trailing><UButton type="button" color="neutral" variant="ghost" size="xs" :icon="reveal[field.key] ? 'i-lucide-eye-off' : 'i-lucide-eye'" :aria-label="`${reveal[field.key] ? 'Hide' : 'Show'} ${field.label.toLowerCase()}`" :aria-pressed="reveal[field.key]" @click="reveal[field.key] = !reveal[field.key]" /></template>
             </UInput>
           </UFormField>
-          <p class="text-xs leading-5 text-muted">Use at least 12 characters, with uppercase and lowercase letters, a number and a symbol. Maximum 72 UTF-8 bytes.</p>
+          <p class="text-xs leading-5 text-muted">{{ PASSWORD_REQUIREMENTS }}</p>
           <UAlert v-if="passwordError" color="error" variant="soft" :description="passwordError" />
           <UAlert v-if="maintenance.enabled.value" color="warning" variant="soft" description="Password changes are unavailable during maintenance." />
           <UButton type="submit" label="Change password" :disabled="!canSave" :loading="busy" />

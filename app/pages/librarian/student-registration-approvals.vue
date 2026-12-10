@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { meetsPasswordPolicy, PASSWORD_REQUIREMENTS } from "~/utils/password-policy";
+
 import RecordArchiveAction from "~/components/librarian/RecordArchiveAction.vue";
 import { localLibraryReport, type LibrarianExportChoice } from "~/utils/librarian-export-choices";
 import AppDataSkeleton from "~/components/shared/AppDataSkeleton.vue";
@@ -363,11 +365,8 @@ function resetErrors(state: typeof resetForm): FormError[] {
     });
   }
   if (state.passwordMode === "Manual") {
-    if (state.temporaryPassword.length < 12) {
-      errors.push({
-        name: "temporaryPassword",
-        message: "Temporary password must contain at least 12 characters.",
-      });
+    if (!meetsPasswordPolicy(state.temporaryPassword)) {
+      errors.push({ name: "temporaryPassword", message: PASSWORD_REQUIREMENTS });
     }
     if (state.temporaryPassword !== state.confirmTemporaryPassword) {
       errors.push({
@@ -1374,6 +1373,7 @@ const reportChoices: LibrarianExportChoice[] = [{
             <UButton label="Enter Password" :color="resetForm.passwordMode === 'Manual' ? 'warning' : 'neutral'" :variant="resetForm.passwordMode === 'Manual' ? 'solid' : 'ghost'" @click="() => { resetForm.passwordMode = 'Manual'; }" />
           </div>
           <template v-if="resetForm.passwordMode === 'Manual'">
+            <p class="text-xs text-muted">{{ PASSWORD_REQUIREMENTS }}</p>
             <UFormField name="temporaryPassword" label="Temporary Password" required>
               <UInput v-model="resetForm.temporaryPassword" :type="showResetPassword ? 'text' : 'password'" class="w-full">
                 <template #trailing>

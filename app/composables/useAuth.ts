@@ -72,8 +72,16 @@ interface AuthFetchOptions {
   cache?: RequestCache;
 }
 
-let activeRefreshRequest: { generation: number; promise: Promise<boolean> } | null = null;
-const activeGetRequests = new Map<string, Promise<unknown>>();
+type RequestState = {
+  refresh: { generation: number; promise: Promise<boolean> } | null;
+  reads: Map<string, Promise<unknown>>;
+};
+const requestStates = new WeakMap<object, RequestState>();
+function requestState(app: object): RequestState {
+  let state = requestStates.get(app);
+  if (!state) { state = { refresh: null, reads: new Map() }; requestStates.set(app, state); }
+  return state;
+}
 
 function stableRequestValue(value: unknown): unknown {
   if (Array.isArray(value)) {
@@ -196,6 +204,7 @@ function normalizeRole(role?: StrapiRole | null): ApplicationRole {
 }
 
 export function useAuth() {
+  const requests = requestState(useNuxtApp());
   const config = useRuntimeConfig();
 
   const strapiUrl = String(config.public.strapiUrl).replace(/\/$/, "");
@@ -297,6 +306,7 @@ export function useAuth() {
 
   function clearSession() {
     sessionGeneration.value++;
+    requests.reads.clear();
     accessToken.value = null;
     user.value = null;
     sessionHint.value = null;
@@ -465,11 +475,11 @@ export function useAuth() {
 
   async function refreshSession(): Promise<boolean> {
     const generation = sessionGeneration.value;
-    if (activeRefreshRequest?.generation === generation) return await activeRefreshRequest.promise;
+    if (requests.refresh?.generation === generation) return await requests.refresh.promise;
     const promise = performRefresh(generation).finally(() => {
-      if (activeRefreshRequest?.promise === promise) activeRefreshRequest = null;
+      if (requests.refresh?.promise === promise) requests.refresh = null;
     });
-    activeRefreshRequest = { generation, promise };
+    requests.refresh = { generation, promise };
     return await promise;
   }
 
@@ -590,11 +600,15 @@ export function useAuth() {
     }
 
     if (method !== "GET" || options.body) {
+      requests.reads.clear();
       try {
         return await executeWithRefresh();
       } catch (caught) {
         maintenance.applyReadOnlyError(caught);
         throw caught;
+      } finally {
+        // A post-write refresh must never join a read started before the write.
+        requests.reads.clear();
       }
     }
 
@@ -603,17 +617,17 @@ export function useAuth() {
     const dedupeKey = `${generation}:${requestDedupeKey(requestUrl, {
       ...options, headers: createRequestHeaders(options.headers, accessToken.value),
     })}`;
-    const existing = activeGetRequests.get(dedupeKey);
+    const existing = requests.reads.get(dedupeKey);
     if (existing) {
       return await (existing as Promise<T>);
     }
 
     const pending = executeWithRefresh().finally(() => {
-      if (activeGetRequests.get(dedupeKey) === pending) {
-        activeGetRequests.delete(dedupeKey);
+      if (requests.reads.get(dedupeKey) === pending) {
+        requests.reads.delete(dedupeKey);
       }
     });
-    activeGetRequests.set(dedupeKey, pending);
+    requests.reads.set(dedupeKey, pending);
 
     return await pending;
   }

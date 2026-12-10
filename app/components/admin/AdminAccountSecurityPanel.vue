@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { meetsPasswordPolicy, PASSWORD_REQUIREMENTS } from "~/utils/password-policy";
+
 import type {
   AdminAccountSecurityData,
   AdminAuthenticationSession,
@@ -154,13 +156,8 @@ async function confirmRevokeAll() {
 
 async function confirmPasswordReset() {
   if (action.value) return;
-  if (temporaryPassword.value.length < 12) {
-    toast.add({
-      title: "Temporary password is too short",
-      description: "Use at least 12 characters.",
-      color: "warning",
-      icon: "i-lucide-triangle-alert",
-    });
+  if (!meetsPasswordPolicy(temporaryPassword.value)) {
+    toast.add({ title: "Password requirements not met", description: PASSWORD_REQUIREMENTS, color: "warning" });
     return;
   }
   if (temporaryPassword.value !== passwordConfirmation.value) {
@@ -448,7 +445,7 @@ onMounted(loadSecurity);
             The password is never returned by the API or written to audit records. All active sessions will be invalidated.
           </p>
         </div>
-        <UFormField label="Temporary Password" required help="Use 12–128 characters and avoid the username or email address.">
+        <UFormField label="Temporary Password" required :help="`${PASSWORD_REQUIREMENTS} Avoid the username or email address.`">
           <UInput
             v-model="temporaryPassword"
             :type="revealPassword ? 'text' : 'password'"

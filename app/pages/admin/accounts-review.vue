@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { meetsPasswordPolicy, PASSWORD_REQUIREMENTS } from "~/utils/password-policy";
+
 import AppSummaryItem from "~/components/shared/AppSummaryItem.vue";
 import AppRecordCard from "~/components/shared/AppRecordCard.vue";
 import AppResponsiveDataView from "~/components/shared/AppResponsiveDataView.vue";
@@ -145,12 +147,12 @@ async function createLinkedAccount() {
     !selectedProfile.value ||
     createForm.username.trim().length < 3 ||
     !createForm.email.includes("@") ||
-    createForm.password.length < 12 ||
+    !meetsPasswordPolicy(createForm.password) ||
     saving.value
   ) {
     toast.add({
       title: "Complete the account information",
-      description: "Use a valid email, a username of at least 3 characters, and a temporary password of at least 12 characters.",
+      description: `Use a valid email and a username of at least 3 characters. ${PASSWORD_REQUIREMENTS}`,
       color: "warning",
       icon: "i-lucide-triangle-alert",
     });
@@ -471,7 +473,7 @@ onMounted(loadReview);
           <UFormField label="Email Address" required>
             <UInput v-model="createForm.email" type="email" autocomplete="off" class="w-full" />
           </UFormField>
-          <UFormField label="Temporary Password" required class="sm:col-span-2" help="Use at least 12 characters and share it through a secure channel.">
+          <UFormField label="Temporary Password" required class="sm:col-span-2" :help="`${PASSWORD_REQUIREMENTS} Share it through a secure channel.`">
             <UInput v-model="createForm.password" type="password" autocomplete="new-password" class="w-full" />
           </UFormField>
           <UCheckbox v-model="createForm.confirmed" label="Mark account as confirmed" class="sm:col-span-2" />

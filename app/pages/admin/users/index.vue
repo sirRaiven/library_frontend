@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { meetsPasswordPolicy, PASSWORD_REQUIREMENTS } from "~/utils/password-policy";
+
 import AppDialogFrame from "~/components/shared/AppDialogFrame.vue";
 import AppFilterBar from "~/components/shared/AppFilterBar.vue";
 import AppRecordCard from "~/components/shared/AppRecordCard.vue";
@@ -226,12 +228,12 @@ async function createAccount() {
   if (
     createForm.username.trim().length < 3 ||
     !createForm.email.includes("@") ||
-    createForm.password.length < 12 ||
+    !meetsPasswordPolicy(createForm.password) ||
     !createForm.roleId
   ) {
     toast.add({
       title: "Complete the required account information",
-      description: "Use a valid email, a username of at least 3 characters, and a temporary password of at least 12 characters.",
+      description: `Use a valid email and a username of at least 3 characters. ${PASSWORD_REQUIREMENTS}`,
       color: "warning",
       icon: "i-lucide-triangle-alert",
     });
@@ -583,7 +585,7 @@ onMounted(async () => {
           <UFormField label="Email Address" required>
             <UInput v-model="createForm.email" type="email" autocomplete="off" class="w-full" />
           </UFormField>
-          <UFormField label="Temporary Password" required class="sm:col-span-2" help="Use at least 12 characters and share it through a secure channel.">
+          <UFormField label="Temporary Password" required class="sm:col-span-2" :help="`${PASSWORD_REQUIREMENTS} Share it through a secure channel.`">
             <UInput v-model="createForm.password" type="password" autocomplete="new-password" class="w-full" />
           </UFormField>
           <UFormField label="Application Role" required class="sm:col-span-2">

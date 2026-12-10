@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { meetsPasswordPolicy, PASSWORD_REQUIREMENTS } from "~/utils/password-policy";
+
 import LibraryFooter from "~/components/shared/LibraryFooter.vue";
 import StudentRestrictedInput from "~/components/shared/StudentRestrictedInput.vue";
 import { studentProfileInputErrors } from "~/utils/student-input-rules";
@@ -191,10 +193,10 @@ function registrationErrors(state: PublicStudentRegistrationInput): FormError[] 
   if (state.student.programCode && !programOptions.value.some(item => item.value === state.student.programCode)) errors.push({ name: "student.programCode", message: "Select an available program." });
   if (state.student.yearLevelCode && !yearOptions.value.some(item => item.value === state.student.yearLevelCode)) errors.push({ name: "student.yearLevelCode", message: "Select an available year or grade level." });
   if (state.student.sex && !sexOptions.some(item => item.value === state.student.sex)) errors.push({ name: "student.sex", message: "Select a valid sex option." });
-  if (state.account.password.length > 0 && (state.account.password.length < 12 || state.account.password.length > 128)) {
+  if (state.account.password.length > 0 && !meetsPasswordPolicy(state.account.password)) {
     errors.push({
       name: "account.password",
-      message: "Password must contain 12 to 128 characters.",
+      message: PASSWORD_REQUIREMENTS,
     });
   }
   if (state.account.password !== state.account.confirmPassword) {
@@ -534,7 +536,7 @@ onMounted(() => {
                 </UInput>
               </UFormField>
             </div>
-            <UAlert class="mt-4" color="info" variant="soft" icon="i-lucide-shield-check" title="Password requirements" description="Use 12 or more characters with uppercase, lowercase, number, and symbol. Do not include your Student number or email name." />
+            <UAlert class="mt-4" color="info" variant="soft" icon="i-lucide-shield-check" title="Password requirements" :description="`${PASSWORD_REQUIREMENTS} Do not include your Student number or email name.`" />
           </section>
 
           <section v-show="registrationStep === 1" class="sncbt-form-section">
@@ -661,10 +663,6 @@ onMounted(() => {
             </div>
           </div>
 
-          <div class="rounded-2xl border border-default bg-elevated p-4 text-sm">
-            <p class="text-xs font-semibold uppercase tracking-wide text-muted">Request Number</p>
-            <p class="mt-1 font-mono font-semibold text-highlighted">{{ helpResult.requestNo }}</p>
-          </div>
 
           <UAlert
             color="warning"

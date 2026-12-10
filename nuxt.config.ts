@@ -64,6 +64,8 @@ if (isProduction) {
   securityHeaders["Strict-Transport-Security"] = hsts.join("; ");
 }
 
+const privatePageHeaders = { ...securityHeaders, "Cache-Control": "no-store, max-age=0", "X-Robots-Tag": "noindex, nofollow" };
+
 export default defineNuxtConfig({
   compatibilityDate: "2027-08-05",
   ssr: true,
@@ -98,14 +100,15 @@ export default defineNuxtConfig({
     // Rendering them on the server from only the privacy-safe session hint can
     // produce different markup than the hydrated client. Keep public entry
     // pages SSR-capable, but render all private portal shells on the client.
-    "/admin": { ssr: false, headers: securityHeaders },
-    "/admin/**": { ssr: false, headers: securityHeaders },
-    "/librarian": { ssr: false, headers: securityHeaders },
-    "/librarian/**": { ssr: false, headers: securityHeaders },
-    "/student": { ssr: false, headers: securityHeaders },
-    "/student/**": { ssr: false, headers: securityHeaders },
-    "/faculty": { ssr: false, headers: securityHeaders },
-    "/faculty/**": { ssr: false, headers: securityHeaders },
+    "/student-registration": { headers: privatePageHeaders },
+    "/admin": { ssr: false, headers: privatePageHeaders },
+    "/admin/**": { ssr: false, headers: privatePageHeaders },
+    "/librarian": { ssr: false, headers: privatePageHeaders },
+    "/librarian/**": { ssr: false, headers: privatePageHeaders },
+    "/student": { ssr: false, headers: privatePageHeaders },
+    "/student/**": { ssr: false, headers: privatePageHeaders },
+    "/faculty": { ssr: false, headers: privatePageHeaders },
+    "/faculty/**": { ssr: false, headers: privatePageHeaders },
   },
 
   app: {

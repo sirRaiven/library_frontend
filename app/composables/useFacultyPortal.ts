@@ -196,6 +196,8 @@ function emptyDashboard(): FacultyDashboardData {
 
 export function useFacultyPortal() {
   const auth = useAuth();
+  const catalogRevision = useState<number>("faculty-catalog-request-revision", () => 0);
+  const detailRevision = useState<number>("faculty-catalog-detail-revision", () => 0);
   const config = useRuntimeConfig();
   const route = useRoute();
 
@@ -342,6 +344,7 @@ export function useFacultyPortal() {
     page?: number;
     pageSize?: number;
   } = {}) {
+    const revision = ++catalogRevision.value;
     loading.value = true;
     error.value = "";
     try {
@@ -362,35 +365,41 @@ export function useFacultyPortal() {
           pageSize: input.pageSize ?? 12,
         },
       });
+      if (revision !== catalogRevision.value) return books.value;
       books.value = response.data.map(normalizeBook);
       categories.value = response.meta.categories ?? [];
       categoryOptions.value = response.meta.categoryOptions ?? [];
       pagination.value = response.meta.pagination;
       return books.value;
     } catch (caught) {
+      if (revision !== catalogRevision.value) return books.value;
       if (await handleUnauthorized(caught)) return [];
       error.value = auth.getErrorMessage(caught);
       throw caught;
     } finally {
-      loading.value = false;
+      if (revision === catalogRevision.value) loading.value = false;
     }
   }
 
   async function loadBook(documentId: string) {
+    const revision = ++detailRevision.value;
+    selectedBook.value = null;
     detailLoading.value = true;
     error.value = "";
     try {
       const response = await auth.authFetch<{ data: FacultyBook }>(
         `/api/faculty-portal/books/${encodeURIComponent(documentId)}`,
       );
+      if (revision !== detailRevision.value) return null;
       selectedBook.value = normalizeBook(response.data);
       return selectedBook.value;
     } catch (caught) {
+      if (revision !== detailRevision.value) return null;
       if (await handleUnauthorized(caught)) return null;
       error.value = auth.getErrorMessage(caught);
       throw caught;
     } finally {
-      detailLoading.value = false;
+      if (revision === detailRevision.value) detailLoading.value = false;
     }
   }
 

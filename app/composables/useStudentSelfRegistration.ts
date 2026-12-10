@@ -87,7 +87,6 @@ export interface CredentialHelpInput {
 }
 
 export interface CredentialHelpResult {
-  requestNo: string;
   submitted: true;
   message: string;
 }

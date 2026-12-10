@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { passwordChecks as policyChecks } from "~/utils/password-policy";
+
 import MemberProfilePhoto from "~/components/shared/MemberProfilePhoto.vue";
 import AppSummaryItem from "~/components/shared/AppSummaryItem.vue";
 import AppDataSkeleton from "~/components/shared/AppDataSkeleton.vue";
@@ -40,10 +42,10 @@ const sectionItems = [
 ] as const;
 
 const passwordChecks = computed(() => [
-  { label: "At least 12 characters", valid: passwordForm.password.length >= 12 },
-  { label: "Uppercase and lowercase letters", valid: /[A-Z]/.test(passwordForm.password) && /[a-z]/.test(passwordForm.password) },
-  { label: "At least one number", valid: /[0-9]/.test(passwordForm.password) },
-  { label: "At least one symbol", valid: /[^A-Za-z0-9]/.test(passwordForm.password) },
+  { label: "At least 6 characters", valid: policyChecks(passwordForm.password).length },
+  { label: "No more than 72 UTF-8 bytes", valid: policyChecks(passwordForm.password).byteLimit },
+  { label: "At least one uppercase letter (A–Z)", valid: policyChecks(passwordForm.password).uppercase },
+  { label: "At least one special character (e.g. @#$%)", valid: policyChecks(passwordForm.password).special },
   { label: "Passwords match", valid: Boolean(passwordForm.password) && passwordForm.password === passwordForm.passwordConfirmation },
 ]);
 

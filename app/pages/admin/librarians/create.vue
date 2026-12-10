@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { passwordChecks as policyChecks, meetsPasswordPolicy, PASSWORD_REQUIREMENTS } from "~/utils/password-policy";
+
 import AppDataSkeleton from "~/components/shared/AppDataSkeleton.vue";
 import type { FormError, FormSubmitEvent } from "@nuxt/ui";
 import type { CreateAdminLibrarianInput } from "~/composables/useAdminLibrarians";
@@ -32,11 +34,10 @@ const form = reactive<CreateAdminLibrarianInput>({
 const librarianPositionOptions = computed(() => libraryOptions.librarianPositions.value);
 
 const passwordChecks = computed(() => [
-  { label: "At least 12 characters", passed: form.password.length >= 12 },
-  { label: "Contains an uppercase letter", passed: /[A-Z]/.test(form.password) },
-  { label: "Contains a lowercase letter", passed: /[a-z]/.test(form.password) },
-  { label: "Contains a number", passed: /\d/.test(form.password) },
-  { label: "Contains a symbol", passed: /[^A-Za-z0-9]/.test(form.password) },
+  { label: "At least 6 characters", passed: policyChecks(form.password).length },
+  { label: "No more than 72 UTF-8 bytes", passed: policyChecks(form.password).byteLimit },
+  { label: "At least one uppercase letter (A–Z)", passed: policyChecks(form.password).uppercase },
+  { label: "At least one special character (e.g. @#$%)", passed: policyChecks(form.password).special },
 ]);
 
 function validate(state: Partial<CreateAdminLibrarianInput>): FormError[] {
@@ -63,8 +64,8 @@ function validate(state: Partial<CreateAdminLibrarianInput>): FormError[] {
   if (state.username && state.username.trim().length < 3) {
     errors.push({ name: "username", message: "Use at least 3 characters." });
   }
-  if (state.password && state.password.length < 12) {
-    errors.push({ name: "password", message: "Use at least 12 characters." });
+  if (state.password && !meetsPasswordPolicy(state.password)) {
+    errors.push({ name: "password", message: PASSWORD_REQUIREMENTS });
   }
 
   return errors;

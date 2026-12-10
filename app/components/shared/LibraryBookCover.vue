@@ -24,7 +24,7 @@ function onImageError(event: Event) {
 
 <template>
   <div class="libis-book-cover" :class="[`libis-book-cover--${theme}`, { 'libis-book-cover--detail': size === 'detail', 'libis-book-cover--photo': hasCover }]">
-    <img v-if="hasCover" :key="coverUrl || ''" :src="coverUrl || undefined" :alt="coverAlt || `Cover of ${title}`" class="libis-book-cover__image" loading="lazy" decoding="async" @error="onImageError">
+    <img v-if="hasCover" :key="coverUrl || ''" :src="coverUrl || undefined" :alt="coverAlt || `Cover of ${title}`" class="libis-book-cover__image" :loading="size === 'detail' ? 'eager' : 'lazy'" decoding="async" @error="onImageError">
     <div v-else class="libis-book-cover__jacket" aria-hidden="true">
       <div class="libis-book-cover__mark"><UIcon name="i-lucide-book-open" class="size-5" /><span>SNC-LIBIS</span></div>
       <div class="libis-book-cover__title">{{ title }}</div>
