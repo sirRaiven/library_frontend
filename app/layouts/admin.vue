@@ -81,15 +81,6 @@ const navigationItems = computed<NavigationMenuItem[][]>(() => [
         : undefined,
     },
     { label: "Account Review", icon: "i-lucide-list-checks", to: "/admin/accounts-review", active: active("/admin/accounts-review") },
-    {
-      label: "Roles & Permissions",
-      icon: "i-lucide-shield-check",
-      to: "/admin/roles",
-      exact: true,
-      class: active("/admin/roles") && !active("/admin/roles", true)
-        ? "sncbt-navigation-current-section"
-        : undefined,
-    },
   ],
   [
     { label: "Library", type: "label" },
@@ -106,6 +97,7 @@ const navigationItems = computed<NavigationMenuItem[][]>(() => [
     { label: "System & Security", type: "label" },
     { label: "Sign-ins", icon: "i-lucide-monitor-dot", to: "/admin/sessions", active: active("/admin/sessions") },
     { label: "Devices", icon: "i-lucide-monitor-smartphone", to: "/admin/devices", active: active("/admin/devices") },
+    { label: "Backup & Recovery", icon: "i-lucide-database-backup", to: "/admin/backups", active: active("/admin/backups") },
     { label: "System & Maintenance", icon: "i-lucide-server-cog", to: "/admin/system-health", active: active("/admin/system-health") || active("/admin/data-integrity") },
   ],
 ]);
@@ -131,8 +123,8 @@ function pageInformation() {
   if (path.startsWith("/admin/accounts-review")) {
     return { title: "Account Review", icon: "i-lucide-list-checks" };
   }
-  if (path.startsWith("/admin/roles")) {
-    return { title: "Roles & Permissions", icon: "i-lucide-shield-check" };
+  if (path.startsWith("/admin/backups")) {
+    return { title: "Backup & Recovery", icon: "i-lucide-database-backup" };
   }
   if (path.startsWith("/admin/settings")) {
     return { title: "Library Settings", icon: "i-lucide-settings-2" };

@@ -255,44 +255,9 @@ onMounted(refresh);
       </UCard>
 
       <UCard>
-        <template #header>
-          <div>
-            <h2 class="font-semibold text-highlighted">Backup Verification</h2>
-            <p class="mt-1 text-xs text-muted">Review the most recent backup and verification information.</p>
-          </div>
-        </template>
-
-        <div class="space-y-4">
-          <div class="flex items-center justify-between gap-3">
-            <span class="text-sm text-muted">Status</span>
-            <UBadge :color="statusColor(system.health.value?.backup.status || '')" variant="soft">
-              {{ system.health.value?.backup.status || "Checking" }}
-            </UBadge>
-          </div>
-          <div class="flex items-center justify-between gap-3">
-            <span class="text-sm text-muted">Latest backup</span>
-            <span class="text-right text-sm font-medium text-highlighted">{{ dateTime(system.health.value?.backup.createdAt ?? null) }}</span>
-          </div>
-          <div class="flex items-center justify-between gap-3">
-            <span class="text-sm text-muted">Last verification</span>
-            <span class="text-right text-sm font-medium text-highlighted">{{ dateTime(system.health.value?.backup.verifiedAt ?? null) }}</span>
-          </div>
-          <div class="flex items-center justify-between gap-3">
-            <span class="text-sm text-muted">Database backup</span>
-            <span class="text-sm font-medium text-highlighted">{{ bytes(system.health.value?.backup.databaseBytes ?? null) }}</span>
-          </div>
-          <div class="flex items-center justify-between gap-3">
-            <span class="text-sm text-muted">Media files</span>
-            <span class="text-sm font-medium text-highlighted">{{ system.health.value?.backup.mediaFileCount ?? 0 }}</span>
-          </div>
-
-          <UAlert
-            color="info"
-            variant="soft"
-            icon="i-lucide-hard-drive-download"
-            title="Backup procedure"
-            description="Backup creation and restore verification are performed by authorized system operators. Keep verified backup copies in protected storage."
-          />
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="min-w-0"><h2 class="font-semibold text-highlighted">Backup &amp; Recovery</h2><p class="mt-1 text-sm text-muted">Manage backup requests, schedules, verification and recovery readiness.</p></div>
+          <UButton to="/admin/backups" label="Open backups" icon="i-lucide-database-backup" color="neutral" variant="outline" />
         </div>
       </UCard>
     </div>

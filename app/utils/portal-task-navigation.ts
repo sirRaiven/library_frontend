@@ -13,7 +13,7 @@ export function mobileNavigation(role: PortalRole, path: string) {
 }
 const groups: Record<PortalRole, { label: string; items: PortalTask[] }[]> = {
   admin: [
-    { label: "System tools", items: [task("admin", "system-health", "System status", "server"), task("admin", "data-integrity", "Record checks", "shield-check")] },
+    { label: "System tools", items: [task("admin", "system-health", "System status", "server"), task("admin", "data-integrity", "Record checks", "shield-check"), task("admin", "backups", "Backup & recovery", "database-backup")] },
     { label: "Library records", items: [task("admin", "data-management", "Manage records", "database"), task("admin", "archive", "Archive", "archive")] },
     { label: "Account security", items: [task("admin", "sessions", "Sign-ins", "monitor-dot"), task("admin", "devices", "Devices", "monitor-smartphone"), task("admin", "audit-logs", "Audit trail", "scroll-text")] },
   ],

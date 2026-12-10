@@ -3,7 +3,6 @@ const route = useRoute();
 
 const parentLabels: Record<string, string> = {
   "/admin/users": "Users",
-  "/admin/roles": "Roles",
   "/admin/librarians": "Librarians",
   "/librarian/books": "Library Collection",
   "/librarian/students": "Students",
