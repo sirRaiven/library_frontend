@@ -3,6 +3,8 @@ import AddBookCopiesDialog from "~/components/librarian/AddBookCopiesDialog.vue"
 import CopyConditionDialog from "~/components/librarian/CopyConditionDialog.vue";
 import CatalogArchiveDialog from "~/components/librarian/CatalogArchiveDialog.vue";
 import { localLibraryReport, type LibrarianExportChoice } from "~/utils/librarian-export-choices";
+import LibraryBookCover from "~/components/shared/LibraryBookCover.vue";
+import { bookCoverTheme } from "~/utils/book-cover-theme";
 import BarcodeCard from "~/components/librarian/BarcodeCard.vue";
 import { useAuth } from "~/composables/useAuth";
 import { useBarcodePrintQueue } from "~/composables/useBarcodePrintQueue";
@@ -134,7 +136,7 @@ const filteredCopies = computed(() => {
 
     return [
       copy.accession_number,
-      copy.accession_number || copy.control_number,
+      copy.control_number,
       copy.shelf_location,
       copy.copy_status,
       copy.condition,
@@ -177,33 +179,9 @@ const editRoute = computed(() =>
     : "/librarian/books",
 );
 
-const bookCoverThemes = [
-  "bg-elevated text-muted ring-default",
-  "bg-elevated text-muted ring-default",
-  "bg-elevated text-muted ring-default",
-  "bg-elevated text-muted ring-default",
-] as const;
-
-const bookCoverTheme = computed(() => {
-  if (!book.value) {
-    return bookCoverThemes[0];
-  }
-
-  const seed = `${book.value.title}|${book.value.author}|${book.value.call_number ?? ""}`;
-  let hash = 0;
-
-  for (let index = 0; index < seed.length; index += 1) {
-    hash = (hash * 31 + seed.charCodeAt(index)) >>> 0;
-  }
-
-  return bookCoverThemes[hash % bookCoverThemes.length] ?? bookCoverThemes[0];
-});
-
-const bookCoverLabel = computed(() =>
-  book.value?.classification_number?.trim() ||
-  book.value?.call_number?.trim() ||
-  "Library Book",
-);
+const coverTheme = computed(() => bookCoverTheme(book.value?.classification_number, book.value?.call_number, book.value?.subject));
+const canAddCopies = computed(() => Boolean(book.value?.documentId && book.value.record_status === "Active"));
+const reservedCopies = computed(() => copies.value.filter(copy => copy.copy_status === "Reserved").length);
 
 const recordActionItems = computed(() => [
   [
@@ -215,18 +193,24 @@ const recordActionItems = computed(() => [
       },
     },
     {
-      label: "Add physical copies",
-      icon: "i-lucide-plus",
-      disabled: !book.value?.documentId || book.value.record_status !== "Active",
-      onSelect() { addCopiesOpen.value = true; },
+      label: "Register another book",
+      icon: "i-lucide-book-plus",
+      onSelect() { void navigateTo("/librarian/books/register"); },
     },
     {
       label: "Print all labels",
       icon: "i-lucide-printer",
-      disabled: copies.value.length === 0,
+      disabled: copies.value.length === 0 || book.value?.record_status === "Archived",
       onSelect() {
         queueLabels(copies.value);
       },
+    },
+  ],
+  [
+    book.value?.record_status === "Archived" ? {
+      label: "View archive", icon: "i-lucide-archive", onSelect() { void navigateTo("/librarian/archive"); },
+    } : {
+      label: "Archive book", icon: "i-lucide-archive", disabled: !book.value?.documentId, onSelect: openBookArchive,
     },
   ],
 ]);
@@ -279,6 +263,7 @@ function statusColor(
 }
 
 function formatPrice(value?: number | null): string {
+  if (value == null) return "Not provided";
   return new Intl.NumberFormat("en-PH", {
     style: "currency",
     currency: "PHP",
@@ -420,422 +405,124 @@ const reportChoices: LibrarianExportChoice[] = [{
 </script>
 
 <template>
-  <UContainer class="sncbt-page-shell sncbt-staff-page">
-    <div class="space-y-6">
-      <section
-        class="relative overflow-hidden rounded-3xl border border-default bg-default p-5 shadow-sm sm:p-6"
-      >
-        <div
-          class="pointer-events-none absolute -right-20 -top-24 size-64 rounded-full bg-primary/10 blur-3xl"
-          aria-hidden="true"
-        ></div>
-
-        <div
-          class="relative flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between"
-        >
-          <div class="flex min-w-0 items-start gap-3">
-            <UButton
-              to="/librarian/books"
-              icon="i-lucide-arrow-left"
-              color="neutral"
-              variant="soft"
-              square
-              class="mt-0.5 shrink-0"
-              aria-label="Back to Library Collection"
-            />
-
-            <div class="min-w-0">
-              <div
-                class="mb-2 flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-primary"
-              >
-                <span>Books & Collection</span>
-                <span aria-hidden="true">•</span>
-                <span class="text-muted">Book record</span>
-              </div>
-
-              <div class="flex flex-wrap items-center gap-2.5">
-                <h1
-                  class="min-w-0 text-2xl font-bold tracking-tight text-highlighted sm:text-3xl"
-                >
-                  {{ book?.title || "Book Record" }}
-                </h1>
-
-                <UBadge
-                  v-if="book"
-                  :color="book.record_status === 'Archived' ? 'neutral' : 'success'"
-                  variant="soft"
-                >
-                  {{ book.record_status || "Active" }}
-                </UBadge>
-              </div>
-
-              <p class="mt-2 text-sm text-muted sm:text-base">
-                {{ book?.author || "View book information, physical copies, and barcode labels." }}
-              </p>
-
-              <div
-                v-if="book"
-                class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted"
-              >
-                <span class="inline-flex items-center gap-1.5">
-                  <UIcon name="i-lucide-library-big" class="size-4 text-primary" />
-                  {{ totalCopies }} physical {{ totalCopies === 1 ? "copy" : "copies" }}
-                </span>
-                <span class="inline-flex items-center gap-1.5">
-                  <UIcon name="i-lucide-circle-check" class="size-4 text-success" />
-                  {{ availableCopies }} available now
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div class="flex shrink-0 flex-wrap items-center gap-2">
-            <LibrarianReportExport :choices="reportChoices" :disabled="isLoading || !book" />
-            <UButton v-if="book?.documentId && book.record_status !== 'Archived'" label="Archive book" icon="i-lucide-archive" color="neutral" variant="outline" @click="openBookArchive" />
-            <UButton v-else-if="book?.record_status === 'Archived'" to="/librarian/archive" label="View archive" icon="i-lucide-archive" color="neutral" variant="outline" />
-            <UButton
-              to="/librarian/books/register"
-              label="Register Another"
-              icon="i-lucide-plus"
-              color="primary"
-            />
-
-            <UDropdownMenu
-              :items="recordActionItems"
-              :content="{ align: 'end' }"
-              :ui="{ content: 'w-52' }"
-            >
-              <UButton
-                icon="i-lucide-ellipsis-vertical"
-                color="neutral"
-                variant="outline"
-                square
-                :disabled="!book"
-                aria-label="More book actions"
-              />
-            </UDropdownMenu>
-          </div>
-        </div>
-      </section>
-
-      <UAlert
-        v-if="loadError"
-        color="error"
-        variant="soft"
-        icon="i-lucide-circle-alert"
-        title="Unable to load this book"
-        :description="loadError"
-        :actions="[
-          {
-            label: 'Try again',
-            color: 'error',
-            variant: 'outline',
-            onClick: loadBook,
-          },
-        ]"
-      />
-
-      <div v-if="isLoading" class="grid gap-4 lg:grid-cols-3">
-        <UCard v-for="item in 4" :key="item">
-          <div class="space-y-3">
-            <USkeleton class="h-6 w-2/3" />
-            <USkeleton class="h-4 w-full" />
-            <USkeleton class="h-24 w-full" />
-          </div>
-        </UCard>
+  <UContainer class="sncbt-page-shell sncbt-staff-page libis-book-record">
+    <div class="space-y-5" :aria-busy="isLoading">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <UButton to="/librarian/books" icon="i-lucide-arrow-left" color="neutral" variant="ghost" label="Back to books" class="-ms-2" />
+        <LibrarianReportExport :choices="reportChoices" :disabled="isLoading || !book || Boolean(loadError)" />
       </div>
 
-      <template v-else-if="book">
-<dl class="snclibis-summary-strip" aria-label="Physical copy totals">
-  <div class="snclibis-summary-item"><dt>Physical copies</dt><dd>{{ totalCopies }}</dd></div>
-  <div class="snclibis-summary-item"><dt>Available</dt><dd class="text-success">{{ availableCopies }}</dd></div>
-  <div class="snclibis-summary-item"><dt>Borrowed</dt><dd class="text-warning">{{ borrowedCopies }}</dd></div>
-  <div class="snclibis-summary-item"><dt>Need attention</dt><dd class="text-error">{{ attentionCopies }}</dd></div>
-</dl>
-        <div class="grid gap-6 xl:grid-cols-[22rem_minmax(0,1fr)]">
-          <UCard class="self-start xl:sticky xl:top-6">
-            <template #header>
-              <div class="flex items-center justify-between gap-3">
-                <div>
-                  <h2 class="font-semibold text-highlighted">
-                    Book Information
-                  </h2>
-                  <p class="text-sm text-muted">Catalog metadata</p>
-                </div>
-
-                <UButton
-                  :to="editRoute"
-                  icon="i-lucide-pencil"
-                  color="neutral"
-                  variant="ghost"
-                  square
-                  aria-label="Edit book information"
-                />
-              </div>
-            </template>
-
-            <div class="space-y-5">
-              <div
-                class="relative mx-auto aspect-[4/5] w-full max-w-60 overflow-hidden rounded-3xl ring-1 ring-inset shadow-sm"
-                :class="bookCoverTheme"
-              >
-
-                <div class="relative flex h-full flex-col justify-between p-5">
-                  <div
-                    class="flex size-14 items-center justify-center rounded-lg bg-default border border-default text-primary"
-                  >
-                    <UIcon name="i-lucide-book-open" class="size-8" />
-                  </div>
-
-                  <div>
-                    <p class="text-[10px] font-bold uppercase tracking-[0.18em] opacity-65">
-                      SNCBT Library
-                    </p>
-                    <p class="mt-2 line-clamp-3 text-lg font-bold leading-snug">
-                      {{ book.title }}
-                    </p>
-                    <p class="mt-2 line-clamp-2 text-xs font-medium opacity-75">
-                      {{ bookCoverLabel }}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <h2 class="text-xl font-bold text-highlighted">
-                  {{ book.title }}
-                </h2>
-                <p class="mt-1 text-sm text-muted">{{ book.author }}</p>
-
-                <div class="mt-3 flex flex-wrap gap-2">
-                  <UBadge color="neutral" variant="soft">
-                    {{ book.subject || "Subject not provided" }}
-                  </UBadge>
-                  <UBadge color="primary" variant="soft">
-                    {{ book.call_number || "No call number" }}
-                  </UBadge>
-                </div>
-              </div>
-
-              <section class="rounded-2xl border border-default bg-elevated/45 p-4">
-                <p class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
-                  Classification
-                </p>
-                <dl class="mt-3 grid gap-3 text-sm">
-                  <div class="grid grid-cols-[minmax(0,1fr)_auto] gap-4">
-                    <dt class="text-muted">Classification number</dt>
-                    <dd class="font-mono font-semibold text-highlighted">
-                      {{ book.classification_number || "Not provided" }}
-                    </dd>
-                  </div>
-                  <div class="grid grid-cols-[minmax(0,1fr)_auto] gap-4">
-                    <dt class="text-muted">Author number</dt>
-                    <dd class="font-mono font-semibold text-highlighted">
-                      {{ book.author_number || "Not provided" }}
-                    </dd>
-                  </div>
-                  <div class="grid grid-cols-[minmax(0,1fr)_auto] gap-4">
-                    <dt class="text-muted">Call number</dt>
-                    <dd class="max-w-44 break-words text-right font-mono font-semibold text-highlighted">
-                      {{ book.call_number || "Not provided" }}
-                    </dd>
-                  </div>
-                </dl>
-              </section>
-
-              <section class="rounded-2xl border border-default bg-elevated/45 p-4">
-                <p class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
-                  Publication
-                </p>
-                <dl class="mt-3 grid gap-3 text-sm">
-                  <div class="grid grid-cols-[minmax(0,1fr)_auto] gap-4">
-                    <dt class="text-muted">ISBN</dt>
-                    <dd class="max-w-44 break-words text-right font-semibold text-highlighted">
-                      {{ book.isbn || "Not provided" }}
-                    </dd>
-                  </div>
-                  <div class="grid grid-cols-[minmax(0,1fr)_auto] gap-4">
-                    <dt class="text-muted">Publisher</dt>
-                    <dd class="max-w-44 text-right font-semibold text-highlighted">
-                      {{ book.publisher || "Not provided" }}
-                    </dd>
-                  </div>
-                  <div class="grid grid-cols-[minmax(0,1fr)_auto] gap-4">
-                    <dt class="text-muted">Edition</dt>
-                    <dd class="font-semibold text-highlighted">
-                      {{ book.edition || "Not provided" }}
-                    </dd>
-                  </div>
-                  <div class="grid grid-cols-[minmax(0,1fr)_auto] gap-4">
-                    <dt class="text-muted">Copyright</dt>
-                    <dd class="font-semibold text-highlighted">
-                      {{ book.copyright_year || "Not provided" }}
-                    </dd>
-                  </div>
-                </dl>
-              </section>
-
-              <p
-                v-if="book.description"
-                class="rounded-2xl border border-default bg-default p-4 text-sm leading-6 text-muted"
-              >
-                {{ book.description }}
-              </p>
-
-              <p class="flex items-center gap-2 text-xs text-muted">
-                <UIcon name="i-lucide-clock-3" class="size-4" />
-                Updated {{ formatDate(book.updatedAt) }}
-              </p>
+      <UAlert v-if="loadError" color="error" variant="soft" icon="i-lucide-circle-alert" title="Unable to load this book" :description="loadError" :actions="[{ label: 'Try again', color: 'error', variant: 'outline', onClick: loadBook }]" />
+      <div v-if="isLoading" class="space-y-4" role="status" aria-label="Loading book record">
+        <USkeleton class="h-48 w-full rounded-lg" />
+        <div class="libis-record-workspace"><USkeleton class="h-56 w-full rounded-lg" /><USkeleton class="h-56 w-full rounded-lg" /></div>
+      </div>
+      <template v-else-if="book && !loadError">
+        <section class="libis-record-heading" :class="`libis-book-cover--${coverTheme}`" aria-labelledby="book-title">
+          <div class="libis-record-cover-stage">
+            <LibraryBookCover :title="book.title" :author="book.author" :classification="book.classification_number" :call-number="book.call_number" :category="book.subject" />
+          </div>
+          <div class="libis-record-heading-main">
+            <div class="flex flex-wrap items-center gap-2">
+              <span v-if="book.subject" class="text-xs font-medium text-muted">{{ book.subject }}</span>
+              <UBadge v-if="book.record_status === 'Archived'" color="neutral" variant="soft">Archived</UBadge>
             </div>
-          </UCard>
+            <h1 id="book-title" class="text-2xl font-semibold tracking-tight text-highlighted sm:text-3xl">{{ book.title }}</h1>
+            <p class="text-sm text-muted sm:text-base">{{ book.author }}</p>
+            <p v-if="book.call_number" class="libis-record-call"><UIcon name="i-lucide-library-big" class="size-4 shrink-0" /> <span>Call number</span> <strong>{{ book.call_number }}</strong></p>
+            <div class="libis-record-actions">
+              <UButton v-if="canAddCopies" icon="i-lucide-plus" label="Add physical copies" color="primary" @click="addCopiesOpen = true" />
+              <UDropdownMenu :items="recordActionItems" :content="{ align: 'end' }" :ui="{ content: 'w-56' }">
+                <UButton icon="i-lucide-ellipsis" color="neutral" variant="outline" label="More actions" />
+              </UDropdownMenu>
+            </div>
+          </div>
+        </section>
 
-          <div class="space-y-4">
-            <UCard>
-              <div
-                class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between"
-              >
-                <div>
-                  <div class="flex flex-wrap items-center gap-2">
-                    <h2 class="text-lg font-semibold text-highlighted">
-                      Physical Copies & Barcodes
-                    </h2>
-                    <UBadge color="neutral" variant="soft">
-                      {{ filteredCopies.length }} shown
-                    </UBadge>
-                  </div>
-                  <p class="mt-1 text-sm text-muted">
-                    Find a copy, check its availability, and print or download barcode labels.
-                  </p>
-                </div>
-
-                <div class="flex flex-col gap-2 sm:flex-row">
-                  <UInput
-                    v-model="copySearch"
-                    icon="i-lucide-search"
-                    placeholder="Search accession or barcode"
-                    class="w-full sm:w-64"
-                  />
-
-                  <USelect
-                    v-model="statusFilter"
-                    :items="statusItems"
-                    class="w-full sm:w-44"
-                  />
-                </div>
-              </div>
-
-              <div
-                v-if="filteredCopies.length > 0"
-                class="mt-4 flex flex-col gap-3 border-t border-default pt-4 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <UCheckbox
-                  :model-value="allFilteredSelected"
-                  label="Select copies shown"
-                  @update:model-value="toggleFilteredSelection(Boolean($event))"
-                />
-
-                <div class="flex flex-wrap gap-2">
-                  <UBadge color="neutral" variant="soft">
-                    {{ selectedCopies.length }} selected
-                  </UBadge>
-
-                  <UButton
-                    label="Print Selected"
-                    icon="i-lucide-printer"
-                    color="primary"
-                    size="sm"
-                    :disabled="selectedCopies.length === 0"
-                    @click="queueLabels(selectedCopies)"
-                  />
-                </div>
-              </div>
-            </UCard>
-
-            <div
-              v-if="filteredCopies.length > 0"
-              class="grid gap-4 2xl:grid-cols-2"
-            >
-              <article
-                v-for="copy in filteredCopies"
-                :key="copy.documentId ?? copy.control_number"
-                class="rounded-2xl border border-default bg-default p-3 shadow-sm transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-primary/20 hover:shadow-md motion-reduce:transform-none"
-              >
-                <div class="mb-3 flex items-center justify-between gap-3 px-1">
-                  <UCheckbox
-                    v-model="copy.selected"
-                    :label="`Select accession ${copy.accession_number || 'not assigned'}`"
-                  />
-
-                  <UBadge
-                    :color="statusColor(copy.copy_status)"
-                    variant="soft"
-                  >
-                    {{ copy.copy_status }}
-                  </UBadge>
-                </div>
-
-                <UButton v-if="copy.documentId && ['Available', 'Damaged', 'Lost'].includes(copy.copy_status)" label="Condition" icon="i-lucide-clipboard-pen" color="neutral" variant="ghost" size="sm" @click="openCondition(copy)" />
-              <UButton v-if="copy.documentId && copy.copy_status !== 'Archived' && book?.record_status !== 'Archived'" label="Archive copy" icon="i-lucide-archive" color="neutral" variant="ghost" size="sm" class="mb-2" @click="openCopyArchive(copy)" />
-                <BarcodeCard
-                  :control-number="copy.accession_number || copy.control_number"
-                  :title="book.title"
-                  :author="book.author"
-                  :shelf-location="copy.shelf_location || ''"
-                  :status="copy.copy_status"
-                  :condition="copy.condition || 'Good'"
-                />
-
-                <dl
-                  class="mt-3 grid gap-2 rounded-xl bg-elevated/45 p-3 text-xs sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-2"
-                >
-                  <div>
-                    <dt class="text-muted">Shelf</dt>
-                    <dd class="mt-1 font-semibold text-highlighted">
-                      {{ copy.shelf_location || "Not assigned" }}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt class="text-muted">Condition</dt>
-                    <dd class="mt-1 font-semibold text-highlighted">
-                      {{ copy.condition || "Good" }}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt class="text-muted">Inventory year</dt>
-                    <dd class="mt-1 font-semibold text-highlighted">
-                      {{ copy.inventory_date || "Not provided" }}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt class="text-muted">Price</dt>
-                    <dd class="mt-1 font-semibold text-highlighted">
-                      {{ formatPrice(copy.price) }}
-                    </dd>
-                  </div>
+        <div class="libis-record-workspace">
+          <section class="libis-record-panel" aria-labelledby="book-info-heading">
+            <header class="libis-record-panel-header">
+              <h2 id="book-info-heading" class="font-semibold text-highlighted">Book information</h2>
+              <UButton :to="editRoute" icon="i-lucide-pencil" color="neutral" variant="ghost" square aria-label="Edit book information" />
+            </header>
+            <div class="libis-record-info">
+              <section>
+                <h3>Classification</h3>
+                <dl class="libis-record-meta">
+                  <div><dt>Classification number</dt><dd class="font-mono">{{ book.classification_number || "Not provided" }}</dd></div>
+                  <div><dt>Author number</dt><dd class="font-mono">{{ book.author_number || "Not provided" }}</dd></div>
+                  <div v-if="!book.call_number"><dt>Call number</dt><dd>Not provided</dd></div>
+                  <div v-if="!book.subject"><dt>Subject</dt><dd>Not provided</dd></div>
                 </dl>
+              </section>
+              <section>
+                <h3>Publication</h3>
+                <dl class="libis-record-meta">
+                  <div><dt>ISBN</dt><dd>{{ book.isbn || "Not provided" }}</dd></div>
+                  <div><dt>Publisher</dt><dd>{{ book.publisher || "Not provided" }}</dd></div>
+                  <div><dt>Edition</dt><dd>{{ book.edition || "Not provided" }}</dd></div>
+                  <div><dt>Copyright year</dt><dd>{{ book.copyright_year || "Not provided" }}</dd></div>
+                </dl>
+              </section>
+              <section v-if="book.description"><h3>Description</h3><p class="whitespace-pre-line break-words text-sm leading-6 text-muted">{{ book.description }}</p></section>
+              <p class="text-xs text-muted">Updated {{ formatDate(book.updatedAt) }}</p>
+            </div>
+          </section>
 
-                <p
-                  v-if="copy.remarks"
-                  class="mt-3 flex items-start gap-2 rounded-xl border border-warning/20 bg-warning/5 p-3 text-xs text-toned"
-                >
-                  <UIcon name="i-lucide-notebook-pen" class="mt-0.5 size-4 shrink-0 text-warning" />
-                  <span>{{ copy.remarks }}</span>
-                </p>
+          <section class="libis-record-panel min-w-0" aria-labelledby="copies-heading">
+            <div class="libis-record-copy-toolbar">
+              <h2 id="copies-heading" class="font-semibold text-highlighted">Physical copies &amp; barcodes</h2>
+              <dl class="libis-record-counts" aria-label="Inventory totals">
+                <div><dt>Total</dt><dd>{{ totalCopies }}</dd></div>
+                <div><dt>Available</dt><dd class="text-success">{{ availableCopies }}</dd></div>
+                <div><dt>Borrowed</dt><dd>{{ borrowedCopies }}</dd></div>
+                <div><dt>Reserved</dt><dd>{{ reservedCopies }}</dd></div>
+                <div><dt>Need attention</dt><dd :class="attentionCopies ? 'text-error' : ''">{{ attentionCopies }}</dd></div>
+              </dl>
+              <div class="libis-record-filters">
+                <UInput v-model="copySearch" icon="i-lucide-search" placeholder="Search accession or barcode" aria-label="Search physical copies" class="min-w-0 w-full" />
+                <USelect v-model="statusFilter" :items="statusItems" aria-label="Filter by copy status" class="min-w-0 w-full" />
+                <UButton v-if="copySearch || statusFilter !== 'All Statuses'" color="neutral" variant="ghost" label="Clear" @click="copySearch = ''; statusFilter = 'All Statuses'" />
+              </div>
+            </div>
+            <div v-if="filteredCopies.length || selectedCopies.length" class="libis-record-selection">
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <UCheckbox v-if="filteredCopies.length" :model-value="allFilteredSelected" label="Select shown" @update:model-value="toggleFilteredSelection(Boolean($event))" />
+                <span class="text-xs text-muted" aria-live="polite">{{ filteredCopies.length }} shown · {{ selectedCopies.length }} selected</span>
+                <UButton v-if="selectedCopies.length" color="neutral" variant="ghost" size="xs" label="Clear selection" @click="copies.forEach(copy => copy.selected = false)" />
+              </div>
+              <UButton label="Print selected" icon="i-lucide-printer" color="primary" size="sm" :disabled="!selectedCopies.length || book.record_status === 'Archived'" @click="queueLabels(selectedCopies)" />
+            </div>
+            <div v-if="filteredCopies.length" class="libis-record-copy-grid">
+              <article v-for="copy in filteredCopies" :key="copy.documentId ?? copy.control_number" class="libis-record-copy" :class="{ 'libis-record-copy--selected': copy.selected }">
+                <div class="libis-record-copy-header">
+                  <UCheckbox v-model="copy.selected" :aria-label="`Select accession ${copy.accession_number || copy.control_number}`" />
+                  <div class="min-w-0 flex-1"><p class="text-xs text-muted">Accession</p><h3 class="break-all font-mono text-sm font-semibold text-highlighted">{{ copy.accession_number || copy.control_number }}</h3></div>
+                  <UBadge :color="statusColor(copy.copy_status)" variant="soft">{{ copy.copy_status }}</UBadge>
+                </div>
+                <div class="libis-record-copy-body">
+                <BarcodeCard :control-number="copy.accession_number || copy.control_number" :title="book.title" :author="book.author" :shelf-location="copy.shelf_location || ''" :status="copy.copy_status" :condition="copy.condition || 'Good'" class="libis-record-barcode" :show-details="false" />
+                <dl class="libis-record-copy-meta">
+                  <div><dt>Shelf</dt><dd>{{ copy.shelf_location || "Not assigned" }}</dd></div>
+                  <div><dt>Condition</dt><dd>{{ copy.condition || "Not recorded" }}</dd></div>
+                  <div><dt>Inventory year</dt><dd>{{ copy.inventory_date || "Not provided" }}</dd></div>
+                  <div><dt>Price</dt><dd>{{ formatPrice(copy.price) }}</dd></div>
+                </dl>
+                </div>
+                <p v-if="copy.remarks" class="libis-record-note"><UIcon name="i-lucide-notebook-pen" class="size-4 shrink-0 text-muted" /><span>{{ copy.remarks }}</span></p>
+                <div v-if="copy.documentId" class="libis-record-copy-actions">
+                  <UButton v-if="['Available', 'Damaged', 'Lost'].includes(copy.copy_status)" label="Condition" icon="i-lucide-clipboard-pen" color="neutral" variant="ghost" size="sm" @click="openCondition(copy)" />
+                  <UButton v-if="copy.copy_status !== 'Archived' && book.record_status !== 'Archived'" label="Archive copy" icon="i-lucide-archive" color="neutral" variant="ghost" size="sm" @click="openCopyArchive(copy)" />
+                </div>
               </article>
             </div>
-
-            <UCard v-else>
-              <div class="flex flex-col items-center px-4 py-12 text-center">
-                <UIcon name="i-lucide-scan-barcode" class="size-12 text-muted" />
-                <h3 class="mt-4 font-semibold text-highlighted">
-                  No matching physical copies
-                </h3>
-                <p class="mt-1 max-w-md text-sm text-muted">
-                  Change the copy search or status filter to view barcode labels.
-                </p>
-              </div>
-            </UCard>
-          </div>
+            <div v-else class="flex flex-col items-center gap-3 px-4 py-10 text-center">
+              <UIcon name="i-lucide-scan-barcode" class="size-9 text-muted" />
+              <h3 class="font-semibold text-highlighted">{{ totalCopies ? 'No matching physical copies' : 'No physical copies yet' }}</h3>
+              <UButton v-if="totalCopies" color="neutral" variant="outline" label="Clear filters" @click="copySearch = ''; statusFilter = 'All Statuses'" />
+              <UButton v-else-if="canAddCopies" color="primary" variant="soft" icon="i-lucide-plus" label="Add physical copies" @click="addCopiesOpen = true" />
+            </div>
+          </section>
         </div>
       </template>
     </div>
@@ -844,3 +531,55 @@ const reportChoices: LibrarianExportChoice[] = [{
     <CatalogArchiveDialog v-model:open="archiveOpen" :target="archiveTarget" @archived="afterArchive" />
   </UContainer>
 </template>
+
+<style scoped>
+.libis-book-record { container-type: inline-size; }
+.libis-record-heading { display:grid; grid-template-columns: minmax(0, 10rem) minmax(0, 1fr); gap:1.5rem; align-items:center; padding:1.25rem; background:var(--ui-bg); border:1px solid var(--ui-border); border-radius:.75rem; }
+.libis-record-cover-stage { display:grid; place-items:center; padding:1rem; border-radius:.5rem; background:color-mix(in srgb,var(--libis-jacket,#303a96) 10%,var(--ui-bg)); }
+.libis-record-cover-stage :deep(.libis-book-cover) { width:100%; max-width:8rem; }
+.libis-record-heading-main { display:flex; flex-direction:column; align-items:flex-start; gap:.45rem; min-width:0; overflow-wrap:anywhere; }
+.libis-record-call { display:flex; flex-wrap:wrap; align-items:center; gap:.45rem; font-size:.8rem; color:var(--ui-text-muted); }
+.libis-record-call strong { color:var(--ui-text-highlighted); font-family:monospace; }
+.libis-record-actions { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.65rem; }
+.libis-record-workspace { display:grid; gap:1rem; align-items:start; grid-template-columns:minmax(0,1fr); }
+.libis-record-panel { min-width:0; background:var(--ui-bg); border:1px solid var(--ui-border); border-radius:.65rem; }
+.libis-record-panel-header { display:flex; justify-content:space-between; align-items:center; gap:.5rem; padding:.8rem 1rem; border-bottom:1px solid var(--ui-border); }
+.libis-record-info { padding:1rem; display:grid; gap:1rem; }
+.libis-record-info section + section { padding-top:1rem; border-top:1px solid var(--ui-border); }
+.libis-record-info h3 { font-size:.8rem; font-weight:600; color:var(--ui-text-highlighted); margin-bottom:.65rem; }
+.libis-record-meta { display:grid; gap:.6rem; font-size:.8rem; }
+.libis-record-meta div { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:.5rem; }
+.libis-record-meta dt,.libis-record-copy-meta dt { color:var(--ui-text-muted); }
+.libis-record-meta dd { text-align:end; }
+.libis-record-meta dd,.libis-record-copy-meta dd { color:var(--ui-text-highlighted); font-weight:500; min-width:0; overflow-wrap:anywhere; }
+.libis-record-copy-toolbar { padding:1rem; display:grid; gap:.85rem; }
+.libis-record-counts { display:flex; flex-wrap:wrap; gap:.5rem 1.3rem; font-size:.78rem; }
+.libis-record-counts div { display:flex; align-items:baseline; gap:.35rem; }
+.libis-record-counts dt { color:var(--ui-text-muted); }
+.libis-record-counts dd { font-weight:650; font-variant-numeric:tabular-nums; }
+.libis-record-filters { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,9rem) auto; gap:.5rem; align-items:center; }
+.libis-record-selection { padding:.65rem 1rem; border-block:1px solid var(--ui-border); display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.65rem; }
+.libis-record-copy-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr)); align-items:start; gap:.75rem; padding:1rem; }
+.libis-record-copy { container-type:inline-size; min-width:0; border:1px solid var(--ui-border); border-radius:.5rem; overflow:hidden; background:var(--ui-bg); }
+.libis-record-copy-body { display:grid; min-width:0; grid-template-columns:minmax(0,1fr); }
+.libis-record-copy :deep(.libis-record-barcode) { border:0; border-top:1px solid var(--ui-border); border-radius:0; box-shadow:none; }
+.libis-record-copy--selected { border-color:var(--ui-primary); box-shadow:0 0 0 1px var(--ui-primary); }
+.libis-record-copy-header { display:flex; align-items:center; flex-wrap:wrap; gap:.65rem; padding:.8rem; }
+.libis-record-copy-meta { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.7rem; font-size:.78rem; padding:.8rem; border-top:1px solid var(--ui-border); }
+.libis-record-copy-meta dd { margin-top:.15rem; }
+.libis-record-copy-actions { display:flex; flex-wrap:wrap; gap:.25rem; border-top:1px solid var(--ui-border); padding:.35rem .55rem; }
+.libis-record-note { display:flex; align-items:flex-start; gap:.5rem; padding:.65rem .8rem; font-size:.78rem; color:var(--ui-text-muted); overflow-wrap:anywhere; }
+@container (min-width: 58rem) {
+  .libis-record-workspace { grid-template-columns:minmax(15rem, 19rem) minmax(0,1fr); }
+  .libis-record-heading-main { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; column-gap:1rem; }
+  .libis-record-heading-main > :not(.libis-record-actions) { grid-column:1; }
+  .libis-record-actions { grid-column:2; grid-row:1 / span 4; align-self:center; justify-content:flex-end; max-width:16rem; margin-top:0; }
+}
+@container (min-width: 30rem) {
+  .libis-record-copy-body { grid-template-columns:minmax(0,1fr) minmax(0,1fr); border-top:1px solid var(--ui-border); }
+  .libis-record-copy-body :deep(.libis-record-barcode) { border-top:0; border-inline-end:1px solid var(--ui-border); }
+  .libis-record-copy-body .libis-record-copy-meta { border-top:0; align-content:center; }
+}
+@container (max-width: 32rem) { .libis-record-heading { grid-template-columns:minmax(0,5.5rem) minmax(0,1fr); gap:.8rem; padding:.8rem; align-items:start; } .libis-record-cover-stage { padding:.35rem; } .libis-record-heading h1 { font-size:1.25rem; } .libis-record-filters { grid-template-columns:minmax(0,1fr); } .libis-record-copy-grid { padding:.65rem; } }
+@media screen and (prefers-reduced-motion: no-preference) { .libis-record-copy { transition:border-color 150ms ease,box-shadow 150ms ease; } }
+</style>

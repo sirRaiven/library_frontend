@@ -27,6 +27,7 @@ interface Props {
   condition?: string;
   institutionName?: string;
   showDownload?: boolean;
+  showDetails?: boolean;
   compact?: boolean;
   embedded?: boolean;
 }
@@ -41,6 +42,7 @@ const props = withDefaults(
     condition: "Good",
     institutionName: "SNCBT LIBRARY",
     showDownload: true,
+    showDetails: true,
     compact: false,
     embedded: false,
   },
@@ -330,10 +332,11 @@ defineExpose({
     </div>
 
     <div
-      class="flex flex-col gap-2 border-t border-default bg-elevated sm:flex-row sm:items-center sm:justify-between"
-      :class="embedded ? 'p-3' : 'p-4'"
+      v-if="showDetails || showDownload"
+      class="flex flex-col gap-2 border-t border-default bg-elevated sm:flex-row sm:items-center"
+      :class="[embedded ? 'p-3' : 'p-4', showDetails ? 'sm:justify-between' : 'sm:justify-end']"
     >
-      <div class="min-w-0">
+      <div v-if="showDetails" class="min-w-0">
         <p
           class="truncate font-mono text-sm font-bold text-highlighted"
         >
