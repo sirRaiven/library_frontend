@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { memberMessage } from "~/utils/member-friendly-copy";
+
 import AppSummaryItem from "~/components/shared/AppSummaryItem.vue";
 import type {
   PortalHistoryCategory,
@@ -57,7 +59,7 @@ const appliedDateFrom = ref(dateFrom.value);
 const appliedDateTo = ref(dateTo.value);
 
 const categoryItems = [
-  { label: "All Activities", value: "all" },
+  { label: "All activity", value: "all" },
   { label: "Borrowing", value: "borrowing" },
   { label: "Returns", value: "return" },
   { label: "Reservations", value: "reservation" },
@@ -74,7 +76,7 @@ const metrics = computed(() => [
   {
     label: "Borrowing",
     value: history.summary.value.borrowing,
-    description: "Books issued to your account",
+    description: "Books you borrowed",
     icon: "i-lucide-book-up",
     tone: "primary" as const,
   },
@@ -88,21 +90,21 @@ const metrics = computed(() => [
   {
     label: "Reservations",
     value: history.summary.value.reservation,
-    description: "Your reservation records",
+    description: "Books you reserved",
     icon: "i-lucide-bookmark-check",
     tone: "neutral" as const,
   },
   {
     label: "Fines",
     value: history.summary.value.fine,
-    description: "Fine and payment records",
+    description: "Fines and payments",
     icon: "i-lucide-receipt-text",
     tone: history.summary.value.fine ? "warning" as const : "neutral" as const,
   },
   {
     label: "Library Visits",
     value: history.summary.value.visit,
-    description: "Recorded Library entries",
+    description: "Visits to the Library",
     icon: "i-lucide-scan-line",
     tone: "neutral" as const,
   },
@@ -144,7 +146,7 @@ async function load(showToast = false) {
     if (showToast) {
       toast.add({
         title: "History refreshed",
-        description: "Your latest Library records are now displayed.",
+        description: "Your library history is up to date.",
         color: "success",
         icon: "i-lucide-refresh-cw",
       });
@@ -152,7 +154,7 @@ async function load(showToast = false) {
   } catch (error) {
     toast.add({
       title: "History could not be loaded",
-      description: auth.getErrorMessage(error),
+      description: memberMessage(auth.getErrorMessage(error)),
       color: "error",
       icon: "i-lucide-circle-alert",
     });
@@ -163,7 +165,7 @@ async function applyFilters() {
   if (dateFrom.value && dateTo.value && dateFrom.value > dateTo.value) {
     toast.add({
       title: "Check the selected dates",
-      description: "The start date must be earlier than or equal to the end date.",
+      description: "Choose a start date on or before the end date.",
       color: "warning",
       icon: "i-lucide-calendar-alert",
     });
@@ -205,9 +207,9 @@ onMounted(load);
 <template>
   <div class="sncbt-page-shell sncbt-member-page space-y-4 sm:space-y-6">
     <StudentPageHeader
-      eyebrow="Library Records"
+      eyebrow="Library services"
       title="My History"
-      description="Review your borrowing, return, reservation, fine, Library visit, and account records in one timeline."
+      description="See your past library visits, borrowings, returns, reservations and fines in one place."
       icon="i-lucide-history"
     >
       <template #actions>
@@ -244,7 +246,7 @@ onMounted(load);
           <UInput
             v-model="searchInput"
             icon="i-lucide-search"
-            placeholder="Search book title or reference no."
+            placeholder="Search book title or reference number"
             maxlength="120"
             autocomplete="off"
             aria-label="Search my Library history"
@@ -292,8 +294,8 @@ onMounted(load);
       color="error"
       variant="soft"
       icon="i-lucide-circle-alert"
-      title="History unavailable"
-      :description="history.error.value"
+      title="Couldn’t load your history"
+      :description="memberMessage(history.error.value)"
     />
 
     <div v-if="history.loading.value && !history.records.value.length" class="space-y-3">
@@ -353,8 +355,8 @@ onMounted(load);
       variant="soft"
      
       icon="i-lucide-shield-check"
-      title="Private account history"
-      description="Only records connected to your Student account are shown on this page. Contact the Library if you notice an incorrect transaction."
+      title="Need help with your history?"
+      description="Ask the Library if something in your history looks wrong."
     />
   </div>
 </template>

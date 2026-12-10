@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { memberMessage } from "~/utils/member-friendly-copy";
 import AppSummaryItem from "~/components/shared/AppSummaryItem.vue";
 import LibraryBookCover from "~/components/shared/LibraryBookCover.vue";
 definePageMeta({
@@ -52,7 +53,7 @@ async function loadBook() {
   } catch (error) {
     toast.add({
       title: "Unable to load book details",
-      description: collection.detailError.value || useAuth().getErrorMessage(error),
+      description: memberMessage(collection.detailError.value || useAuth().getErrorMessage(error)),
       color: "error",
       icon: "i-lucide-circle-x",
     });
@@ -115,8 +116,8 @@ watch(bookIdentifier, (value, previous) => {
       color="error"
       variant="soft"
       icon="i-lucide-book-x"
-      title="Book record unavailable"
-      :description="collection.detailError.value || 'The requested book is not available in the Student collection.'"
+      title="Book not found"
+      :description="memberMessage(collection.detailError.value || 'This book is no longer available to view.')"
     >
       <template #actions>
         <UButton
@@ -146,8 +147,8 @@ watch(bookIdentifier, (value, previous) => {
 
           <div class="mt-3 rounded-2xl border border-default bg-elevated/35 p-4">
             <p class="text-xs font-semibold uppercase tracking-wide text-muted">Find this book</p>
-            <p class="mt-2 text-sm font-semibold text-highlighted">{{ book.callNumber || 'Call number not recorded' }}</p>
-            <p class="mt-1 text-xs leading-relaxed text-muted">Use the call number and shelf location when looking for the physical copy.</p>
+            <p class="mt-2 text-sm font-semibold text-highlighted">{{ book.callNumber || 'Call number not listed' }}</p>
+            <p class="mt-1 text-xs leading-relaxed text-muted">Use the call number and shelf location to find the book in the Library.</p>
           </div>
         </div>
 
@@ -182,8 +183,8 @@ watch(bookIdentifier, (value, previous) => {
               color="primary"
               variant="soft"
               icon="i-lucide-info"
-              title="Availability is updated from physical-copy records"
-              description="A book may become unavailable before you reach the Library when another member borrows or reserves its remaining copy."
+              title="Availability can change"
+              description="Another reader may borrow or reserve the last copy before you arrive."
             />
           </UCard>
 
@@ -191,7 +192,7 @@ watch(bookIdentifier, (value, previous) => {
             <AppSummaryItem
               label="Total Copies"
               :value="book.availability.totalCopies"
-              description="Cataloged copies visible to students"
+              description="Copies listed in the Library"
               icon="i-lucide-copy"
               tone="neutral"
             />
@@ -205,7 +206,7 @@ watch(bookIdentifier, (value, previous) => {
             <AppSummaryItem
               label="Currently Borrowed"
               :value="book.availability.borrowedCopies"
-              description="Copies issued to members"
+              description="Copies borrowed by other readers"
               icon="i-lucide-book-open-check"
               tone="info"
             />
@@ -225,8 +226,8 @@ watch(bookIdentifier, (value, previous) => {
                   <UIcon name="i-lucide-library-big" class="size-5" />
                 </div>
                 <div>
-                  <h2 class="font-semibold text-highlighted">Bibliographic Information</h2>
-                  <p class="text-xs text-muted">Formal catalog information recorded by the Library.</p>
+                  <h2 class="font-semibold text-highlighted">Book information</h2>
+                  <p class="text-xs text-muted">Publication and book details.</p>
                 </div>
               </div>
             </div>
@@ -266,7 +267,7 @@ watch(bookIdentifier, (value, previous) => {
                     icon="i-lucide-map-pinned"
                   />
                 </div>
-                <p v-else class="mt-4 text-sm text-muted">No public shelf location is recorded.</p>
+                <p v-else class="mt-4 text-sm text-muted">Ask Library staff where to find this book.</p>
               </div>
             </div>
           </UCard>
@@ -276,7 +277,7 @@ watch(bookIdentifier, (value, previous) => {
             variant="soft"
             icon="i-lucide-circle-help"
             title="Need help finding a copy?"
-            description="This page shows the catalog and shelf information you need. Ask a Librarian if you cannot locate an available copy."
+            description="Ask Library staff if you need help finding an available copy."
           />
         </div>
       </div>

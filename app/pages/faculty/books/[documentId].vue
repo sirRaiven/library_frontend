@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { memberMessage } from "~/utils/member-friendly-copy";
 import LibraryBookCover from "~/components/shared/LibraryBookCover.vue";
 definePageMeta({
   layout: "faculty",
@@ -23,7 +24,7 @@ async function load() {
   } catch (error) {
     toast.add({
       title: "Book details unavailable",
-      description: portal.error.value || "Please return to the collection and try again.",
+      description: memberMessage(portal.error.value || "Please return to the collection and try again."),
       color: "error",
       icon: "i-lucide-circle-alert",
     });
@@ -36,7 +37,7 @@ watch(documentId, load, { immediate: true });
 <template>
   <div class="sncbt-page-shell sncbt-member-page sncbt-page-shell-narrow space-y-6">
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <UButton label="Back to Collection" icon="i-lucide-arrow-left" to="/faculty/books" color="neutral" variant="ghost" />
+      <UButton label="Back to books" icon="i-lucide-arrow-left" to="/faculty/books" color="neutral" variant="ghost" />
       <UButton label="View Borrowed Books" icon="i-lucide-library-big" to="/faculty/borrowings" color="neutral" variant="outline" />
     </div>
 
@@ -89,14 +90,14 @@ watch(documentId, load, { immediate: true });
                 <UIcon name="i-lucide-scan-line" class="size-4" />
                 <dt class="text-xs font-semibold uppercase tracking-wide">ISBN</dt>
               </div>
-              <dd class="mt-2 font-semibold text-highlighted">{{ book.isbn || 'Not recorded' }}</dd>
+              <dd class="mt-2 font-semibold text-highlighted">{{ book.isbn || 'Not listed' }}</dd>
             </div>
             <div class="libis-profile-field">
               <div class="flex items-center gap-2 text-muted">
                 <UIcon name="i-lucide-building-2" class="size-4" />
                 <dt class="text-xs font-semibold uppercase tracking-wide">Publisher / Edition</dt>
               </div>
-              <dd class="mt-2 font-semibold text-highlighted">{{ [book.publisher, book.edition].filter(Boolean).join(' · ') || 'Not recorded' }}</dd>
+              <dd class="mt-2 font-semibold text-highlighted">{{ [book.publisher, book.edition].filter(Boolean).join(' · ') || 'Not listed' }}</dd>
             </div>
           </dl>
 
@@ -125,8 +126,8 @@ watch(documentId, load, { immediate: true });
     <UCard v-else :ui="{ root: 'ring-1 ring-default', body: 'p-12 text-center' }">
       <UIcon name="i-lucide-book-x" class="mx-auto size-12 text-dimmed" />
       <h2 class="mt-4 text-lg font-semibold text-highlighted">Book not found</h2>
-      <p class="mt-2 text-sm text-muted">The requested book may have been removed or is temporarily unavailable.</p>
-      <UButton label="Return to Collection" to="/faculty/books" class="mt-5" />
+      <p class="mt-2 text-sm text-muted">This book may no longer be listed in the Library.</p>
+      <UButton label="Back to books" to="/faculty/books" class="mt-5" />
     </UCard>
   </div>
 </template>

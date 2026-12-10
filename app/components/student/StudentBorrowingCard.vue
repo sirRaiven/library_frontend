@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { memberLabel } from "~/utils/member-friendly-copy";
+
 import LibraryBookCover from "~/components/shared/LibraryBookCover.vue";
 import type { StudentBorrowingRecord } from "~/composables/useStudentBorrowings";
 
@@ -93,7 +95,7 @@ const timingLabel = computed(() => {
           <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
             <div class="min-w-0">
               <p class="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
-                {{ borrowing.borrowNo || 'Borrowing record' }}
+                {{ borrowing.borrowNo || 'Borrowed book' }}
               </p>
               <NuxtLink
                 v-if="borrowing.book.documentId"
@@ -111,7 +113,7 @@ const timingLabel = computed(() => {
 
             <div class="flex flex-wrap gap-2 lg:justify-end">
               <UBadge
-                :label="borrowing.status"
+                :label="memberLabel(borrowing.status)"
                 :color="statusColor"
                 variant="soft"
               />
@@ -140,13 +142,13 @@ const timingLabel = computed(() => {
               <dd class="mt-1 font-medium text-highlighted">{{ borrowing.book.isbn || 'Not available' }}</dd>
             </div>
             <div class="min-w-0">
-              <dt class="text-xs text-muted">Control number</dt>
+              <dt class="text-xs text-muted">Book barcode</dt>
               <dd class="mt-1 font-mono text-xs font-semibold text-highlighted">
                 {{ borrowing.copy.controlNumber || 'Not available' }}
               </dd>
             </div>
             <div class="min-w-0">
-              <dt class="text-xs text-muted">Accession number</dt>
+              <dt class="text-xs text-muted">Library copy number</dt>
               <dd class="mt-1 font-mono text-xs font-semibold text-highlighted">
                 {{ borrowing.copy.accessionNumber || 'Not available' }}
               </dd>
@@ -163,7 +165,7 @@ const timingLabel = computed(() => {
           >
             <div class="flex items-center gap-2">
               <UIcon name="i-lucide-rotate-ccw" class="size-4 text-success" />
-              <h3 class="text-sm font-semibold text-highlighted">Return record</h3>
+              <h3 class="text-sm font-semibold text-highlighted">Return details</h3>
             </div>
 
             <dl class="mt-3 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2 xl:grid-cols-4">
@@ -180,7 +182,7 @@ const timingLabel = computed(() => {
                 <dd class="mt-1 font-medium text-highlighted">{{ borrowing.return.condition || 'Not recorded' }}</dd>
               </div>
               <div>
-                <dt class="text-xs text-muted">Recorded fine</dt>
+                <dt class="text-xs text-muted">Fine at return</dt>
                 <dd class="mt-1 font-semibold" :class="borrowing.return.fineAmount > 0 ? 'text-warning' : 'text-highlighted'">
                   {{ formatCurrency(borrowing.return.fineAmount) }}
                 </dd>
@@ -195,7 +197,7 @@ const timingLabel = computed(() => {
             variant="soft"
             icon="i-lucide-triangle-alert"
             title="This book is overdue"
-            description="Please return the physical book to the Library counter as soon as possible."
+            description="Please return the book to the Library counter as soon as possible."
           />
         </div>
       </div>

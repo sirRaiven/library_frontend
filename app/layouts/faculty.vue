@@ -78,7 +78,7 @@ const navigationItems = computed<NavigationMenuItem[][]>(() => [
       active: active("/faculty/borrowings"),
     },
     {
-      label: "Book condition reports",
+      label: "Book updates",
       icon: "i-lucide-clipboard-check",
       to: "/faculty/reports",
       active: active("/faculty/reports"),
@@ -87,7 +87,7 @@ const navigationItems = computed<NavigationMenuItem[][]>(() => [
   [
     { label: "Account", type: "label" },
     {
-      label: "Account & barcode",
+      label: "My Account",
       icon: "i-lucide-user-round-cog",
       to: "/faculty/profile",
       active: active("/faculty/profile"),
@@ -104,7 +104,7 @@ function pageInfo() {
     return { title: "Borrowed Books", icon: "i-lucide-library-big" };
   }
   if (path.startsWith("/faculty/reports")) {
-    return { title: "Book Status Reports", icon: "i-lucide-clipboard-check" };
+    return { title: "Book updates", icon: "i-lucide-clipboard-check" };
   }
   if (path.startsWith("/faculty/profile")) {
     return { title: "My Account", icon: "i-lucide-user-round-cog" };
@@ -132,7 +132,7 @@ const accountItems = computed<DropdownMenuItem[][]>(() => [
   ],
   [
     {
-      label: "Account & barcode",
+      label: "My Account",
       icon: "i-lucide-user-round-cog",
       to: "/faculty/profile",
     },

@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import { memberLabel, memberMessage } from "~/utils/member-friendly-copy";
+
 import LibraryBookCover from "~/components/shared/LibraryBookCover.vue";
 import AppFilterBar from "~/components/shared/AppFilterBar.vue";
 definePageMeta({
   layout: "faculty",
   middleware: ["faculty"],
-  title: "Book Status Reports",
+  title: "Book updates",
 });
 
 const route = useRoute();
@@ -54,16 +56,16 @@ let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
 const statusItems = [
   { label: "All Reports", value: "All" },
-  { label: "Open Review", value: "open" },
-  { label: "Closed Reports", value: "closed" },
+  { label: "Awaiting review", value: "open" },
+  { label: "Completed updates", value: "closed" },
   { label: "Submitted", value: "Submitted" },
-  { label: "Acknowledged", value: "Acknowledged" },
-  { label: "Replacement Verified", value: "Replacement Verified" },
+  { label: "Received by Library", value: "Acknowledged" },
+  { label: "Replacement accepted", value: "Replacement Verified" },
   { label: "Resolved", value: "Resolved" },
   { label: "Cancelled", value: "Cancelled" },
 ];
 const usageItems = allowedUsage.map(value => ({
-  label: value === "All" ? "All Book Updates" : value,
+  label: value === "All" ? "All book conditions" : memberLabel(value),
   value,
 }));
 const sortItems = [
@@ -121,7 +123,7 @@ async function load() {
   } catch (error) {
     toast.add({
       title: "Book reports unavailable",
-      description: portal.error.value || "Please refresh the page.",
+      description: memberMessage(portal.error.value || "Please refresh the page."),
       color: "error",
       icon: "i-lucide-circle-alert",
     });
@@ -156,12 +158,12 @@ onBeforeUnmount(() => {
   <div class="sncbt-page-shell sncbt-member-page space-y-6">
     <FacultyPageHeader
       eyebrow="Library Services"
-      title="Book Status Reports"
-      description="Review the condition updates you submitted and the Library's current review status."
+      title="Book updates"
+      description="See your book condition updates and replies from the Library."
       icon="i-lucide-clipboard-check"
     >
       <template #actions>
-        <UButton label="Update Borrowed Book" icon="i-lucide-clipboard-pen" to="/faculty/borrowings" color="neutral" variant="outline" class="inline-flex" />
+        <UButton label="Update a borrowed book" icon="i-lucide-clipboard-pen" to="/faculty/borrowings" color="neutral" variant="outline" class="inline-flex" />
       </template>
     </FacultyPageHeader>
 
@@ -180,7 +182,7 @@ onBeforeUnmount(() => {
       </template>
       <template #filters>
         <USelect v-model="status" :items="statusItems" value-key="value" label-key="label" class="w-full md:w-56" aria-label="Report status" />
-        <USelect v-model="usageStatus" :items="usageItems" value-key="value" label-key="label" class="w-full md:w-64" aria-label="Book usage status" />
+        <USelect v-model="usageStatus" :items="usageItems" value-key="value" label-key="label" class="w-full md:w-64" aria-label="Book condition" />
         <USelect v-model="sort" :items="sortItems" value-key="value" label-key="label" class="w-full md:w-44" aria-label="Sort Faculty reports" />
       </template>
       <template #actions>
@@ -211,8 +213,8 @@ onBeforeUnmount(() => {
           <div v-if="report.book" class="libis-member-record-cover"><LibraryBookCover :title="report.book.title" :author="report.book.author" :call-number="report.book.callNumber" :cover-url="report.book.cover?.url" :cover-alt="report.book.cover?.alternativeText" /></div>
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2">
-              <UBadge :label="report.usageStatus" :color="usageColor(report.usageStatus)" variant="soft" />
-              <UBadge :label="report.reportStatus" :color="statusColor(report.reportStatus)" variant="outline" />
+              <UBadge :label="memberLabel(report.usageStatus)" :color="usageColor(report.usageStatus)" variant="soft" />
+              <UBadge :label="memberLabel(report.reportStatus)" :color="statusColor(report.reportStatus)" variant="outline" />
               <span class="text-xs font-mono text-muted">{{ report.reportNo }}</span>
             </div>
             <NuxtLink
@@ -225,10 +227,10 @@ onBeforeUnmount(() => {
             <p class="mt-1 text-sm text-muted">{{ report.book?.author || 'Author unavailable' }}</p>
 
             <dl class="mt-4 grid gap-3 text-xs sm:grid-cols-2 xl:grid-cols-4">
-              <div><dt class="text-muted">Borrow record</dt><dd class="mt-1 font-medium text-highlighted">{{ report.borrowing?.borrowNo || 'Not available' }}</dd></div>
-              <div><dt class="text-muted">Physical copy</dt><dd class="mt-1 font-medium text-highlighted">{{ report.copy?.controlNumber || report.copy?.accessionNumber || 'Not available' }}</dd></div>
+              <div><dt class="text-muted">Borrowing number</dt><dd class="mt-1 font-medium text-highlighted">{{ report.borrowing?.borrowNo || 'Not available' }}</dd></div>
+              <div><dt class="text-muted">Book copy number</dt><dd class="mt-1 font-medium text-highlighted">{{ report.copy?.controlNumber || report.copy?.accessionNumber || 'Not available' }}</dd></div>
               <div><dt class="text-muted">Submitted</dt><dd class="mt-1 font-medium text-highlighted">{{ formatDate(report.reportedAt) }}</dd></div>
-              <div><dt class="text-muted">Processed by</dt><dd class="mt-1 font-medium text-highlighted">{{ report.processedBy || 'Awaiting Library review' }}</dd></div>
+              <div><dt class="text-muted">Reviewed by</dt><dd class="mt-1 font-medium text-highlighted">{{ report.processedBy || 'Waiting for Library review' }}</dd></div>
             </dl>
           </div>
 
@@ -247,8 +249,8 @@ onBeforeUnmount(() => {
 
     <UCard v-else :ui="{ root: 'ring-1 ring-default', body: 'p-12 text-center' }">
       <UIcon name="i-lucide-clipboard" class="mx-auto size-12 text-dimmed" />
-      <h2 class="mt-4 text-lg font-semibold text-highlighted">No book status reports found</h2>
-      <p class="mt-2 text-sm text-muted">Reports appear after you update the condition or replacement status of a borrowed book.</p>
+      <h2 class="mt-4 text-lg font-semibold text-highlighted">No book updates yet</h2>
+      <p class="mt-2 text-sm text-muted">When you report a book’s condition or replacement, your update will appear here.</p>
       <UButton label="Review Borrowed Books" to="/faculty/borrowings" class="mt-5" />
     </UCard>
 

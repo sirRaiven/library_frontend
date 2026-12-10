@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { memberMessage } from "~/utils/member-friendly-copy";
+
 import { notificationPreviewAction, type PreviewNotification, type PreviewFilter } from '~/utils/notification-preview';
 const props = withDefaults(defineProps<{
   to: string;
@@ -113,8 +115,8 @@ async function mark(item?: PreviewNotification) {
               <button type="button" class="flex min-w-0 flex-1 items-start gap-3 rounded-md p-2 text-left hover:bg-elevated focus-visible:outline-2 focus-visible:outline-primary" :aria-expanded="expanded === item.documentId" @click="expanded = expanded === item.documentId ? null : item.documentId">
                 <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-elevated text-primary"><UIcon :name="icons[item.category] || 'i-lucide-bell'" class="size-5" aria-hidden="true" /></span>
                 <span class="min-w-0 flex-1 space-y-1">
-                  <span class="flex items-start gap-2"><span class="min-w-0 flex-1 break-words text-sm" :class="item.isRead ? 'font-medium' : 'font-semibold'">{{ item.title }}<span v-if="!item.isRead" class="sr-only"> (Unread)</span></span><span v-if="!item.isRead" class="mt-1.5 size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" /></span>
-                  <span class="block whitespace-pre-line break-words text-xs leading-relaxed text-muted" :class="expanded === item.documentId ? '' : 'line-clamp-2'">{{ item.message }}</span>
+                  <span class="flex items-start gap-2"><span class="min-w-0 flex-1 break-words text-sm" :class="item.isRead ? 'font-medium' : 'font-semibold'">{{ to.startsWith('/student/') ? memberMessage(item.title) : item.title }}<span v-if="!item.isRead" class="sr-only"> (Unread)</span></span><span v-if="!item.isRead" class="mt-1.5 size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" /></span>
+                  <span class="block whitespace-pre-line break-words text-xs leading-relaxed text-muted" :class="expanded === item.documentId ? '' : 'line-clamp-2'">{{ to.startsWith('/student/') ? memberMessage(item.message) : item.message }}</span>
                   <span v-if="dateLabel(item.occurredAt)" class="block text-xs text-muted">{{ dateLabel(item.occurredAt) }}</span>
                 </span>
               </button>

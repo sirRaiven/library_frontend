@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { memberMessage } from "~/utils/member-friendly-copy";
+
 import AppSummaryItem from "~/components/shared/AppSummaryItem.vue";
 import AppFilterBar from "~/components/shared/AppFilterBar.vue";
 import type {
@@ -55,12 +57,12 @@ const viewItems: Array<{
   icon: string;
 }> = [
   {
-    label: "Current Loans",
+    label: "Currently borrowed",
     value: "current",
     icon: "i-lucide-book-open-check",
   },
   {
-    label: "Borrowing History",
+    label: "Past borrowings",
     value: "history",
     icon: "i-lucide-clock-arrow-up",
   },
@@ -71,7 +73,7 @@ const attentionItems: Array<{
   value: StudentBorrowingAttention;
   icon: string;
 }> = [
-  { label: "All Current", value: "all", icon: "i-lucide-list" },
+  { label: "All borrowed books", value: "all", icon: "i-lucide-list" },
   { label: "Overdue", value: "overdue", icon: "i-lucide-calendar-x" },
   { label: "Due Soon", value: "due-soon", icon: "i-lucide-alarm-clock" },
 ];
@@ -79,14 +81,14 @@ const attentionItems: Array<{
 const sortItems = computed(() =>
   view.value === "history"
     ? [
-        { label: "Recently completed", value: "recently-completed" },
-        { label: "Borrowed newest", value: "borrowed-newest" },
-        { label: "Borrowed oldest", value: "borrowed-oldest" },
+        { label: "Recently returned or closed", value: "recently-completed" },
+        { label: "Newest first", value: "borrowed-newest" },
+        { label: "Oldest first", value: "borrowed-oldest" },
       ]
     : [
         { label: "Due date: earliest", value: "due-soon" },
-        { label: "Borrowed newest", value: "borrowed-newest" },
-        { label: "Borrowed oldest", value: "borrowed-oldest" },
+        { label: "Newest first", value: "borrowed-newest" },
+        { label: "Oldest first", value: "borrowed-oldest" },
       ],
 );
 
@@ -142,8 +144,8 @@ async function load() {
     page.value = borrowings.pagination.value.page;
   } catch {
     toast.add({
-      title: "Unable to load borrowing records",
-      description: borrowings.error.value,
+      title: "Couldn’t load your borrowed books",
+      description: memberMessage(borrowings.error.value),
       color: "error",
       icon: "i-lucide-circle-x",
     });
@@ -214,9 +216,9 @@ onMounted(load);
 <template>
   <div class="sncbt-page-shell sncbt-member-page space-y-6">
     <StudentPageHeader
-      eyebrow="Library Circulation"
+      eyebrow="Library services"
       title="My Borrowed Books"
-      description="See what you have borrowed, when to return it and any recorded charges."
+      description="See your borrowed books, return dates and past fines."
       icon="i-lucide-book-open-check"
     >
       <template #actions>
@@ -261,16 +263,16 @@ onMounted(load);
         :tone="borrowings.summary.value.dueSoonCount ? 'warning' : 'neutral'"
       />
       <AppSummaryItem
-        label="Returned Records"
+        label="Returned books"
         :value="borrowings.summary.value.returnedCount"
         description="Books you have returned"
         icon="i-lucide-circle-check-big"
         tone="success"
       />
       <AppSummaryItem
-        label="Recorded Fines"
+        label="Past fines"
         :value="formatCurrency(borrowings.summary.value.totalFineAssessed)"
-        description="Total past charges, not the amount you still owe"
+        description="Total fines recorded in the past, not your outstanding balance"
         icon="i-lucide-receipt-text"
         :tone="borrowings.summary.value.totalFineAssessed > 0 ? 'warning' : 'neutral'"
       />
@@ -281,8 +283,8 @@ onMounted(load);
       color="error"
       variant="soft"
       icon="i-lucide-triangle-alert"
-      title="Overdue books require attention"
-      :description="`${borrowings.summary.value.overdueCount} book${borrowings.summary.value.overdueCount === 1 ? ' is' : 's are'} already past the due date. Please return the physical book to the Library counter.`"
+      title="Please return your overdue books"
+      :description="`${borrowings.summary.value.overdueCount} book${borrowings.summary.value.overdueCount === 1 ? ' is' : 's are'} already past the due date. Please return the book to the Library counter.`"
     />
 
     <form @submit.prevent="applySearch">
@@ -330,7 +332,7 @@ onMounted(load);
           <UInput
             v-model="searchInput"
             icon="i-lucide-search"
-            placeholder="Search title, author, ISBN, borrowing no., or copy"
+            placeholder="Search title, author, ISBN or book number"
             maxlength="120"
             autocomplete="off"
             aria-label="Search borrowing records"
@@ -367,8 +369,8 @@ onMounted(load);
       color="error"
       variant="soft"
       icon="i-lucide-circle-x"
-      title="Borrowing records unavailable"
-      :description="borrowings.error.value"
+      title="Couldn’t load your borrowed books"
+      :description="memberMessage(borrowings.error.value)"
     />
 
     <div v-if="borrowings.loading.value && !borrowings.records.value.length" class="space-y-4">
@@ -435,7 +437,7 @@ onMounted(load);
       icon="i-lucide-info"
       title="About fines and renewals"
      
-      :description="`${borrowings.notes.value.fineAmount} ${borrowings.notes.value.renewal}`"
+      :description="`${memberMessage(borrowings.notes.value.fineAmount)} ${memberMessage(borrowings.notes.value.renewal)}`"
     />
   </div>
 </template>

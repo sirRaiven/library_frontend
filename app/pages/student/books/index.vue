@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { memberMessage } from "~/utils/member-friendly-copy";
 import StudentBookCard from "~/components/student/StudentBookCard.vue";
 import AppFilterBar from "~/components/shared/AppFilterBar.vue";
 import type { StudentBookFilters } from "~/composables/useStudentBooks";
@@ -41,7 +42,7 @@ const categoryItems = computed(() => [
 ]);
 
 const availabilityItems = [
-  { label: "All availability", value: "all" },
+  { label: "All books", value: "all" },
   { label: "Available now", value: "available" },
 ];
 
@@ -114,7 +115,7 @@ async function load() {
     if (revision !== loadRevision) return;
     toast.add({
       title: "Unable to load the book collection",
-      description: collection.error.value || useAuth().getErrorMessage(error),
+      description: memberMessage(collection.error.value || useAuth().getErrorMessage(error)),
       color: "error",
       icon: "i-lucide-circle-x",
     });
@@ -171,8 +172,8 @@ onMounted(() => {
       color="warning"
       variant="soft"
       icon="i-lucide-triangle-alert"
-      title="Book categories could not be refreshed"
-      :description="libraryOptions.error.value"
+      title="Couldn’t load book categories"
+      :description="memberMessage(libraryOptions.error.value)"
       :actions="[{ label: 'Retry', onClick: () => libraryOptions.loadOperational() }]"
     />
 
@@ -253,7 +254,7 @@ onMounted(() => {
 
     <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <h2 class="text-lg font-bold text-highlighted">Catalog Results</h2>
+        <h2 class="text-lg font-bold text-highlighted">Books found</h2>
         <p class="text-sm text-muted">{{ resultSummary }}</p>
       </div>
 
@@ -292,8 +293,8 @@ onMounted(() => {
       color="error"
       variant="soft"
       icon="i-lucide-circle-x"
-      title="Book collection unavailable"
-      :description="collection.error.value"
+      title="Couldn’t load the book collection"
+      :description="memberMessage(collection.error.value)"
     >
       <template #actions>
         <UButton

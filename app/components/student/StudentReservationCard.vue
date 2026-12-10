@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { memberLabel } from "~/utils/member-friendly-copy";
+
 import LibraryBookCover from "~/components/shared/LibraryBookCover.vue";
 import type { StudentReservationRecord } from "~/composables/useStudentReservations";
 
@@ -47,7 +49,7 @@ function formatDate(value?: string | null) {
         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2">
-              <UBadge :label="reservation.status" :color="statusColor" variant="soft" />
+              <UBadge :label="memberLabel(reservation.status)" :color="statusColor" variant="soft" />
               <UBadge
                 v-if="reservation.isExpiringSoon"
                 label="Expiring soon"
@@ -86,15 +88,15 @@ function formatDate(value?: string | null) {
           <div>
             <dt class="text-muted">Reservation number</dt>
             <dd class="mt-1 font-mono font-semibold text-highlighted">
-              {{ reservation.reservationNo || 'Pending assignment' }}
+              {{ reservation.reservationNo || 'Not assigned yet' }}
             </dd>
           </div>
           <div>
-            <dt class="text-muted">Reservation date</dt>
+            <dt class="text-muted">Reserved on</dt>
             <dd class="mt-1 font-medium text-highlighted">{{ formatDate(reservation.reservationDate) }}</dd>
           </div>
           <div>
-            <dt class="text-muted">Expiration date</dt>
+            <dt class="text-muted">Expires on</dt>
             <dd class="mt-1 font-medium text-highlighted">{{ formatDate(reservation.expirationDate) }}</dd>
           </div>
           <div>
@@ -112,7 +114,7 @@ function formatDate(value?: string | null) {
           variant="soft"
           icon="i-lucide-package-check"
           title="Ready for pickup"
-          description="Visit the Library within the approved pickup period and present your Library Card."
+          description="Pick up your book before the deadline and bring your library card."
         />
       </div>
     </div>

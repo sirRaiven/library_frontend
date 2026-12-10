@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { memberMessage } from "~/utils/member-friendly-copy";
 import MemberProfilePhoto from "~/components/shared/MemberProfilePhoto.vue";
 import FacultyLibraryBarcode from "~/components/faculty/FacultyLibraryBarcode.vue";
 import AppFormSection from "~/components/shared/AppFormSection.vue";
@@ -34,7 +35,7 @@ async function load() {
   } catch (error) {
     toast.add({
       title: "Faculty account details unavailable",
-      description: portal.error.value || "Please refresh the page.",
+      description: memberMessage(portal.error.value || "Please refresh the page."),
       color: "error",
       icon: "i-lucide-circle-alert",
     });
@@ -56,7 +57,7 @@ async function save() {
   } catch (error) {
     toast.add({
       title: "Account details not updated",
-      description: useAuth().getErrorMessage(error),
+      description: memberMessage(useAuth().getErrorMessage(error)),
       color: "error",
       icon: "i-lucide-circle-alert",
     });
@@ -73,11 +74,11 @@ onMounted(load);
     <FacultyPageHeader
       eyebrow="Account"
       title="My Account"
-      description="Manage your contact details and view your library credentials."
+      description="View your library barcode and update your contact details."
       icon="i-lucide-user-round-cog"
     />
 
-    <UAlert v-if="portal.error.value" color="error" variant="soft" title="Account details unavailable" :description="portal.error.value" />
+    <UAlert v-if="portal.error.value" color="error" variant="soft" title="Account details unavailable" :description="memberMessage(portal.error.value)" />
     <UButton v-if="portal.error.value && !faculty" label="Retry" icon="i-lucide-refresh-cw" :loading="portal.loading.value" @click="load" />
     <div v-if="portal.loading.value && !faculty" class="grid gap-5 lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)]">
       <USkeleton class="h-80 rounded-2xl" />
@@ -109,9 +110,9 @@ onMounted(load);
           <div class="flex items-start justify-between gap-3">
             <div>
               <h2 class="text-lg font-semibold text-highlighted">Faculty information</h2>
-              <p class="mt-1 text-sm text-muted">Official details maintained by authorized Library staff.</p>
+              <p class="mt-1 text-sm text-muted">Library staff keep these details up to date.</p>
             </div>
-            <UBadge label="Read-only" color="info" variant="soft" icon="i-lucide-lock-keyhole" />
+            <UBadge label="Managed by the Library" color="info" variant="soft" icon="i-lucide-lock-keyhole" />
           </div>
 
           <dl class="mt-5 space-y-3">
@@ -140,7 +141,7 @@ onMounted(load);
           <UAlert
             class="mt-5"
             title="Need to correct an official detail?"
-            description="Ask authorized Library staff to update your employee number, name, department, designation, employment type, or Faculty status."
+            description="Ask Library staff to correct your official staff details."
             icon="i-lucide-info"
             color="info"
             variant="soft"
@@ -171,7 +172,7 @@ onMounted(load);
               </div>
               <div>
                 <p class="text-sm font-semibold text-highlighted">Keep your contact details current</p>
-                <p class="mt-1 text-xs leading-5 text-muted">These details help Library staff contact you about borrowed books, replacement verification, and status reports.</p>
+                <p class="mt-1 text-xs leading-5 text-muted">Keep these details up to date so Library staff can contact you about your books.</p>
               </div>
             </div>
           </div>
@@ -196,14 +197,14 @@ onMounted(load);
         <NuxtLink to="/faculty/borrowings" class="group rounded-xl border border-default bg-default p-4 transition hover:border-primary/35 hover:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
           <div class="flex items-center gap-3">
             <div class="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary"><UIcon name="i-lucide-library-big" class="size-4.5" /></div>
-            <div class="min-w-0 flex-1"><p class="text-sm font-semibold text-highlighted">Borrowed Books</p><p class="mt-0.5 text-xs text-muted">Review assigned books</p></div>
+            <div class="min-w-0 flex-1"><p class="text-sm font-semibold text-highlighted">Borrowed Books</p><p class="mt-0.5 text-xs text-muted">See your borrowed books</p></div>
             <UIcon name="i-lucide-chevron-right" class="size-4 text-dimmed group-hover:text-primary" />
           </div>
         </NuxtLink>
         <NuxtLink to="/faculty/reports" class="group rounded-xl border border-default bg-default p-4 transition hover:border-primary/35 hover:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
           <div class="flex items-center gap-3">
             <div class="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary"><UIcon name="i-lucide-clipboard-check" class="size-4.5" /></div>
-            <div class="min-w-0 flex-1"><p class="text-sm font-semibold text-highlighted">Status Reports</p><p class="mt-0.5 text-xs text-muted">Track submitted updates</p></div>
+            <div class="min-w-0 flex-1"><p class="text-sm font-semibold text-highlighted">Book updates</p><p class="mt-0.5 text-xs text-muted">See your updates and Library replies</p></div>
             <UIcon name="i-lucide-chevron-right" class="size-4 text-dimmed group-hover:text-primary" />
           </div>
         </NuxtLink>

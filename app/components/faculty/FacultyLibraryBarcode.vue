@@ -28,13 +28,13 @@ onBeforeUnmount(() => { revision++; });
       <UBadge :label="status" :color="status === 'Active' ? 'success' : 'warning'" variant="soft" />
     </div>
     <p class="mt-1 text-sm text-muted">Present this barcode at the Library counter.</p>
-    <UAlert v-if="status !== 'Active'" class="mt-4" color="warning" variant="soft" title="Library barcode unavailable" description="Contact the Library about your Faculty status." />
+    <UAlert v-if="status !== 'Active'" class="mt-4" color="warning" variant="soft" title="Library barcode unavailable" description="Ask Library staff to check your account." />
     <div v-else-if="image" class="libis-faculty-barcode mt-4 rounded-lg border border-default bg-white p-3 text-center text-gray-900">
       <p class="mb-2 text-sm font-semibold">{{ name }}</p>
       <img :src="image" :alt="`Library barcode ${barcode}`" class="mx-auto block h-auto max-w-full" />
     </div>
     <div v-else-if="error && barcode && barcode !== 'Not provided'" class="mt-4 rounded-lg border border-default p-3"><p class="text-sm text-muted">Show this code to the librarian for manual entry.</p><p class="mt-2 break-all select-all font-mono text-lg font-semibold">{{ barcode }}</p></div>
-    <UAlert v-else-if="!barcode || barcode === 'Not provided'" class="mt-4" color="warning" variant="soft" title="Barcode unavailable" description="Ask the librarian to check your library barcode." />
+    <UAlert v-else-if="!barcode || barcode === 'Not provided'" class="mt-4" color="warning" variant="soft" title="Barcode unavailable" description="Ask Library staff to help you with your barcode." />
     <USkeleton v-else class="mt-4 h-24" />
   </UCard>
 </template>

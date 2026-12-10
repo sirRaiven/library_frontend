@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { memberLabel, memberMessage } from "~/utils/member-friendly-copy";
+
 import type {
   StudentNotification,
 } from "~/composables/useStudentNotifications";
@@ -90,7 +92,7 @@ function dateTime(
                 <h3
                   class="font-semibold text-highlighted"
                 >
-                  {{ notification.title }}
+                  {{ memberMessage(notification.title) }}
                 </h3>
 
                 <UBadge
@@ -102,7 +104,7 @@ function dateTime(
                 />
 
                 <UBadge
-                  :label="notification.category"
+                  :label="memberLabel(notification.category)"
                   color="neutral"
                   variant="subtle"
                   size="sm"
@@ -112,12 +114,12 @@ function dateTime(
               <p
                 class="mt-1 text-sm leading-relaxed text-muted"
               >
-                {{ notification.message }}
+                {{ memberMessage(notification.message) }}
               </p>
             </div>
 
             <UBadge
-              :label="notification.severity"
+              :label="memberLabel(notification.severity)"
               :color="style.color as any"
               variant="soft"
             />

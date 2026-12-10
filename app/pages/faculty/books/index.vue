@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { memberMessage } from "~/utils/member-friendly-copy";
 import FacultyPageHeader from "~/components/faculty/FacultyPageHeader.vue";
 import PortalBookCard from "~/components/shared/PortalBookCard.vue";
 import AppFilterBar from "~/components/shared/AppFilterBar.vue";
@@ -44,7 +45,7 @@ const availabilityItems = [
 const sortItems = [
   { label: "Title A–Z", value: "title-asc" },
   { label: "Author A–Z", value: "author-asc" },
-  { label: "Newest Added", value: "newest" },
+  { label: "Recently added", value: "newest" },
 ];
 
 function syncRouteQuery() {
@@ -75,7 +76,7 @@ async function load() {
   } catch (error) {
     toast.add({
       title: "Book collection unavailable",
-      description: portal.error.value || "Please try again.",
+      description: memberMessage(portal.error.value || "Please try again."),
       color: "error",
       icon: "i-lucide-circle-alert",
     });
@@ -129,7 +130,7 @@ onBeforeUnmount(() => {
       <FacultyPageHeader
         eyebrow="Library collection"
         title="Book Collection"
-        description="Find available books. Bring your faculty barcode to the Library counter to borrow."
+        description="Find books and show your library barcode at the counter to borrow."
         icon="i-lucide-book-open"
       >
         <template #actions>
@@ -148,8 +149,8 @@ onBeforeUnmount(() => {
         color="warning"
         variant="soft"
         icon="i-lucide-triangle-alert"
-        title="Book categories could not be refreshed"
-        :description="libraryOptions.error.value"
+        title="Couldn’t load book categories"
+        :description="memberMessage(libraryOptions.error.value)"
         :actions="[{ label: 'Retry', onClick: () => libraryOptions.loadOperational() }]"
       />
 

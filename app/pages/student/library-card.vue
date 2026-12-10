@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { memberMessage } from "~/utils/member-friendly-copy";
+
 import MemberProfilePhoto from "~/components/shared/MemberProfilePhoto.vue";
 definePageMeta({ layout: "student", middleware: ["student"], title: "Membership", roleTitle: "Student" });
 const dashboard = useStudentDashboard();
@@ -16,7 +18,7 @@ onMounted(refresh);
   <div class="sncbt-page-shell sncbt-member-page sncbt-page-shell-narrow space-y-5">
     <StudentPageHeader eyebrow="Account" title="Membership" description="Check your membership and printed library card status." icon="i-lucide-id-card" />
     <UAlert color="info" variant="soft" icon="i-lucide-id-card" title="Printed library card" description="Bring the library card given to you by the librarian when you borrow or return books." />
-    <UAlert v-if="dashboard.error.value" color="error" variant="soft" title="Membership details unavailable" :description="dashboard.error.value" />
+    <UAlert v-if="dashboard.error.value" color="error" variant="soft" title="Couldn’t load your membership" :description="memberMessage(dashboard.error.value)" />
     <UButton v-if="dashboard.error.value" label="Retry" icon="i-lucide-refresh-cw" :loading="dashboard.loading.value" @click="refresh" />
     <USkeleton v-else-if="dashboard.loading.value" class="h-48 rounded-lg" />
     <UCard v-else-if="student" :ui="{ body: 'p-4 sm:p-6' }">
@@ -26,13 +28,13 @@ onMounted(refresh);
       </div>
       <dl class="grid gap-4 sm:grid-cols-2">
         <div><dt class="text-sm text-muted">Membership status</dt><dd class="mt-1"><StudentStatusBadge :status="member.status" /></dd></div>
-        <div><dt class="text-sm text-muted">Printed card status</dt><dd class="mt-1"><StudentStatusBadge :status="student.libraryCardStatus || 'Not issued'" /></dd></div>
+        <div><dt class="text-sm text-muted">Library card</dt><dd class="mt-1"><StudentStatusBadge :status="student.libraryCardStatus || 'Not issued'" /></dd></div>
         <div><dt class="text-sm text-muted">Academic year</dt><dd class="mt-1">{{ member.academicYear || 'Not recorded' }}</dd></div>
         <div><dt class="text-sm text-muted">Semester</dt><dd class="mt-1">{{ member.semester || 'Not recorded' }}</dd></div>
-        <div><dt class="text-sm text-muted">Enrollment verification</dt><dd class="mt-1">{{ member.enrollmentVerified ? 'Verified' : 'Pending' }}</dd></div>
+        <div><dt class="text-sm text-muted">Enrollment confirmed</dt><dd class="mt-1">{{ member.enrollmentVerified ? 'Yes' : 'Not yet' }}</dd></div>
         <div><dt class="text-sm text-muted">Valid until</dt><dd class="mt-1">{{ date(member.expiryDate) }}</dd></div>
       </dl>
-      <p class="mt-5 text-sm text-muted">Contact the library for card issuance, replacement, and membership renewal.</p>
+      <p class="mt-5 text-sm text-muted">Visit the Library if you need a new card, a replacement card, or to renew your membership.</p>
     </UCard>
   </div>
 </template>

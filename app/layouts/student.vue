@@ -214,9 +214,9 @@ async function initializeMonitoring() {
     await monitoring.start();
   } catch (error) {
     toast.add({
-      title: "Session monitoring unavailable",
+      title: "Couldn’t register this device",
       description:
-        "Your Student Portal data remains protected, but this device session could not be registered. Please refresh or contact the Library if the issue continues.",
+        "Refresh the page. If the problem continues, ask Library staff for help.",
       color: "warning",
       icon: "i-lucide-shield-alert",
     });

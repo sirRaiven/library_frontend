@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { memberLabel, memberMessage } from "~/utils/member-friendly-copy";
+
 import LibraryBookCover from "~/components/shared/LibraryBookCover.vue";
 import AppFilterBar from "~/components/shared/AppFilterBar.vue";
 import type { FacultyBorrowing, FacultyUsageStatus } from "~/composables/useFacultyPortal";
@@ -49,20 +51,20 @@ const reportForm = reactive<{ usageStatus: FacultyUsageStatus; notes: string }>(
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
 const viewItems = [
-  { label: "Current Department Books", value: "current" },
+  { label: "Currently borrowed", value: "current" },
   { label: "Return History", value: "history" },
-  { label: "All Borrowing Records", value: "all" },
+  { label: "All borrowings", value: "all" },
 ];
 const attentionItems = [
   { label: "All Current Books", value: "all" },
-  { label: "Review Due Soon", value: "due-soon" },
-  { label: "Lost / For Replacement", value: "lost" },
-  { label: "Past Review Date", value: "overdue" },
+  { label: "Due for review soon", value: "due-soon" },
+  { label: "Lost books to replace", value: "lost" },
+  { label: "Past due date", value: "overdue" },
 ];
 const sortItems = [
   { label: "Newest Borrowed", value: "newest" },
   { label: "Oldest Borrowed", value: "oldest" },
-  { label: "Review Date Soonest", value: "due-soon" },
+  { label: "Earliest review date", value: "due-soon" },
 ];
 const usageItems: Array<{
   label: string;
@@ -70,29 +72,29 @@ const usageItems: Array<{
   description: string;
 }> = [
   {
-    label: "In Use - Good",
+    label: "In use · Good condition",
     value: "In Use - Good",
-    description: "The book is present in the department and remains usable.",
+    description: "You still have the book and it is in good condition.",
   },
   {
-    label: "In Use - Needs Attention",
+    label: "In use · Needs attention",
     value: "In Use - Needs Attention",
-    description: "The book is present but worn, damaged, or needs Library review.",
+    description: "You still have the book, but it is worn or damaged.",
   },
   {
-    label: "Lost - Will Replace",
+    label: "Lost · Will replace",
     value: "Lost - Will Replace",
-    description: "The book cannot be located and a new replacement copy will be provided.",
+    description: "The book is lost and you will provide a replacement.",
   },
   {
-    label: "Replacement Submitted",
+    label: "Replacement submitted",
     value: "Replacement Submitted",
-    description: "A new replacement copy has been delivered or is ready for Library verification.",
+    description: "You have a replacement copy for the Library to check.",
   },
   {
-    label: "Ready for Library Return",
+    label: "Ready to return",
     value: "Ready for Library Return",
-    description: "The book is ready to be brought to the Library counter for formal return processing.",
+    description: "You are ready to bring the book back to the Library.",
   },
 ];
 
@@ -201,7 +203,7 @@ async function load() {
   } catch (error) {
     toast.add({
       title: "Borrowed books unavailable",
-      description: portal.error.value || "Please refresh the page.",
+      description: memberMessage(portal.error.value || "Please refresh the page."),
       color: "error",
       icon: "i-lucide-circle-alert",
     });
@@ -227,7 +229,7 @@ async function submitReport() {
       notes: reportForm.notes.trim() || undefined,
     });
     toast.add({
-      title: "Book status sent to the Library",
+      title: "Book update sent to the Library",
       description:
         reportForm.usageStatus === "Lost - Will Replace"
           ? "The book is now recorded as lost and awaiting a replacement copy. No monetary fine was created."
@@ -241,8 +243,8 @@ async function submitReport() {
     await load();
   } catch (error) {
     toast.add({
-      title: "Status update not submitted",
-      description: portal.error.value || useAuth().getErrorMessage(error),
+      title: "Couldn’t send your book update",
+      description: memberMessage(portal.error.value || useAuth().getErrorMessage(error)),
       color: "error",
       icon: "i-lucide-circle-alert",
     });
@@ -289,7 +291,7 @@ onBeforeUnmount(() => {
       icon="i-lucide-library-big"
     >
       <template #actions>
-        <UButton label="Book Status Reports" icon="i-lucide-clipboard-check" to="/faculty/reports" color="neutral" variant="outline" class="inline-flex" />
+        <UButton label="Book updates" icon="i-lucide-clipboard-check" to="/faculty/reports" color="neutral" variant="outline" class="inline-flex" />
       </template>
     </FacultyPageHeader>
 
@@ -300,7 +302,7 @@ onBeforeUnmount(() => {
           <p class="snclibis-summary-note">Issued to your Faculty account</p>
       </button>
       <button type="button" class="snclibis-summary-item snclibis-summary-shortcut" :aria-pressed="view === 'current' && attention === 'due-soon'" @click="applyPreset('current', 'due-soon', 'due-soon')">
-          <p class="snclibis-summary-label">Review Due Soon</p>
+          <p class="snclibis-summary-label">Due for review soon</p>
           <p class="snclibis-summary-value text-highlighted">{{ portal.summary.value.reviewDueSoon }}</p>
           <p class="snclibis-summary-note">Within the next 30 days</p>
       </button>
@@ -312,7 +314,7 @@ onBeforeUnmount(() => {
       <button type="button" class="snclibis-summary-item snclibis-summary-shortcut" :aria-pressed="view === 'history' && attention === 'all'" @click="applyPreset('history', 'all')">
           <p class="snclibis-summary-label">Completed</p>
           <p class="snclibis-summary-value text-highlighted">{{ portal.summary.value.completedCount }}</p>
-          <p class="snclibis-summary-note">Returned or replacement-completed records</p>
+          <p class="snclibis-summary-note">Books returned or replaced</p>
       </button>
     </section>
 
@@ -366,7 +368,7 @@ onBeforeUnmount(() => {
           <div class="min-w-0 p-5">
             <div class="flex flex-wrap items-center gap-2">
               <UBadge :label="record.status" :color="loanStatusColor(record.status)" variant="soft" />
-              <UBadge v-if="record.latestReport" :label="record.latestReport.reportStatus" :color="reportStatusColor(record.latestReport.reportStatus)" variant="outline" />
+              <UBadge v-if="record.latestReport" :label="memberLabel(record.latestReport.reportStatus)" :color="reportStatusColor(record.latestReport.reportStatus)" variant="outline" />
             </div>
             <NuxtLink
               v-if="record.book.documentId"
@@ -378,22 +380,22 @@ onBeforeUnmount(() => {
             <p class="mt-1 text-sm text-muted">{{ record.book.author }}</p>
 
             <dl class="mt-4 grid gap-3 text-xs sm:grid-cols-2 xl:grid-cols-4">
-              <div><dt class="text-muted">Borrow record</dt><dd class="mt-1 font-medium text-highlighted">{{ record.borrowNo || 'Not available' }}</dd></div>
-              <div><dt class="text-muted">Physical copy</dt><dd class="mt-1 font-medium text-highlighted">{{ record.copy.controlNumber || record.copy.accessionNumber || 'Not available' }}</dd></div>
+              <div><dt class="text-muted">Borrowing number</dt><dd class="mt-1 font-medium text-highlighted">{{ record.borrowNo || 'Not available' }}</dd></div>
+              <div><dt class="text-muted">Book copy number</dt><dd class="mt-1 font-medium text-highlighted">{{ record.copy.controlNumber || record.copy.accessionNumber || 'Not available' }}</dd></div>
               <div><dt class="text-muted">Borrowed</dt><dd class="mt-1 font-medium text-highlighted">{{ formatDate(record.borrowDate) }}</dd></div>
-              <div><dt class="text-muted">Review / return date</dt><dd class="mt-1 font-medium text-highlighted">{{ formatDate(record.dueDate) }}</dd></div>
+              <div><dt class="text-muted">Review or return date</dt><dd class="mt-1 font-medium text-highlighted">{{ formatDate(record.dueDate) }}</dd></div>
             </dl>
 
             <div class="mt-4 flex flex-wrap items-center gap-2 text-xs">
               <span class="rounded-full border border-default bg-elevated px-3 py-1.5 text-muted">{{ dueText(record) }}</span>
-              <span v-if="record.latestReport" class="rounded-full border border-default bg-elevated px-3 py-1.5 text-muted">Latest: {{ record.latestReport.usageStatus }}</span>
+              <span v-if="record.latestReport" class="rounded-full border border-default bg-elevated px-3 py-1.5 text-muted">Latest update: {{ memberLabel(record.latestReport.usageStatus) }}</span>
             </div>
           </div>
 
           <div class="libis-faculty-loan-actions flex items-center border-t border-default p-4">
             <UButton
               v-if="['Borrowed', 'Overdue', 'Lost'].includes(record.status)"
-              label="Update Book Status"
+              label="Update book condition"
               icon="i-lucide-clipboard-pen"
               class="w-full sm:w-auto"
               @click="beginReport(record)"
@@ -406,7 +408,7 @@ onBeforeUnmount(() => {
 
     <UCard v-else :ui="{ root: 'ring-1 ring-default', body: 'p-12 text-center' }">
       <UIcon name="i-lucide-library" class="mx-auto size-12 text-dimmed" />
-      <h2 class="mt-4 text-lg font-semibold text-highlighted">No borrowing records found</h2>
+      <h2 class="mt-4 text-lg font-semibold text-highlighted">No borrowed books found</h2>
       <p class="mt-2 text-sm text-muted">Borrowed Faculty books will appear after checkout at the Library counter.</p>
     </UCard>
 
@@ -421,7 +423,7 @@ onBeforeUnmount(() => {
             <div class="flex items-start justify-between gap-4">
               <div>
                 <UBadge label="Faculty book update" icon="i-lucide-clipboard-pen" color="primary" variant="soft" />
-                <h2 class="mt-3 text-xl font-bold text-highlighted">Update Book Status</h2>
+                <h2 class="mt-3 text-xl font-bold text-highlighted">Update book condition</h2>
                 <p v-if="selected" class="mt-1 text-sm text-muted">{{ selected.book.title }} · {{ selected.copy.controlNumber || selected.copy.accessionNumber }}</p>
               </div>
               <UButton icon="i-lucide-x" color="neutral" variant="ghost" square aria-label="Close book status dialog" :disabled="submitting" @click="() => { reportOpen = false; }" />
@@ -429,7 +431,7 @@ onBeforeUnmount(() => {
           </div>
 
           <div class="space-y-5 p-6">
-            <UFormField label="Current book status" required>
+            <UFormField label="Book condition" required>
               <USelectMenu v-model="reportForm.usageStatus" :items="availableUsageItems" value-key="value" label-key="label" class="w-full">
                 <template #item="{ item }">
                   <div class="min-w-0 py-1">
@@ -445,22 +447,22 @@ onBeforeUnmount(() => {
               <p class="mt-1 text-xs leading-5 text-muted">{{ selectedUsageItem?.description }}</p>
             </div>
 
-            <UFormField :label="requiresNotes ? 'Explanation / replacement details' : 'Optional note'" :required="requiresNotes" :hint="requiresNotes ? 'At least 5 characters' : 'You may add a short condition note'">
+            <UFormField :label="requiresNotes ? 'Tell us what happened' : 'Optional note'" :required="requiresNotes" :hint="requiresNotes ? 'At least 5 characters' : 'Optional details about the book'">
               <UTextarea v-model="reportForm.notes" :rows="4" class="w-full" placeholder="Example: The book was lost during department transfer. A new copy has been ordered and will be submitted next week." />
             </UFormField>
 
             <UAlert
               v-if="reportForm.usageStatus === 'Lost - Will Replace'"
-              title="This will mark the physical copy as Lost"
-              description="The borrowing record stays open for replacement tracking. No Faculty fine will be created."
+              title="You are reporting a lost book"
+              description="The book stays on your borrowing list until the replacement is accepted. No fine will be charged."
               icon="i-lucide-triangle-alert"
               color="warning"
               variant="soft"
             />
             <UAlert
               v-else-if="reportForm.usageStatus === 'Ready for Library Return'"
-              title="Counter confirmation is still required"
-              description="This status informs the Librarian that the book is ready. The formal return is completed only after the physical barcode is scanned at the Library counter."
+              title="Bring the book to the Library"
+              description="This update lets Library staff know you are ready to return the book. Bring it to the counter so they can scan it and complete the return."
               icon="i-lucide-info"
               color="primary"
               variant="soft"
@@ -469,7 +471,7 @@ onBeforeUnmount(() => {
 
           <div class="flex flex-col-reverse gap-2 border-t border-default p-6 sm:flex-row sm:justify-end">
             <UButton label="Cancel" color="neutral" variant="outline" :disabled="submitting" @click="() => { reportOpen = false; }" />
-            <UButton label="Send Status to Library" icon="i-lucide-send" :loading="submitting" @click="submitReport" />
+            <UButton label="Send update" icon="i-lucide-send" :loading="submitting" @click="submitReport" />
           </div>
         </div>
       </template>

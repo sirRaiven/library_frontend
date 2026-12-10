@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { memberLabel, memberMessage } from "~/utils/member-friendly-copy";
+
 import AppSummaryItem from "~/components/shared/AppSummaryItem.vue";
 import type {
   StudentNotification,
@@ -128,10 +130,10 @@ const metrics = computed(
         center.summary.value.unread,
       icon: "i-lucide-mail",
       description:
-        "New notices not yet reviewed",
+        "Messages you haven’t read",
     },
     {
-      label: "Active Notices",
+      label: "Current notices",
       value:
         center.summary.value.active,
       icon:
@@ -140,7 +142,7 @@ const metrics = computed(
         "Current Library messages and reminders",
     },
     {
-      label: "Critical",
+      label: "Urgent",
       value:
         center.summary.value.critical,
       icon:
@@ -216,7 +218,7 @@ async function load(
       title:
         "Notifications could not be loaded",
       description:
-        auth.getErrorMessage(error),
+        memberMessage(auth.getErrorMessage(error)),
       color: "error",
       icon:
         "i-lucide-circle-alert",
@@ -387,7 +389,7 @@ onBeforeUnmount(() => {
     <StudentPageHeader
       eyebrow="Messages and Reminders"
       title="Notifications"
-      description="Review Library updates. Selecting a notification automatically marks it as read and updates the unread counter."
+      description="Read announcements, reminders and important library updates."
       icon="i-lucide-bell"
     >
       <template #actions>
@@ -430,7 +432,7 @@ onBeforeUnmount(() => {
       variant="soft"
       icon="i-lucide-circle-alert"
       title="Notifications unavailable"
-      :description="center.error.value"
+      :description="memberMessage(center.error.value)"
     />
 
     <div
@@ -444,7 +446,7 @@ onBeforeUnmount(() => {
     </div>
 
     <AppFilterBar
-      title="Notification center"
+      title="Your notifications"
       :description="`Updates automatically while this page is open. Last updated: ${lastUpdatedLabel}.`"
       :active-count="(filters.view !== 'unread' ? 1 : 0) + (filters.category !== 'all' ? 1 : 0) + (filters.severity !== 'all' ? 1 : 0) + (filters.search ? 1 : 0)"
     >
@@ -476,14 +478,14 @@ onBeforeUnmount(() => {
       <template #filters>
         <USelect
           v-model="filters.category"
-          :items="categories.map((value) => ({ label: value === 'all' ? 'All categories' : value, value }))"
+          :items="categories.map((value) => ({ label: value === 'all' ? 'All categories' : memberLabel(value), value }))"
           aria-label="Notification category"
           class="w-full md:w-52"
         />
         <USelect
           v-model="filters.severity"
-          :items="severities.map((value) => ({ label: value === 'all' ? 'All severity levels' : value, value }))"
-          aria-label="Notification severity"
+          :items="severities.map((value) => ({ label: value === 'all' ? 'All priorities' : memberLabel(value), value }))"
+          aria-label="Notification priority"
           class="w-full md:w-48"
         />
       </template>

@@ -16,7 +16,7 @@ const props = defineProps<{
 }>();
 const theme = computed(() => bookCoverTheme(null, props.callNumber, props.category));
 const availabilityLabel = computed(() => {
-  if (props.totalCopies === 0) return "No physical copies";
+  if (props.totalCopies === 0) return "No copies listed";
   if (props.availableCopies === 0) return "No copies available";
   return `${props.availableCopies} of ${props.totalCopies} ${props.totalCopies === 1 ? "copy" : "copies"} available`;
 });

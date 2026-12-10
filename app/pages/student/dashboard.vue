@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { memberLabel, memberMessage } from "~/utils/member-friendly-copy";
+
 import MemberProfilePhoto from "~/components/shared/MemberProfilePhoto.vue";
 definePageMeta({
   layout: "student",
@@ -16,7 +18,7 @@ const metricCards = computed(() => [
   {
     label: "Currently Borrowed",
     value: dashboard.metrics.value.currentLoans,
-    description: "Physical books currently issued to your account.",
+    description: "Books you still need to return.",
     icon: "i-lucide-book-open-check",
     tone: dashboard.metrics.value.currentLoans ? "primary" as const : "neutral" as const,
   },
@@ -32,7 +34,7 @@ const metricCards = computed(() => [
   {
     label: "Active Reservations",
     value: dashboard.metrics.value.activeReservations,
-    description: "Pending, approved, or ready-for-pickup reservations.",
+    description: "Books you have reserved and are waiting to collect.",
     icon: "i-lucide-bookmark-check",
     tone: dashboard.metrics.value.activeReservations ? "primary" as const : "neutral" as const,
   },
@@ -49,8 +51,8 @@ const metricCards = computed(() => [
 
 const quickActions = [
   {
-    label: "Browse the Collection",
-    description: "Search available books by title, author, ISBN, or category.",
+    label: "Find books",
+    description: "Find books by title, author, ISBN or subject.",
     icon: "i-lucide-search",
     to: "/student/books",
     color: "primary" as const,
@@ -145,7 +147,7 @@ const attentionItems = computed(() => {
       title: `${dashboard.metrics.value.dueSoonLoans} ${
         dashboard.metrics.value.dueSoonLoans === 1 ? "book is" : "books are"
       } due soon`,
-      description: "Check the due dates and plan your return before penalties apply.",
+      description: "Return your books on time to avoid late fees.",
       icon: "i-lucide-calendar-clock",
       color: "warning",
       to: "/student/borrowings?attention=due-soon",
@@ -170,7 +172,7 @@ const attentionItems = computed(() => {
   if (!dashboard.membership.value.enrollmentVerified) {
     items.push({
       key: "verification",
-      title: "Enrollment verification is pending",
+      title: "Confirm your enrollment",
       description: "Visit the Library counter with your current proof of enrollment.",
       icon: "i-lucide-badge-alert",
       color: "warning",
@@ -183,7 +185,7 @@ const attentionItems = computed(() => {
     items.push({
       key: "membership",
       title: "Library membership needs attention",
-      description: "Review your membership status and renewal requirements.",
+      description: "Check whether your membership needs to be renewed.",
       icon: "i-lucide-id-card",
       color: "warning",
       to: "/student/library-card",
@@ -194,8 +196,8 @@ const attentionItems = computed(() => {
   if (!items.length && !dashboard.loading.value) {
     items.push({
       key: "all-clear",
-      title: "Your Library account is in good standing",
-      description: "There are no overdue books or urgent membership concerns.",
+      title: "You’re all caught up",
+      description: "You have no overdue books or urgent membership reminders.",
       icon: "i-lucide-circle-check-big",
       color: "success",
     });
@@ -280,7 +282,7 @@ async function refresh() {
   } catch (error) {
     toast.add({
       title: "Unable to load your Student Portal",
-      description: useAuth().getErrorMessage(error),
+      description: memberMessage(useAuth().getErrorMessage(error)),
       color: "error",
       icon: "i-lucide-circle-alert",
     });
@@ -387,8 +389,8 @@ onMounted(refresh);
             <UIcon name="i-lucide-circle-alert" class="size-5" />
           </div>
           <div>
-            <h2 class="font-semibold text-error">Student records could not be loaded</h2>
-            <p class="mt-1 break-words text-sm text-muted">{{ dashboard.error.value }}</p>
+            <h2 class="font-semibold text-error">We couldn’t load your library details</h2>
+            <p class="mt-1 break-words text-sm text-muted">{{ memberMessage(dashboard.error.value) }}</p>
           </div>
         </div>
         <UButton
@@ -426,7 +428,7 @@ onMounted(refresh);
         <div class="flex flex-col gap-3 border-b border-default p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <div>
             <h2 class="font-semibold text-highlighted">My books</h2>
-            <p class="mt-1 text-xs text-muted">Borrowed titles and reservation requests that are currently active.</p>
+            <p class="mt-1 text-xs text-muted">Books you are borrowing or waiting to collect.</p>
           </div>
           <div class="flex flex-wrap gap-2">
             <UButton to="/student/borrowings" label="Borrowed" icon="i-lucide-book-open-check" color="neutral" variant="outline" size="sm" />
@@ -481,7 +483,7 @@ onMounted(refresh);
             <div class="mb-4 flex items-center justify-between gap-3">
               <div>
                 <h3 id="reservation-dashboard-heading" class="text-sm font-semibold text-highlighted">Active reservations</h3>
-                <p class="mt-1 text-xs text-muted">Pending, approved, and ready for pickup.</p>
+                <p class="mt-1 text-xs text-muted">Reservations waiting for approval or pickup.</p>
               </div>
               <span class="text-2xl font-bold text-highlighted">{{ dashboard.metrics.value.activeReservations }}</span>
             </div>
@@ -580,7 +582,7 @@ onMounted(refresh);
               <dt class="text-xs text-muted">Enrollment</dt>
               <dd>
                 <UBadge
-                  :label="dashboard.membership.value.enrollmentVerified ? 'Verified' : 'Pending'"
+                  :label="dashboard.membership.value.enrollmentVerified ? 'Confirmed' : 'Not yet confirmed'"
                   :color="dashboard.membership.value.enrollmentVerified ? 'success' : 'warning'"
                   variant="soft"
                   size="sm"
@@ -592,8 +594,8 @@ onMounted(refresh);
               <dd class="text-xs font-semibold text-highlighted">{{ formatDate(dashboard.membership.value.expiryDate) }}</dd>
             </div>
             <div class="flex items-center justify-between gap-4 px-3.5 py-3">
-              <dt class="text-xs text-muted">Printed card status</dt>
-              <dd class="font-mono text-xs font-semibold text-highlighted">{{ dashboard.student.value?.libraryCardStatus || 'Not issued' }}</dd>
+              <dt class="text-xs text-muted">Library card</dt>
+              <dd class="font-mono text-xs font-semibold text-highlighted">{{ memberLabel(dashboard.student.value?.libraryCardStatus || 'Not issued') }}</dd>
             </div>
           </dl>
         </UCard>
@@ -633,7 +635,7 @@ onMounted(refresh);
           </div>
           <div>
             <h2 class="font-semibold text-highlighted">Recent notices</h2>
-            <p class="text-xs text-muted">Reminders and updates from your Library records.</p>
+            <p class="text-xs text-muted">News and reminders from the Library.</p>
           </div>
         </div>
         <UButton
@@ -657,8 +659,8 @@ onMounted(refresh);
           :color="noticeColor(notice.severity)"
           variant="soft"
           :icon="noticeIcon(notice.severity)"
-          :title="notice.title"
-          :description="notice.message"
+          :title="memberMessage(notice.title)"
+          :description="memberMessage(notice.message)"
         />
       </div>
       <div v-else class="p-7 text-center sm:p-8">

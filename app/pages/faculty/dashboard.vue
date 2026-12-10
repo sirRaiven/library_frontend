@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { memberMessage } from "~/utils/member-friendly-copy";
+
 import MemberProfilePhoto from "~/components/shared/MemberProfilePhoto.vue";
 import AppMetricCard from "~/components/shared/AppMetricCard.vue";
 definePageMeta({
@@ -12,17 +14,17 @@ const toast = useToast();
 
 const metricCards = computed(() => [
   {
-    label: "Books in Department",
+    label: "Borrowed books",
     value: portal.dashboard.value.metrics.currentLoans,
-    description: "Library books currently issued to your Faculty account.",
+    description: "Books currently borrowed under your faculty account.",
     icon: "i-lucide-library-big",
     color: "primary" as const,
     to: "/faculty/borrowings?view=current",
   },
   {
-    label: "Review Due Soon",
+    label: "Due for review soon",
     value: portal.dashboard.value.metrics.reviewDueSoon,
-    description: "Books due for return or condition confirmation within 30 days.",
+    description: "Books to return or check within 30 days.",
     icon: "i-lucide-calendar-clock",
     color: portal.dashboard.value.metrics.reviewDueSoon ? "warning" as const : "success" as const,
     to: "/faculty/borrowings?attention=due-soon",
@@ -36,9 +38,9 @@ const metricCards = computed(() => [
     to: "/faculty/borrowings?attention=lost",
   },
   {
-    label: "Open Status Reports",
+    label: "Updates awaiting review",
     value: portal.dashboard.value.metrics.openReports,
-    description: "Submitted reports still being reviewed by the Library.",
+    description: "Updates the Library is still reviewing.",
     icon: "i-lucide-clipboard-clock",
     color: portal.dashboard.value.metrics.openReports ? "warning" as const : "neutral" as const,
     to: "/faculty/reports?status=open",
@@ -82,7 +84,7 @@ async function load() {
   } catch (error) {
     toast.add({
       title: "Faculty dashboard unavailable",
-      description: portal.error.value || "Please refresh the page or contact the Library.",
+      description: memberMessage(portal.error.value || "Please refresh the page or contact the Library."),
       color: "error",
       icon: "i-lucide-circle-alert",
     });
@@ -141,7 +143,7 @@ onMounted(load);
               <p class="mt-1 truncate text-xs font-semibold text-highlighted">{{ portal.dashboard.value.faculty.department }}</p>
             </div>
             <div class="rounded-md border border-default bg-elevated/35 px-3 py-2.5">
-              <p class="text-[11px] font-semibold uppercase tracking-wide text-muted">Books Assigned</p>
+              <p class="text-[11px] font-semibold uppercase tracking-wide text-muted">Books borrowed</p>
               <p class="mt-1 text-lg font-bold text-highlighted">{{ portal.dashboard.value.metrics.currentLoans }}</p>
             </div>
           </div>
@@ -153,8 +155,8 @@ onMounted(load);
 
     <section aria-labelledby="faculty-overview-heading">
       <div class="mb-3">
-        <h2 id="faculty-overview-heading" class="text-base font-semibold text-highlighted">Department Library overview</h2>
-        <p class="mt-1 text-sm text-muted">A quick view of books, reviews, replacements, and submitted reports.</p>
+        <h2 id="faculty-overview-heading" class="text-base font-semibold text-highlighted">Your library at a glance</h2>
+        <p class="mt-1 text-sm text-muted">See your borrowed books, upcoming reviews and book updates.</p>
       </div>
 
       <div class="libis-member-metrics">
@@ -176,7 +178,7 @@ onMounted(load);
         <template #header>
           <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 class="font-semibold text-highlighted">Books currently assigned</h2>
+              <h2 class="font-semibold text-highlighted">Currently borrowed books</h2>
               <p class="mt-1 text-xs text-muted">Review due dates and update the condition or status when needed.</p>
             </div>
             <UButton label="View all borrowed books" to="/faculty/borrowings" color="neutral" variant="outline" size="sm" />
@@ -216,8 +218,8 @@ onMounted(load);
           <div class="mx-auto flex size-12 items-center justify-center rounded-xl bg-success/10 text-success">
             <UIcon name="i-lucide-library" class="size-6" />
           </div>
-          <h3 class="mt-3 font-semibold text-highlighted">No books are currently assigned</h3>
-          <p class="mt-1 text-sm text-muted">Faculty books will appear here after checkout at the Library counter.</p>
+          <h3 class="mt-3 font-semibold text-highlighted">No borrowed books yet</h3>
+          <p class="mt-1 text-sm text-muted">Books you borrow from the Library will appear here.</p>
         </div>
       </UCard>
 
@@ -225,8 +227,8 @@ onMounted(load);
         <UCard :ui="{ root: 'ring-1 ring-default', body: 'p-5 sm:p-6' }">
           <div class="flex items-center justify-between gap-3">
             <div>
-              <h2 class="font-semibold text-highlighted">Faculty action center</h2>
-              <p class="mt-1 text-xs text-muted">Borrowing and report tasks that may require your attention.</p>
+              <h2 class="font-semibold text-highlighted">Reminders</h2>
+              <p class="mt-1 text-xs text-muted">Books and updates that may need your attention.</p>
             </div>
             <div class="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
               <UIcon name="i-lucide-list-todo" class="size-5" aria-hidden="true" />
@@ -238,8 +240,8 @@ onMounted(load);
               <div class="flex items-start gap-3">
                 <UIcon name="i-lucide-info" class="mt-0.5 size-4.5 shrink-0" :class="noticeToneClass(notice.severity)" />
                 <div class="min-w-0 flex-1">
-                  <p class="text-sm font-semibold text-highlighted">{{ notice.title }}</p>
-                  <p class="mt-1 text-xs leading-5 text-muted">{{ notice.message }}</p>
+                  <p class="text-sm font-semibold text-highlighted">{{ memberMessage(notice.title) }}</p>
+                  <p class="mt-1 text-xs leading-5 text-muted">{{ memberMessage(notice.message) }}</p>
                   <UButton v-if="notice.actionUrl" :label="noticeActionLabel(notice.code)" :to="notice.actionUrl" color="neutral" variant="link" size="xs" class="mt-1 h-auto p-0" />
                 </div>
               </div>
@@ -247,8 +249,8 @@ onMounted(load);
           </div>
           <div v-else class="mt-4 rounded-xl border border-dashed border-default p-6 text-center">
             <UIcon name="i-lucide-circle-check-big" class="mx-auto size-8 text-success" />
-            <p class="mt-2 text-sm font-semibold text-highlighted">No urgent Library concerns</p>
-            <p class="mt-1 text-xs text-muted">Your current Faculty Library records do not require action.</p>
+            <p class="mt-2 text-sm font-semibold text-highlighted">You’re all caught up</p>
+            <p class="mt-1 text-xs text-muted">There is nothing you need to do right now.</p>
           </div>
         </UCard>
 
@@ -272,14 +274,14 @@ onMounted(load);
             <UIcon name="i-lucide-shield-check" class="size-5" />
           </div>
           <div>
-            <h2 class="font-semibold text-highlighted">Faculty borrowing policy</h2>
-            <p class="text-xs text-muted">Department accountability without monetary fines.</p>
+            <h2 class="font-semibold text-highlighted">Borrowing guidelines</h2>
+            <p class="text-xs text-muted">Faculty members are not charged fines, but must replace lost books.</p>
           </div>
         </div>
         <ul class="grid gap-3 text-sm text-muted md:grid-cols-3">
-          <li class="flex gap-2 rounded-xl border border-default/80 bg-elevated/25 p-3"><UIcon name="i-lucide-circle-check" class="mt-0.5 size-4 shrink-0 text-success" /><span>{{ portal.dashboard.value.policy.finePolicy }}</span></li>
-          <li class="flex gap-2 rounded-xl border border-default/80 bg-elevated/25 p-3"><UIcon name="i-lucide-circle-check" class="mt-0.5 size-4 shrink-0 text-success" /><span>{{ portal.dashboard.value.policy.replacementPolicy }}</span></li>
-          <li class="flex gap-2 rounded-xl border border-default/80 bg-elevated/25 p-3"><UIcon name="i-lucide-circle-check" class="mt-0.5 size-4 shrink-0 text-success" /><span>{{ portal.dashboard.value.policy.loanPeriod }}</span></li>
+          <li class="flex gap-2 rounded-xl border border-default/80 bg-elevated/25 p-3"><UIcon name="i-lucide-circle-check" class="mt-0.5 size-4 shrink-0 text-success" /><span>{{ memberMessage(portal.dashboard.value.policy.finePolicy) }}</span></li>
+          <li class="flex gap-2 rounded-xl border border-default/80 bg-elevated/25 p-3"><UIcon name="i-lucide-circle-check" class="mt-0.5 size-4 shrink-0 text-success" /><span>{{ memberMessage(portal.dashboard.value.policy.replacementPolicy) }}</span></li>
+          <li class="flex gap-2 rounded-xl border border-default/80 bg-elevated/25 p-3"><UIcon name="i-lucide-circle-check" class="mt-0.5 size-4 shrink-0 text-success" /><span>{{ memberMessage(portal.dashboard.value.policy.loanPeriod) }}</span></li>
         </ul>
       </div>
     </UCard>

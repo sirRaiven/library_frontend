@@ -61,7 +61,7 @@ const PAGE_TITLE_RULES: PageTitleRule[] = [
   { pattern: /^\/faculty\/dashboard\/?$/, title: "Faculty Dashboard" },
   { pattern: /^\/faculty\/books(?:\/.*)?$/, title: "Book Collection" },
   { pattern: /^\/faculty\/borrowings\/?$/, title: "Borrowed Books" },
-  { pattern: /^\/faculty\/reports\/?$/, title: "Book Status Reports" },
+  { pattern: /^\/faculty\/reports\/?$/, title: "Book updates" },
   { pattern: /^\/faculty\/profile\/?$/, title: "My Account" },
   { pattern: /^\/(?:admin|faculty)\/dashboard\/?$/, title: "Dashboard" },
   { pattern: /^\/(?:admin|student|faculty)\/profile\/?$/, title: "My Profile" },

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { memberMessage } from "~/utils/member-friendly-copy";
+
 import AppSummaryItem from "~/components/shared/AppSummaryItem.vue";
 import StudentReservationCard from "~/components/student/StudentReservationCard.vue";
 import type {
@@ -77,7 +79,7 @@ function toggleBook(book: ReservableStudentBook) {
   if (!book.canSelect) {
     toast.add({
       title: "Book cannot be selected",
-      description: book.selectionReason || "This title is not currently eligible for reservation.",
+      description: memberMessage(book.selectionReason) || "You can’t reserve this book right now.",
       color: "warning",
       icon: "i-lucide-triangle-alert",
     });
@@ -112,7 +114,7 @@ async function load() {
   } catch (error) {
     toast.add({
       title: "Unable to load reservations",
-      description: reservations.error.value || auth.getErrorMessage(error),
+      description: memberMessage(reservations.error.value || auth.getErrorMessage(error)),
       color: "error",
       icon: "i-lucide-circle-x",
     });
@@ -142,7 +144,7 @@ async function searchBooks() {
   } catch (error) {
     toast.add({
       title: "Book search failed",
-      description: auth.getErrorMessage(error),
+      description: memberMessage(auth.getErrorMessage(error)),
       color: "error",
       icon: "i-lucide-search-x",
     });
@@ -194,7 +196,7 @@ async function createReservations() {
   } catch (error) {
     toast.add({
       title: "Reservations were not created",
-      description: auth.getErrorMessage(error),
+      description: memberMessage(auth.getErrorMessage(error)),
       color: "error",
       icon: "i-lucide-circle-x",
     });
@@ -224,7 +226,7 @@ async function confirmCancellation() {
   } catch (error) {
     toast.add({
       title: "Cancellation failed",
-      description: auth.getErrorMessage(error),
+      description: memberMessage(auth.getErrorMessage(error)),
       color: "error",
       icon: "i-lucide-circle-x",
     });
@@ -274,7 +276,7 @@ onMounted(async () => {
     <StudentPageHeader
       eyebrow="Library Services"
       title="My Reservations"
-      description="Request book titles, monitor pickup status, and review your personal reservation history."
+      description="Reserve books, see when they are ready to collect, and view past reservations."
       icon="i-lucide-bookmark-check"
     >
       <template #actions>
@@ -303,7 +305,7 @@ onMounted(async () => {
       variant="soft"
       icon="i-lucide-shield-alert"
       title="New reservations are currently unavailable"
-      :description="policy.blockingReasons.join(' ')"
+      :description="policy.blockingReasons.map(memberMessage).join(' ')"
     />
 
     <UAlert
@@ -311,8 +313,8 @@ onMounted(async () => {
       color="primary"
       variant="soft"
       icon="i-lucide-info"
-      title="Reservation policy"
-      :description="`You may have up to ${policy.maximumActiveReservations} active reservations. New requests expire after ${policy.expirationDays} day${policy.expirationDays === 1 ? '' : 's'} unless processed earlier.`"
+      title="How reservations work"
+      :description="`You may have up to ${policy.maximumActiveReservations} active reservations. Requests expire after ${policy.expirationDays} day${policy.expirationDays === 1 ? '' : 's'} unless the Library processes them first.`"
     />
 
     <div class="snclibis-summary-strip">
@@ -324,7 +326,7 @@ onMounted(async () => {
         tone="primary"
       />
       <AppSummaryItem
-        label="Remaining Slots"
+        label="More books you can reserve"
         :value="policy?.remainingSlots ?? 0"
         :description="`Maximum of ${policy?.maximumActiveReservations ?? 0} active reservations`"
         icon="i-lucide-list-plus"
@@ -338,7 +340,7 @@ onMounted(async () => {
         tone="warning"
       />
       <AppSummaryItem
-        label="History Records"
+        label="Past reservations"
         :value="reservations.summary.value.historyCount"
         description="Completed, cancelled, and expired"
         icon="i-lucide-history"
@@ -396,7 +398,7 @@ onMounted(async () => {
       variant="soft"
       icon="i-lucide-circle-x"
       title="Reservations unavailable"
-      :description="reservations.error.value"
+      :description="memberMessage(reservations.error.value)"
     />
 
     <div v-else-if="reservations.records.value.length" class="space-y-4">
@@ -467,9 +469,9 @@ onMounted(async () => {
       <div class="bg-default p-5 sm:p-7">
         <div class="flex items-start justify-between gap-4">
           <div>
-            <h2 class="text-xl font-bold text-highlighted">Create New Reservation</h2>
+            <h2 class="text-xl font-bold text-highlighted">Reserve books</h2>
             <p class="mt-1 text-sm text-muted">
-              Search and select multiple eligible book titles. Each title creates a separate reservation record.
+              Choose one or more books to reserve. Each book has its own reservation.
             </p>
           </div>
           <UButton
@@ -483,10 +485,10 @@ onMounted(async () => {
           />
         </div>
 
-        <dl class="snclibis-summary-strip mt-4" aria-label="Reservation capacity">
-          <div class="snclibis-summary-item"><dt>Available slots</dt><dd>{{ policy?.remainingSlots ?? 0 }}</dd></div>
-          <div class="snclibis-summary-item"><dt>Selected titles</dt><dd>{{ selectedCount }}</dd></div>
-          <div class="snclibis-summary-item"><dt>Slots after submission</dt><dd>{{ remainingAfterSelection }}</dd></div>
+        <dl class="snclibis-summary-strip mt-4" aria-label="Reservation limit">
+          <div class="snclibis-summary-item"><dt>Books you can still reserve</dt><dd>{{ policy?.remainingSlots ?? 0 }}</dd></div>
+          <div class="snclibis-summary-item"><dt>Selected books</dt><dd>{{ selectedCount }}</dd></div>
+          <div class="snclibis-summary-item"><dt>More books you can reserve after this</dt><dd>{{ remainingAfterSelection }}</dd></div>
         </dl>
 
         <form class="mt-6 space-y-3" @submit.prevent="searchBooks">
@@ -511,15 +513,15 @@ onMounted(async () => {
             />
           </div>
           <p class="text-xs text-muted">
-            Search is applied when you submit your filters.
+            Enter at least two characters, then select Search Books.
           </p>
         </form>
 
         <div v-if="selectedBooks.length" class="mt-5 rounded-2xl border border-primary/30 bg-primary/5 p-4">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 class="font-semibold text-highlighted">Selected Book Titles</h3>
-              <p class="text-xs text-muted">Review the titles before submitting.</p>
+              <h3 class="font-semibold text-highlighted">Selected books</h3>
+              <p class="text-xs text-muted">Check your selected books before sending your request.</p>
             </div>
             <UBadge :label="`${selectedCount} selected`" color="primary" variant="soft" />
           </div>
@@ -572,10 +574,10 @@ onMounted(async () => {
                   />
                 </div>
                 <p class="mt-3 text-xs text-muted">
-                  {{ book.availability.availableCopies }} of {{ book.availability.totalCopies }} physical copies available
+                  {{ book.availability.availableCopies }} of {{ book.availability.totalCopies }} copies available
                 </p>
                 <p v-if="book.selectionReason" class="mt-2 text-xs font-medium text-warning">
-                  {{ book.selectionReason }}
+                  {{ memberMessage(book.selectionReason) }}
                 </p>
               </div>
             </div>
@@ -585,7 +587,7 @@ onMounted(async () => {
         <UTextarea
           v-model="remarks"
           label="Optional note to the Library"
-          placeholder="Add only information relevant to this reservation request."
+          placeholder="Anything the Library should know about your request?"
           maxlength="500"
           autoresize
           class="mt-6 w-full"

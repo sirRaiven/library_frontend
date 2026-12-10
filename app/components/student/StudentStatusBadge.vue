@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { memberLabel } from "~/utils/member-friendly-copy";
+
 const props = defineProps<{
   status: string | null | undefined;
 }>();
@@ -29,5 +31,5 @@ const color = computed(() => {
 </script>
 
 <template>
-  <UBadge :label="normalized" :color="color" variant="soft" size="sm" />
+  <UBadge :label="memberLabel(normalized)" :color="color" variant="soft" size="sm" />
 </template>

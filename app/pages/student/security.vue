@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { memberLabel, memberMessage } from "~/utils/member-friendly-copy";
+
 import { passwordChecks as policyChecks } from "~/utils/password-policy";
 
 import MemberProfilePhoto from "~/components/shared/MemberProfilePhoto.vue";
@@ -43,9 +45,9 @@ const sectionItems = [
 
 const passwordChecks = computed(() => [
   { label: "At least 6 characters", valid: policyChecks(passwordForm.password).length },
-  { label: "No more than 72 UTF-8 bytes", valid: policyChecks(passwordForm.password).byteLimit },
-  { label: "At least one uppercase letter (A–Z)", valid: policyChecks(passwordForm.password).uppercase },
-  { label: "At least one special character (e.g. @#$%)", valid: policyChecks(passwordForm.password).special },
+  { label: "Within the maximum password length", valid: policyChecks(passwordForm.password).byteLimit },
+  { label: "At least one capital letter (A–Z)", valid: policyChecks(passwordForm.password).uppercase },
+  { label: "At least one symbol (e.g. @#$%)", valid: policyChecks(passwordForm.password).special },
   { label: "Passwords match", valid: Boolean(passwordForm.password) && passwordForm.password === passwordForm.passwordConfirmation },
 ]);
 
@@ -75,7 +77,7 @@ async function refresh() {
   } catch (error) {
     toast.add({
       title: "Unable to load account settings",
-      description: auth.getErrorMessage(error),
+      description: memberMessage(auth.getErrorMessage(error)),
       color: "error",
       icon: "i-lucide-circle-alert",
     });
@@ -96,7 +98,7 @@ async function saveProfile() {
   } catch (error) {
     toast.add({
       title: "Unable to update profile",
-      description: auth.getErrorMessage(error),
+      description: memberMessage(auth.getErrorMessage(error)),
       color: "error",
       icon: "i-lucide-circle-alert",
     });
@@ -120,7 +122,7 @@ async function submitPasswordChange() {
   } catch (error) {
     toast.add({
       title: "Unable to change password",
-      description: auth.getErrorMessage(error),
+      description: memberMessage(auth.getErrorMessage(error)),
       color: "error",
       icon: "i-lucide-circle-alert",
     });
@@ -141,7 +143,7 @@ async function revokeSession(id: string) {
   } catch (error) {
     toast.add({
       title: "Unable to sign out that device",
-      description: auth.getErrorMessage(error),
+      description: memberMessage(auth.getErrorMessage(error)),
       color: "error",
       icon: "i-lucide-circle-alert",
     });
@@ -161,7 +163,7 @@ async function revokeOthers() {
   } catch (error) {
     toast.add({
       title: "Unable to sign out other devices",
-      description: auth.getErrorMessage(error),
+      description: memberMessage(auth.getErrorMessage(error)),
       color: "error",
       icon: "i-lucide-circle-alert",
     });
@@ -172,7 +174,7 @@ async function toggleTrust(device: StudentKnownDevice) {
   try {
     await center.setDeviceTrust(device, !device.trusted);
     toast.add({
-      title: device.trusted ? "Trusted status removed" : "Device marked as trusted",
+      title: device.trusted ? "Device no longer trusted" : "Device marked as trusted",
       description: device.displayName,
       color: "success",
       icon: "i-lucide-shield-check",
@@ -180,7 +182,7 @@ async function toggleTrust(device: StudentKnownDevice) {
   } catch (error) {
     toast.add({
       title: "Unable to update device",
-      description: auth.getErrorMessage(error),
+      description: memberMessage(auth.getErrorMessage(error)),
       color: "error",
       icon: "i-lucide-circle-alert",
     });
@@ -216,7 +218,7 @@ onMounted(refresh);
       variant="soft"
       icon="i-lucide-circle-alert"
       title="Account information could not be loaded"
-      :description="center.error.value"
+      :description="memberMessage(center.error.value)"
     />
 
     <AppDataSkeleton v-if="(initialAccountPending || center.loading.value) && !center.data.value" variant="form" :rows="6" label="Loading your Library account" />
@@ -280,11 +282,11 @@ onMounted(refresh);
             />
           </div>
 
-          <div class="mt-3 hidden border-t border-default/80 pt-3 lg:block">
-            <p class="px-2 text-[11px] font-semibold uppercase tracking-wide text-muted">Security overview</p>
+          <div v-if="activeSection === 'sessions'" class="mt-3 hidden border-t border-default/80 pt-3 lg:block">
+            <p class="px-2 text-[11px] font-semibold uppercase tracking-wide text-muted">Account safety</p>
             <dl class="mt-2 space-y-1.5 px-2 text-xs">
               <div class="flex items-center justify-between gap-3">
-                <dt class="text-muted">Known devices</dt>
+                <dt class="text-muted">Devices used</dt>
                 <dd class="font-semibold text-highlighted">{{ center.summary.value.knownDevices }}</dd>
               </div>
               <div class="flex items-center justify-between gap-3">
@@ -306,7 +308,7 @@ onMounted(refresh);
             <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div>
                 <h2 class="text-lg font-semibold text-highlighted">Student information</h2>
-                <p class="mt-1 text-sm text-muted">Official academic and Library account details associated with your record.</p>
+                <p class="mt-1 text-sm text-muted">Your school and library details.</p>
               </div>
               <UBadge label="Managed by SNCBT" color="info" variant="soft" icon="i-lucide-lock-keyhole" />
             </div>
@@ -321,7 +323,7 @@ onMounted(refresh);
                 <dd class="mt-1 break-words text-sm font-semibold text-highlighted">{{ center.account.value?.email || 'Not available' }}</dd>
               </div>
               <div class="libis-profile-field">
-                <dt class="text-xs text-muted">Educational level</dt>
+                <dt class="text-xs text-muted">School level</dt>
                 <dd class="mt-1 text-sm font-semibold text-highlighted">{{ center.profile.value?.educationalLevel || 'Not recorded' }}</dd>
               </div>
               <div class="libis-profile-field">
@@ -337,8 +339,8 @@ onMounted(refresh);
                 </dd>
               </div>
               <div class="libis-profile-field">
-                <dt class="text-xs text-muted">Printed library card status</dt>
-                <dd class="mt-1 font-mono text-sm font-semibold text-highlighted">{{ center.profile.value?.libraryCardStatus || 'Not issued' }}</dd>
+                <dt class="text-xs text-muted">Library card</dt>
+                <dd class="mt-1 font-mono text-sm font-semibold text-highlighted">{{ memberLabel(center.profile.value?.libraryCardStatus || 'Not issued') }}</dd>
               </div>
             </dl>
 
@@ -347,8 +349,8 @@ onMounted(refresh);
               color="info"
               variant="soft"
               icon="i-lucide-info"
-              title="Need to correct an official record?"
-              description="Ask the Registrar or Library personnel to update your name, Student number, program, year level, section, official email, status, or Library Card record."
+              title="Something wrong with your details?"
+              description="Ask the Registrar or Library staff to correct your school or library card details."
             />
           </UCard>
 
@@ -504,15 +506,15 @@ onMounted(refresh);
         <template v-else>
           <div class="snclibis-summary-strip">
             <AppSummaryItem label="Active sign-ins" :value="center.summary.value.activeSessions" description="Devices currently signed in." icon="i-lucide-log-in" tone="primary" />
-            <AppSummaryItem label="Known Devices" :value="center.summary.value.knownDevices" description="Devices seen by the Library System." icon="i-lucide-monitor-smartphone" tone="neutral" />
-            <AppSummaryItem label="Trusted Devices" :value="center.summary.value.trustedDevices" description="Devices you marked as recognized." icon="i-lucide-shield-check" tone="success" />
+            <AppSummaryItem label="Devices used" :value="center.summary.value.knownDevices" description="Devices used to sign in to your account." icon="i-lucide-monitor-smartphone" tone="neutral" />
+            <AppSummaryItem label="Trusted Devices" :value="center.summary.value.trustedDevices" description="Devices you chose to trust." icon="i-lucide-shield-check" tone="success" />
           </div>
 
           <UCard :ui="{ body: 'p-5 sm:p-6' }">
             <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div>
                 <h2 class="text-lg font-semibold text-highlighted">Where you are signed in</h2>
-                <p class="mt-1 text-sm text-muted">Review browsers that can refresh access to your Student Portal account.</p>
+                <p class="mt-1 text-sm text-muted">See where your account is signed in. Sign out any device you do not recognize.</p>
               </div>
               <UButton
                 v-if="center.sessionManagementAvailable.value && center.sessions.value.some(item => !item.current)"
@@ -531,7 +533,7 @@ onMounted(refresh);
               variant="soft"
               icon="i-lucide-info"
               title="Sign-in details unavailable"
-              description="You cannot manage individual sign-ins right now."
+              description="You can’t sign out individual devices right now."
             />
 
             <div v-else-if="center.sessions.value.length" class="mt-5 divide-y divide-default rounded-xl border border-default">
@@ -548,7 +550,7 @@ onMounted(refresh);
                 </div>
                 <UButton
                   v-if="!session.current"
-                  label="Revoke"
+                  label="Sign out"
                   icon="i-lucide-log-out"
                   color="error"
                   variant="ghost"
@@ -563,7 +565,7 @@ onMounted(refresh);
           <UCard :ui="{ body: 'p-5 sm:p-6' }">
             <div>
               <h2 class="text-lg font-semibold text-highlighted">Your devices</h2>
-              <p class="mt-1 text-sm text-muted">Review devices associated with your account and mark devices you recognize as trusted.</p>
+              <p class="mt-1 text-sm text-muted">Check the devices used to access your account. Mark only your own devices as trusted.</p>
             </div>
 
             <div v-if="center.devices.value.length" class="mt-5 grid gap-4 lg:grid-cols-2">
@@ -579,18 +581,18 @@ onMounted(refresh);
                       <UBadge v-if="device.trusted" label="Trusted" color="primary" variant="soft" />
                       <UBadge v-if="device.blocked" label="Blocked" color="error" variant="soft" />
                     </div>
-                    <p class="mt-1 text-sm text-muted">{{ device.deviceType }} · {{ device.applicationMode }}</p>
+                    <p class="mt-1 text-sm text-muted">{{ device.deviceType }}</p>
                   </div>
                 </div>
                 <dl class="mt-4 grid grid-cols-2 gap-3 text-xs">
-                  <div><dt class="text-muted">First seen</dt><dd class="mt-1 font-medium text-highlighted">{{ formatDateTime(device.firstSeenAt) }}</dd></div>
-                  <div><dt class="text-muted">Last seen</dt><dd class="mt-1 font-medium text-highlighted">{{ formatDateTime(device.lastSeenAt) }}</dd></div>
-                  <div><dt class="text-muted">Network</dt><dd class="mt-1 font-medium text-highlighted">{{ device.lastIpAddress || 'Not available' }}</dd></div>
+                  <div><dt class="text-muted">First used</dt><dd class="mt-1 font-medium text-highlighted">{{ formatDateTime(device.firstSeenAt) }}</dd></div>
+                  <div><dt class="text-muted">Last used</dt><dd class="mt-1 font-medium text-highlighted">{{ formatDateTime(device.lastSeenAt) }}</dd></div>
+                  
                   <div><dt class="text-muted">Browser</dt><dd class="mt-1 font-medium text-highlighted">{{ device.browser }}</dd></div>
                 </dl>
                 <UButton
                   class="mt-4"
-                  :label="device.trusted ? 'Remove Trusted Status' : 'Mark as Trusted'"
+                  :label="device.trusted ? 'Stop trusting' : 'Trust this device'"
                   :icon="device.trusted ? 'i-lucide-shield-off' : 'i-lucide-shield-check'"
                   color="neutral"
                   variant="outline"
@@ -601,7 +603,7 @@ onMounted(refresh);
                 />
               </div>
             </div>
-            <div v-else class="mt-5 rounded-xl border border-dashed border-default p-8 text-center text-sm text-muted">No known device records are available.</div>
+            <div v-else class="mt-5 rounded-xl border border-dashed border-default p-8 text-center text-sm text-muted">No devices to show yet.</div>
           </UCard>
         </template>
       </div>
@@ -623,7 +625,7 @@ onMounted(refresh);
           </div>
           <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row">
             <UButton label="Cancel" color="neutral" variant="outline" block @click="() => { confirmOtherSessions = false; }" />
-            <UButton label="Sign Out Others" icon="i-lucide-log-out" color="error" block :loading="center.securityAction.value === 'sessions:others'" @click="revokeOthers" />
+            <UButton label="Sign out other devices" icon="i-lucide-log-out" color="error" block :loading="center.securityAction.value === 'sessions:others'" @click="revokeOthers" />
           </div>
         </div>
       </div>
