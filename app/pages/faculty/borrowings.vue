@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LibraryBookCover from "~/components/shared/LibraryBookCover.vue";
 import AppFilterBar from "~/components/shared/AppFilterBar.vue";
 import type { FacultyBorrowing, FacultyUsageStatus } from "~/composables/useFacultyPortal";
 
@@ -288,7 +289,7 @@ onBeforeUnmount(() => {
       icon="i-lucide-library-big"
     >
       <template #actions>
-        <UButton label="Book Status Reports" icon="i-lucide-clipboard-check" to="/faculty/reports" color="neutral" variant="outline" class="hidden lg:inline-flex" />
+        <UButton label="Book Status Reports" icon="i-lucide-clipboard-check" to="/faculty/reports" color="neutral" variant="outline" class="inline-flex" />
       </template>
     </FacultyPageHeader>
 
@@ -357,12 +358,9 @@ onBeforeUnmount(() => {
         :key="record.documentId"
         :ui="{ root: 'overflow-hidden ring-1 ring-default', body: 'p-0' }"
       >
-        <div class="grid md:grid-cols-[8rem_1fr_auto]">
-          <div class="hidden min-h-36 items-center justify-center border-b border-default bg-elevated/50 p-4 md:flex md:border-b-0 md:border-e">
-            <div class="flex h-32 w-24 items-center justify-center overflow-hidden rounded-xl border border-default bg-default">
-              <img v-if="record.book.cover?.url" :src="record.book.cover.url" :alt="record.book.cover.alternativeText || record.book.title" class="size-full object-cover" loading="lazy">
-              <UIcon v-else name="i-lucide-book-open" class="size-8 text-dimmed" />
-            </div>
+        <div class="libis-faculty-loan-grid">
+          <div class="libis-faculty-loan-cover">
+            <LibraryBookCover :title="record.book.title" :author="record.book.author" :call-number="record.book.callNumber" :category="record.book.category" :cover-url="record.book.cover?.url" :cover-alt="record.book.cover?.alternativeText" />
           </div>
 
           <div class="min-w-0 p-5">
@@ -392,12 +390,12 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <div class="flex items-center border-t border-default p-5 md:border-s md:border-t-0">
+          <div class="libis-faculty-loan-actions flex items-center border-t border-default p-4">
             <UButton
               v-if="['Borrowed', 'Overdue', 'Lost'].includes(record.status)"
               label="Update Book Status"
               icon="i-lucide-clipboard-pen"
-              class="w-full md:w-auto"
+              class="w-full sm:w-auto"
               @click="beginReport(record)"
             />
             <UBadge v-else label="Completed" color="success" variant="soft" />

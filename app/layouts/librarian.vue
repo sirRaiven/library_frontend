@@ -862,7 +862,7 @@ onBeforeUnmount(() => {
             <PortalBreadcrumbs />
             <PortalRelatedTasks role="librarian" />
             <div
-              class="sncbt-portal-view sncbt-librarian-view sncbt-staff-view"
+              class="sncbt-portal-view libis-responsive-workspace sncbt-librarian-view sncbt-staff-view"
             >
               <AppPageLoadingSkeleton v-if="pageLoading" />
               <div :inert="pageLoading ? true : undefined" :aria-busy="pageLoading" class="min-w-0 libis-route-content" :class="{ 'sncbt-route-content-pending': pageLoading }">

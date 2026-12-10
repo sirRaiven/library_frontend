@@ -225,7 +225,7 @@ onMounted(load);
           label="Browse Books"
           icon="i-lucide-book-open"
           color="primary"
-          class="hidden lg:inline-flex"
+          class="inline-flex"
         />
         <UButton
           label="Refresh"
@@ -292,8 +292,8 @@ onMounted(load);
         @clear="resetFilters"
       >
         <template #quick>
-          <div class="flex min-w-max flex-wrap gap-2">
-            <div class="inline-flex rounded-lg border border-default bg-elevated/40 p-1" aria-label="Borrowing record view">
+          <div class="flex min-w-0 flex-wrap gap-2">
+            <div class="libis-member-choice-group rounded-lg border border-default bg-elevated/40 p-1" aria-label="Borrowing record view">
               <UButton
                 v-for="item in viewItems"
                 :key="item.value"
@@ -308,7 +308,7 @@ onMounted(load);
             </div>
             <div
               v-if="view === 'current'"
-              class="inline-flex rounded-lg border border-default bg-elevated/40 p-1"
+              class="libis-member-choice-group rounded-lg border border-default bg-elevated/40 p-1"
               aria-label="Current loan attention filter"
             >
               <UButton

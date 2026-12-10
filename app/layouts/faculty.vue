@@ -341,7 +341,7 @@ onMounted(async () => {
           <div class="sncbt-portal-frame libis-portal-frame">
             <SystemMaintenanceBanner />
             <PortalBreadcrumbs />
-            <div class="sncbt-portal-view">
+            <div class="sncbt-portal-view libis-responsive-workspace">
               <AppPageLoadingSkeleton v-if="pageLoading" />
               <div :inert="pageLoading ? true : undefined" :aria-busy="pageLoading" class="min-w-0 libis-route-content" :class="{ 'sncbt-route-content-pending': pageLoading }">
                 <slot />

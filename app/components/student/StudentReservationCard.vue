@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LibraryBookCover from "~/components/shared/LibraryBookCover.vue";
 import type { StudentReservationRecord } from "~/composables/useStudentReservations";
 
 const props = defineProps<{
@@ -37,16 +38,9 @@ function formatDate(value?: string | null) {
 
 <template>
   <UCard :ui="{ body: 'p-0 sm:p-0' }" class="sncbt-card-interactive overflow-hidden">
-    <div class="flex gap-4 p-4 sm:gap-5 sm:p-6">
-      <div class="flex h-20 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-default bg-elevated/50 sm:size-20 sm:rounded-xl">
-        <img
-          v-if="reservation.book.cover?.url"
-          :src="reservation.book.cover.url"
-          :alt="reservation.book.cover.alternativeText || `Cover of ${reservation.book.title}`"
-          class="size-full object-contain p-2"
-          loading="lazy"
-        >
-        <UIcon v-else name="i-lucide-book-open" class="size-6 text-muted sm:size-8" />
+    <div class="libis-member-record-layout p-4 sm:p-6">
+      <div class="libis-member-record-cover">
+        <LibraryBookCover :title="reservation.book.title" :author="reservation.book.author" :call-number="reservation.book.callNumber" :category="reservation.book.category" :cover-url="reservation.book.cover?.url" :cover-alt="reservation.book.cover?.alternativeText" />
       </div>
 
       <div class="min-w-0 flex-1">
@@ -65,12 +59,12 @@ function formatDate(value?: string | null) {
             <NuxtLink
               v-if="reservation.book.documentId"
               :to="`/student/books/${encodeURIComponent(reservation.book.documentId)}`"
-              class="mt-3 block line-clamp-2 rounded-sm text-base font-bold text-highlighted outline-none ring-primary hover:text-primary focus-visible:ring-2"
+              class="mt-3 block break-words rounded-sm text-base font-bold text-highlighted outline-none ring-primary hover:text-primary focus-visible:ring-2"
               :aria-label="`View book details for ${reservation.book.title}`"
             >
               {{ reservation.book.title }}
             </NuxtLink>
-            <h2 v-else class="mt-3 line-clamp-2 text-base font-bold text-highlighted">
+            <h2 v-else class="mt-3 break-words text-base font-bold text-highlighted">
               {{ reservation.book.title }}
             </h2>
             <p class="mt-1 text-sm text-muted">{{ reservation.book.author }}</p>

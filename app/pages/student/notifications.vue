@@ -417,7 +417,7 @@ onBeforeUnmount(() => {
           label="Refresh"
           icon="i-lucide-refresh-cw"
           color="primary"
-          class="hidden sm:inline-flex"
+          class="inline-flex"
           :loading="center.loading.value"
           @click="refresh"
         />

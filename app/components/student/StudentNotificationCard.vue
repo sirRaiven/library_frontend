@@ -55,10 +55,10 @@ function dateTime(
 
 <template>
   <UCard
-    class="sncbt-card-interactive hover:bg-elevated/20"
+    class="sncbt-card-interactive libis-notification-record"
     :class="
       !notification.isRead
-        ? 'ring-1 ring-primary/25'
+        ? 'libis-notification-record--unread'
         : ''
     "
   >
@@ -70,8 +70,8 @@ function dateTime(
     >
       <div class="flex gap-4">
         <div
-          class="flex size-11 shrink-0 items-center justify-center rounded-xl"
-          :class="`bg-${style.color}/10 text-${style.color}`"
+          class="flex size-10 shrink-0 items-center justify-center rounded-lg libis-notification-icon"
+          :data-tone="style.color"
         >
           <UIcon
             :name="style.icon"

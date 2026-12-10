@@ -125,7 +125,7 @@ onBeforeUnmount(() => {
 
 <template>
   <UContainer class="sncbt-page-shell sncbt-member-page">
-    <div class="w-full space-y-6">
+    <div class="w-full space-y-4 sm:space-y-6">
       <FacultyPageHeader
         eyebrow="Library collection"
         title="Book Collection"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MemberProfilePhoto from "~/components/shared/MemberProfilePhoto.vue";
 definePageMeta({ layout: "student", middleware: ["student"], title: "Membership", roleTitle: "Student" });
 const dashboard = useStudentDashboard();
 const member = dashboard.membership;
@@ -18,10 +19,14 @@ onMounted(refresh);
     <UAlert v-if="dashboard.error.value" color="error" variant="soft" title="Membership details unavailable" :description="dashboard.error.value" />
     <UButton v-if="dashboard.error.value" label="Retry" icon="i-lucide-refresh-cw" :loading="dashboard.loading.value" @click="refresh" />
     <USkeleton v-else-if="dashboard.loading.value" class="h-48 rounded-lg" />
-    <UCard v-else-if="student">
+    <UCard v-else-if="student" :ui="{ body: 'p-4 sm:p-6' }">
+      <div class="mb-5 flex items-center gap-3 border-b border-default pb-4">
+        <MemberProfilePhoto :photo-url="student.photoUrl" :name="student.fullName" />
+        <div class="min-w-0"><h2 class="break-words text-lg font-semibold text-highlighted">{{ student.fullName }}</h2><p class="text-sm text-muted">{{ student.studentNo }}</p></div>
+      </div>
       <dl class="grid gap-4 sm:grid-cols-2">
-        <div><dt class="text-sm text-muted">Membership status</dt><dd class="mt-1 font-semibold">{{ member.status }}</dd></div>
-        <div><dt class="text-sm text-muted">Printed card status</dt><dd class="mt-1 font-semibold">{{ student.libraryCardStatus || 'Not issued' }}</dd></div>
+        <div><dt class="text-sm text-muted">Membership status</dt><dd class="mt-1"><StudentStatusBadge :status="member.status" /></dd></div>
+        <div><dt class="text-sm text-muted">Printed card status</dt><dd class="mt-1"><StudentStatusBadge :status="student.libraryCardStatus || 'Not issued'" /></dd></div>
         <div><dt class="text-sm text-muted">Academic year</dt><dd class="mt-1">{{ member.academicYear || 'Not recorded' }}</dd></div>
         <div><dt class="text-sm text-muted">Semester</dt><dd class="mt-1">{{ member.semester || 'Not recorded' }}</dd></div>
         <div><dt class="text-sm text-muted">Enrollment verification</dt><dd class="mt-1">{{ member.enrollmentVerified ? 'Verified' : 'Pending' }}</dd></div>

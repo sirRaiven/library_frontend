@@ -129,8 +129,8 @@ watch(bookIdentifier, (value, previous) => {
     </UAlert>
 
     <template v-else>
-      <div class="grid gap-6 lg:grid-cols-[minmax(17rem,0.72fr)_minmax(0,1.28fr)]">
-        <div class="lg:sticky lg:top-24 lg:self-start">
+      <div class="libis-member-detail-grid">
+        <div class="libis-member-detail-aside">
           <UCard :ui="{ body: 'p-3 sm:p-3' }" class="overflow-hidden">
             <LibraryBookCover
               :title="book.title"
@@ -140,7 +140,7 @@ watch(bookIdentifier, (value, previous) => {
               :cover-url="book.cover?.url"
               :cover-alt="book.cover?.alternativeText"
               size="detail"
-              class="min-h-[15rem] w-full sm:min-h-[28rem]"
+              class="libis-member-detail-cover"
             />
           </UCard>
 

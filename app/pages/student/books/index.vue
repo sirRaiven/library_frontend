@@ -146,7 +146,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="sncbt-page-shell sncbt-member-page space-y-6">
+  <div class="sncbt-page-shell sncbt-member-page space-y-4 sm:space-y-6">
     <StudentPageHeader
       eyebrow="Library Services"
       title="Book Collection"

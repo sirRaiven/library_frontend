@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MemberProfilePhoto from "~/components/shared/MemberProfilePhoto.vue";
 definePageMeta({
   layout: "student",
   middleware: ["student"],
@@ -9,9 +10,7 @@ definePageMeta({
 const dashboard = useStudentDashboard();
 const monitoring = useStudentSession();
 const toast = useToast();
-const config = useRuntimeConfig();
 
-const strapiUrl = String(config.public.strapiUrl).replace(/\/$/, "");
 
 const metricCards = computed(() => [
   {
@@ -223,11 +222,6 @@ const programLine = computed(() => {
   ].filter(Boolean).join(" · ");
 });
 
-function mediaUrl(value: string | null) {
-  if (!value) return null;
-  if (/^https?:\/\//i.test(value)) return value;
-  return `${strapiUrl}${value.startsWith("/") ? value : `/${value}`}`;
-}
 
 function formatDate(value: string | null | undefined) {
   if (!value) return "Not available";
@@ -299,7 +293,7 @@ onMounted(refresh);
 <template>
   <div class="sncbt-page-shell sncbt-member-page space-y-5 sm:space-y-6">
     <section class="snclibis-member-overview">
-      <div class="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(20rem,0.65fr)]">
+      <div class="libis-member-dashboard-grid">
         <div class="snclibis-dashboard-intro snclibis-member-intro min-w-0 rounded-xl p-4 sm:p-6">
           <div class="snclibis-intro-eyebrow flex flex-wrap items-center gap-2">
             <span class="font-medium">Student Portal</span>
@@ -335,18 +329,11 @@ onMounted(refresh);
               v-if="dashboard.loading.value && !dashboard.student.value"
               class="size-16 shrink-0 rounded-2xl"
             />
-            <UAvatar
-              v-else
-              :src="mediaUrl(dashboard.student.value?.photoUrl ?? null) || undefined"
-              :alt="dashboard.student.value?.fullName || 'Student'"
-              :text="dashboard.student.value?.fullName?.split(/\s+/).slice(0, 2).map(part => part[0]).join('') || 'S'"
-              size="2xl"
-              class="size-16 shrink-0 rounded-lg"
-            />
+            <MemberProfilePhoto v-else :photo-url="dashboard.student.value?.photoUrl" :name="dashboard.student.value?.fullName" size="compact" />
 
             <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-2">
-                <h2 class="truncate text-lg font-bold text-highlighted">
+                <h2 class="break-words text-lg font-bold text-highlighted">
                   {{ dashboard.student.value?.fullName || 'Student account' }}
                 </h2>
                 <UBadge
@@ -424,7 +411,7 @@ onMounted(refresh);
         </div>
       </div>
 
-      <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+      <div class="libis-member-metrics">
         <StudentMetricCard
           v-for="item in metricCards"
           :key="item.label"
@@ -434,7 +421,7 @@ onMounted(refresh);
       </div>
     </section>
 
-    <div class="grid gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(19rem,0.75fr)]">
+    <div class="libis-member-dashboard-grid">
       <UCard :ui="{ body: 'p-0 sm:p-0' }">
         <div class="flex flex-col gap-3 border-b border-default p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <div>
@@ -447,7 +434,7 @@ onMounted(refresh);
           </div>
         </div>
 
-        <div class="grid divide-y divide-default lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+        <div class="libis-member-activity-grid divide-y divide-default">
           <section class="min-w-0 p-5 sm:p-6" aria-labelledby="borrowed-dashboard-heading">
             <div class="mb-4 flex items-center justify-between gap-3">
               <div>

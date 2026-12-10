@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LibraryBookCover from "~/components/shared/LibraryBookCover.vue";
 import type { StudentBorrowingRecord } from "~/composables/useStudentBorrowings";
 
 const props = defineProps<{
@@ -83,17 +84,9 @@ const timingLabel = computed(() => {
 <template>
   <UCard class="sncbt-card-interactive" :ui="{ body: 'p-0 sm:p-0' }">
     <article class="p-5 sm:p-6">
-      <div class="flex gap-4 sm:gap-5">
-        <div class="flex h-20 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-default bg-elevated sm:size-32 sm:rounded-2xl">
-          <img
-            v-if="borrowing.book.cover?.url"
-            :src="mediaUrl(borrowing.book.cover.url)"
-            :alt="borrowing.book.cover.alternativeText || borrowing.book.title"
-            class="size-full object-cover"
-            loading="lazy"
-            decoding="async"
-          >
-          <UIcon v-else name="i-lucide-book-open" class="size-6 text-dimmed sm:size-10" />
+      <div class="libis-member-record-layout">
+        <div class="libis-member-record-cover">
+          <LibraryBookCover :title="borrowing.book.title" :author="borrowing.book.author" :cover-url="mediaUrl(borrowing.book.cover?.url)" :cover-alt="borrowing.book.cover?.alternativeText" />
         </div>
 
         <div class="min-w-0 flex-1">
@@ -105,12 +98,12 @@ const timingLabel = computed(() => {
               <NuxtLink
                 v-if="borrowing.book.documentId"
                 :to="`/student/books/${encodeURIComponent(borrowing.book.documentId)}`"
-                class="mt-1 block line-clamp-2 rounded-sm text-lg font-bold text-highlighted outline-none ring-primary hover:text-primary focus-visible:ring-2"
+                class="mt-1 block break-words rounded-sm text-lg font-bold text-highlighted outline-none ring-primary hover:text-primary focus-visible:ring-2"
                 :aria-label="`View book details for ${borrowing.book.title}`"
               >
                 {{ borrowing.book.title }}
               </NuxtLink>
-              <h2 v-else class="mt-1 line-clamp-2 text-lg font-bold text-highlighted">
+              <h2 v-else class="mt-1 break-words text-lg font-bold text-highlighted">
                 {{ borrowing.book.title }}
               </h2>
               <p class="mt-1 text-sm text-muted">{{ borrowing.book.author }}</p>
@@ -131,7 +124,7 @@ const timingLabel = computed(() => {
             </div>
           </div>
 
-          <dl class="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:mt-5 sm:gap-x-6 xl:grid-cols-3">
+          <dl class="mt-4 libis-member-record-meta mt-4 text-sm">
             <div>
               <dt class="text-xs text-muted">Borrowed on</dt>
               <dd class="mt-1 font-medium text-highlighted">{{ formatDateTime(borrowing.borrowDate) }}</dd>
@@ -146,19 +139,19 @@ const timingLabel = computed(() => {
               <dt class="text-xs text-muted">ISBN</dt>
               <dd class="mt-1 font-medium text-highlighted">{{ borrowing.book.isbn || 'Not available' }}</dd>
             </div>
-            <div class="hidden sm:block">
+            <div class="min-w-0">
               <dt class="text-xs text-muted">Control number</dt>
               <dd class="mt-1 font-mono text-xs font-semibold text-highlighted">
                 {{ borrowing.copy.controlNumber || 'Not available' }}
               </dd>
             </div>
-            <div class="hidden sm:block">
+            <div class="min-w-0">
               <dt class="text-xs text-muted">Accession number</dt>
               <dd class="mt-1 font-mono text-xs font-semibold text-highlighted">
                 {{ borrowing.copy.accessionNumber || 'Not available' }}
               </dd>
             </div>
-            <div class="hidden sm:block">
+            <div class="min-w-0">
               <dt class="text-xs text-muted">Shelf location</dt>
               <dd class="mt-1 font-medium text-highlighted">{{ borrowing.copy.shelfLocation || 'Not available' }}</dd>
             </div>

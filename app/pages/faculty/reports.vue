@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LibraryBookCover from "~/components/shared/LibraryBookCover.vue";
 import AppFilterBar from "~/components/shared/AppFilterBar.vue";
 definePageMeta({
   layout: "faculty",
@@ -160,7 +161,7 @@ onBeforeUnmount(() => {
       icon="i-lucide-clipboard-check"
     >
       <template #actions>
-        <UButton label="Update Borrowed Book" icon="i-lucide-clipboard-pen" to="/faculty/borrowings" color="neutral" variant="outline" class="hidden lg:inline-flex" />
+        <UButton label="Update Borrowed Book" icon="i-lucide-clipboard-pen" to="/faculty/borrowings" color="neutral" variant="outline" class="inline-flex" />
       </template>
     </FacultyPageHeader>
 
@@ -206,7 +207,8 @@ onBeforeUnmount(() => {
         :key="report.documentId"
         :ui="{ root: 'ring-1 ring-default', body: 'p-5 sm:p-6' }"
       >
-        <div class="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+        <div class="libis-faculty-report-layout" :class="{ 'libis-faculty-report-layout--no-book': !report.book }">
+          <div v-if="report.book" class="libis-member-record-cover"><LibraryBookCover :title="report.book.title" :author="report.book.author" :call-number="report.book.callNumber" :cover-url="report.book.cover?.url" :cover-alt="report.book.cover?.alternativeText" /></div>
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2">
               <UBadge :label="report.usageStatus" :color="usageColor(report.usageStatus)" variant="soft" />
@@ -230,7 +232,7 @@ onBeforeUnmount(() => {
             </dl>
           </div>
 
-          <div class="w-full rounded-2xl border border-default bg-elevated/40 p-4 lg:max-w-sm">
+          <div class="libis-faculty-report-notes rounded-lg border border-default bg-elevated/25 p-4">
             <p class="text-xs font-semibold uppercase tracking-wide text-muted">Your note</p>
             <p class="mt-2 text-sm leading-6 text-highlighted">{{ report.facultyNotes || 'No additional note was provided.' }}</p>
             <template v-if="report.librarianNotes">

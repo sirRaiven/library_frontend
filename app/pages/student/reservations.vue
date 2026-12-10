@@ -290,7 +290,7 @@ onMounted(async () => {
           icon="i-lucide-refresh-cw"
           color="neutral"
           variant="outline"
-          class="hidden sm:inline-flex"
+          class="inline-flex"
           :loading="reservations.loading.value"
           @click="load"
         />
@@ -348,7 +348,7 @@ onMounted(async () => {
 
     <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
       <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-        <div class="inline-flex w-full rounded-xl border border-default bg-elevated/40 p-1 sm:w-auto" aria-label="Reservation record view">
+        <div class="libis-member-choice-group rounded-lg border border-default bg-elevated/40 p-1" aria-label="Reservation record view">
           <UButton
             v-for="item in viewItems"
             :key="item.value"
@@ -363,7 +363,7 @@ onMounted(async () => {
         </div>
         <div
           v-if="view === 'active'"
-          class="inline-flex w-full rounded-xl border border-default bg-elevated/40 p-1 sm:w-auto"
+          class="libis-member-choice-group rounded-lg border border-default bg-elevated/40 p-1"
           aria-label="Active reservation status filter"
         >
           <UButton

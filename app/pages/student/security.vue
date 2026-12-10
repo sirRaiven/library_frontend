@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MemberProfilePhoto from "~/components/shared/MemberProfilePhoto.vue";
 import AppSummaryItem from "~/components/shared/AppSummaryItem.vue";
 import AppDataSkeleton from "~/components/shared/AppDataSkeleton.vue";
 import AppFormSection from "~/components/shared/AppFormSection.vue";
@@ -16,7 +17,6 @@ const center = useStudentProfileSecurity();
 const auth = useAuth();
 const monitoring = useStudentSession();
 const toast = useToast();
-const config = useRuntimeConfig();
 
 const activeSection = ref<"profile" | "password" | "sessions">("profile");
 const profileForm = reactive({ contactNo: "", address: "" });
@@ -32,7 +32,6 @@ const confirmOtherSessions = ref(false);
 const signingOutAfterPassword = ref(false);
 const initialAccountPending = ref(true);
 
-const strapiUrl = String(config.public.strapiUrl).replace(/\/$/, "");
 
 const sectionItems = [
   { label: "Profile", value: "profile", icon: "i-lucide-user-round" },
@@ -52,11 +51,6 @@ const canChangePassword = computed(() =>
   Boolean(passwordForm.currentPassword) && passwordChecks.value.every(item => item.valid),
 );
 
-function mediaUrl(value: string | null | undefined) {
-  if (!value) return undefined;
-  if (/^https?:\/\//i.test(value)) return value;
-  return `${strapiUrl}${value.startsWith("/") ? value : `/${value}`}`;
-}
 
 function formatDateTime(value: string | null | undefined) {
   if (!value) return "Not available";
@@ -93,7 +87,7 @@ async function saveProfile() {
     await center.updateProfile(profileForm);
     toast.add({
       title: "Contact information updated",
-      description: "Your permitted Student contact information has been saved.",
+      description: "Your contact details have been saved.",
       color: "success",
       icon: "i-lucide-circle-check",
     });
@@ -229,18 +223,12 @@ onMounted(refresh);
       description="Your details could not be loaded. Use Refresh to try again before updating this account." />
     <div v-if="center.data.value" class="space-y-5 sm:space-y-6">
     <UCard class="sncbt-account-identity-card" :ui="{ body: 'p-5 sm:p-6' }">
-      <div class="relative z-[1] flex flex-col gap-5 lg:flex-row lg:items-center">
+      <div class="relative z-[1] libis-account-overview">
         <div class="flex min-w-0 flex-1 flex-col gap-4 sm:flex-row sm:items-center">
-          <UAvatar
-            :src="mediaUrl(center.profile.value?.photoUrl)"
-            :alt="center.profile.value?.fullName || 'Student'"
-            :text="center.profile.value?.fullName?.split(/\s+/).slice(0, 2).map(part => part[0]).join('') || 'S'"
-            size="3xl"
-            class="size-20 shrink-0 rounded-2xl ring-4 ring-primary/10"
-          />
+          <MemberProfilePhoto :photo-url="center.profile.value?.photoUrl" :name="center.profile.value?.fullName" size="profile" />
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2">
-              <h2 class="truncate text-xl font-bold text-highlighted sm:text-2xl">
+              <h2 class="break-words text-xl font-bold text-highlighted sm:text-2xl">
                 {{ center.profile.value?.fullName || 'Student account' }}
               </h2>
               <StudentStatusBadge :status="center.profile.value?.studentStatus || 'Checking'" />
@@ -256,7 +244,7 @@ onMounted(refresh);
           </div>
         </div>
 
-        <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:min-w-[28rem]">
+        <div class="libis-account-status-grid">
           <div class="rounded-xl border border-default/80 bg-elevated/30 px-3 py-3">
             <p class="text-[11px] font-semibold uppercase tracking-wide text-muted">Library Card</p>
             <div class="mt-1.5"><StudentStatusBadge :status="center.profile.value?.libraryCardStatus || 'Checking'" /></div>
@@ -273,10 +261,10 @@ onMounted(refresh);
       </div>
     </UCard>
 
-    <div class="grid gap-5 lg:grid-cols-[15.5rem_minmax(0,1fr)] lg:items-start">
+    <div class="libis-account-layout">
       <aside class="lg:sticky lg:top-4">
         <UCard class="sncbt-account-settings-nav" :ui="{ body: 'p-2.5 sm:p-3' }">
-          <div class="flex gap-2 overflow-x-auto lg:flex-col lg:overflow-visible" aria-label="Account settings sections">
+          <div class="libis-account-tabs" aria-label="Account settings sections">
             <UButton
               v-for="item in sectionItems"
               :key="item.value"
@@ -284,7 +272,7 @@ onMounted(refresh);
               :icon="item.icon"
               :color="activeSection === item.value ? 'primary' : 'neutral'"
               :variant="activeSection === item.value ? 'soft' : 'ghost'"
-              class="min-w-max justify-start lg:w-full"
+              class="justify-start"
               :aria-pressed="activeSection === item.value"
               @click="() => { activeSection = item.value; }"
             />
@@ -322,23 +310,23 @@ onMounted(refresh);
             </div>
 
             <dl class="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              <div class="rounded-xl border border-default/80 bg-elevated/25 p-3.5">
+              <div class="libis-profile-field">
                 <dt class="text-xs text-muted">Username</dt>
                 <dd class="mt-1 break-words text-sm font-semibold text-highlighted">{{ center.account.value?.username || 'Not available' }}</dd>
               </div>
-              <div class="rounded-xl border border-default/80 bg-elevated/25 p-3.5">
+              <div class="libis-profile-field">
                 <dt class="text-xs text-muted">Official email</dt>
                 <dd class="mt-1 break-words text-sm font-semibold text-highlighted">{{ center.account.value?.email || 'Not available' }}</dd>
               </div>
-              <div class="rounded-xl border border-default/80 bg-elevated/25 p-3.5">
+              <div class="libis-profile-field">
                 <dt class="text-xs text-muted">Educational level</dt>
                 <dd class="mt-1 text-sm font-semibold text-highlighted">{{ center.profile.value?.educationalLevel || 'Not recorded' }}</dd>
               </div>
-              <div class="rounded-xl border border-default/80 bg-elevated/25 p-3.5">
+              <div class="libis-profile-field">
                 <dt class="text-xs text-muted">Program</dt>
                 <dd class="mt-1 text-sm font-semibold text-highlighted">{{ center.profile.value?.course || 'Not recorded' }}</dd>
               </div>
-              <div class="rounded-xl border border-default/80 bg-elevated/25 p-3.5">
+              <div class="libis-profile-field">
                 <dt class="text-xs text-muted">Year / Section</dt>
                 <dd class="mt-1 text-sm font-semibold text-highlighted">
                   <template v-if="center.profile.value?.yearLevel">Year {{ center.profile.value.yearLevel }}</template>
@@ -346,7 +334,7 @@ onMounted(refresh);
                   <template v-if="center.profile.value?.section"> · {{ center.profile.value.section }}</template>
                 </dd>
               </div>
-              <div class="rounded-xl border border-default/80 bg-elevated/25 p-3.5">
+              <div class="libis-profile-field">
                 <dt class="text-xs text-muted">Printed library card status</dt>
                 <dd class="mt-1 font-mono text-sm font-semibold text-highlighted">{{ center.profile.value?.libraryCardStatus || 'Not issued' }}</dd>
               </div>
@@ -402,7 +390,7 @@ onMounted(refresh);
         </template>
 
         <template v-else-if="activeSection === 'password'">
-          <div class="grid gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
+          <div class="libis-member-two-column">
             <UCard :ui="{ body: 'p-5 sm:p-6' }">
               <div>
                 <h2 class="text-lg font-semibold text-highlighted">Change password</h2>

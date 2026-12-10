@@ -409,7 +409,7 @@ onBeforeUnmount(() => {
             <SystemMaintenanceBanner admin />
             <PortalBreadcrumbs />
             <PortalRelatedTasks role="admin" />
-            <div class="sncbt-portal-view sncbt-admin-view sncbt-staff-view">
+            <div class="sncbt-portal-view libis-responsive-workspace sncbt-admin-view sncbt-staff-view">
               <AppPageLoadingSkeleton v-if="pageLoading" />
               <div :inert="pageLoading ? true : undefined" :aria-busy="pageLoading" class="min-w-0 libis-route-content" :class="{ 'sncbt-route-content-pending': pageLoading }">
                 <slot />

@@ -2501,3 +2501,97 @@ body {
 @media print {
   .libis-footer { display: none !important; }
 }
+
+
+/* Member portal refinement and workspace-aware responsiveness. */
+@media screen {
+  .libis-responsive-workspace { container: libis-workspace / inline-size; min-width: 0; max-width: 100%; }
+  .libis-portal-frame, .libis-route-content, .sncbt-responsive-data-view { min-width: 0; max-width: 100%; }
+  .sncbt-page-shell { min-width: 0; }
+  .libis-responsive-heading { display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:.75rem; min-width:0; }
+  .libis-responsive-heading > :first-child { flex:1 1 18rem; min-width:0; }
+  .libis-responsive-heading .snclibis-page-heading__actions { flex:0 1 auto; display:flex; flex-wrap:wrap; max-width:100%; gap:.5rem; }
+  .libis-table-scroll { overflow-x:auto; max-width:100%; min-width:0; overscroll-behavior-inline:contain; }
+  .libis-table-scroll:focus-visible { outline:2px solid var(--ui-primary); outline-offset:2px; }
+  .sncbt-filter-bar__primary, .sncbt-filter-bar__quick, .sncbt-filter-bar__actions { flex-wrap:wrap; min-width:0; max-width:100%; }
+  .sncbt-filter-bar__quick > * { min-width:0; max-width:100%; }
+  .sncbt-filter-bar__advanced > * { max-width:100%; min-width:0; }
+  .sncbt-dialog-frame, .sncbt-dialog-frame__body, .sncbt-dialog-frame__footer, .sncbt-form-actions__primary, .sncbt-form-actions__secondary { min-width:0; max-width:100%; }
+  .sncbt-dialog-frame__footer, .sncbt-form-actions__primary, .sncbt-form-actions__secondary { flex-wrap:wrap; }
+  .libis-member-photo { flex:none; display:grid; place-items:center; overflow:hidden; width:4rem; aspect-ratio:1; border-radius:.65rem; border:1px solid var(--ui-border); background:var(--ui-bg-elevated); color:var(--ui-text-highlighted); font-size:1.2rem; font-weight:650; }
+  .libis-member-photo--profile { width:clamp(4.5rem, 12vw, 7rem); }
+  .libis-member-photo img { width:100%; height:100%; object-fit:cover; display:block; }
+  .libis-account-overview { display:flex; align-items:center; flex-wrap:wrap; gap:1rem 1.5rem; min-width:0; }
+  .libis-account-overview > :first-child { flex:1 1 17rem; min-width:0; }
+  .libis-account-status-grid { flex:1 1 19rem; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,7.5rem),1fr)); gap:.5rem; min-width:0; }
+  .libis-account-layout { display:grid; grid-template-columns:minmax(0,1fr); align-items:start; gap:1.25rem; }
+  .libis-account-tabs { display:flex; flex-wrap:wrap; gap:.35rem; }
+  .libis-profile-field { padding:.7rem 0; border-bottom:1px solid var(--ui-border); min-width:0; overflow-wrap:anywhere; }
+  .libis-member-two-column, .libis-member-dashboard-grid, .libis-member-detail-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:1rem; align-items:start; }
+  .libis-member-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:.75rem; }
+  .libis-member-activity-grid { display:grid; grid-template-columns:minmax(0,1fr); }
+  .libis-member-detail-cover { width:min(100%,14rem); margin-inline:auto; aspect-ratio:5/7; min-height:0; }
+  .libis-member-detail-cover .libis-book-cover__title { font-size:clamp(1rem,2.3vw,1.45rem); }
+  .libis-member-record-layout { display:grid; grid-template-columns:minmax(0,5.25rem) minmax(0,1fr); gap:1rem; align-items:start; }
+  .libis-member-record-cover { width:100%; max-width:6rem; min-width:0; }
+  .libis-member-record-cover .libis-book-cover__mark span { display:none; }
+  .libis-member-record-cover .libis-book-cover__title { font-size:.68rem; -webkit-line-clamp:3; }
+  .libis-member-record-meta { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr)); gap:.75rem 1rem; overflow-wrap:anywhere; }
+  .libis-member-choice-group { display:flex; flex-wrap:wrap; gap:.15rem; min-width:0; max-width:100%; }
+  .libis-member-choice-group > button { flex:1 1 auto; min-width:0; }
+  .libis-faculty-loan-grid { display:grid; grid-template-columns:minmax(0,6rem) minmax(0,1fr); align-items:start; }
+  .libis-faculty-loan-cover { padding:1rem 0 1rem 1rem; min-width:0; }
+  .libis-faculty-loan-actions { grid-column:1 / -1; justify-content:flex-end; }
+  .libis-faculty-report-layout { display:grid; grid-template-columns:minmax(0,5rem) minmax(0,1fr); gap:1rem; align-items:start; }
+  .libis-faculty-report-layout--no-book { grid-template-columns:minmax(0,1fr); }
+  .libis-faculty-report-notes { grid-column:1 / -1; min-width:0; overflow-wrap:anywhere; }
+  .libis-faculty-barcode { width:min(100%,27rem); margin-inline:auto; }
+  .libis-notification-record { border-inline-start:3px solid transparent; }
+  .libis-notification-record--unread { border-inline-start-color:var(--ui-primary); }
+  .libis-notification-icon { --notice-tone:var(--ui-primary); color:var(--notice-tone); background:color-mix(in srgb,var(--notice-tone) 10%,var(--ui-bg)); }
+  .libis-notification-icon[data-tone="error"] { --notice-tone:var(--ui-error); }
+  .libis-notification-icon[data-tone="warning"] { --notice-tone:var(--ui-warning); }
+  .libis-notification-icon[data-tone="success"] { --notice-tone:var(--ui-success); }
+  .libis-notification-icon[data-tone="info"] { --notice-tone:var(--ui-info); }
+  @container libis-workspace (min-width: 800px) {
+    .libis-member-dashboard-grid { grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); }
+    .libis-member-two-column { grid-template-columns:minmax(0,1fr) minmax(0,1.2fr); }
+    .libis-member-detail-grid { grid-template-columns:minmax(0,16rem) minmax(0,1fr); }
+    .libis-account-layout { grid-template-columns:minmax(0,13rem) minmax(0,1fr); }
+    .libis-account-tabs { flex-direction:column; }
+    .libis-account-tabs > button { width:100%; }
+    .libis-faculty-report-layout { grid-template-columns:minmax(0,5rem) minmax(0,1fr) minmax(0,16rem); }
+    .libis-faculty-report-notes { grid-column:auto; }
+    .libis-faculty-report-layout--no-book { grid-template-columns:minmax(0,1fr) minmax(0,16rem); }
+  }
+  @container libis-workspace (min-width: 1080px) {
+    .libis-member-activity-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .libis-member-activity-grid > :nth-child(2) { border-top:0; border-inline-start:1px solid var(--ui-border); }
+    .libis-faculty-loan-grid { grid-template-columns:minmax(0,7.5rem) minmax(0,1fr) auto; }
+    .libis-faculty-loan-actions { grid-column:auto; border-top:0; align-self:center; }
+  }
+  @container libis-workspace (max-width: 700px) {
+    .libis-responsive-heading > :first-child { flex-basis:100%; }
+    .libis-responsive-heading .snclibis-page-heading__actions { justify-content:flex-start; }
+    .sncbt-filter-bar__search { flex-basis:100%; }
+    .sncbt-filter-bar__advanced > * { flex:1 1 10rem; }
+  }
+  @container libis-workspace (max-width: 380px) {
+    .libis-member-record-layout { grid-template-columns:minmax(0,1fr); gap:.6rem; }
+    .libis-member-record-cover { max-width:4.5rem; }
+    .libis-member-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem; }
+    .libis-faculty-loan-grid { grid-template-columns:minmax(0,1fr); }
+    .libis-faculty-loan-cover { max-width:5.5rem; }
+    .libis-faculty-report-layout { grid-template-columns:minmax(0,1fr); }
+    .libis-member-choice-group > button { white-space:normal; }
+  }
+  @media (max-width: 639px) {
+    .sncbt-mobile-bottom-nav__label { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:100%; }
+    .sncbt-dialog-frame__footer > button { flex:1 1 auto; }
+    .sncbt-app-navbar { min-width:0; }
+  }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  .libis-member-photo img { animation:libis-state-in 160ms ease-out; }
+  .libis-member-choice-group button, .libis-notification-record { transition:background-color 150ms ease,border-color 150ms ease,color 150ms ease; }
+}

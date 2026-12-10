@@ -40,13 +40,13 @@ watch(documentId, load, { immediate: true });
       <UButton label="View Borrowed Books" icon="i-lucide-library-big" to="/faculty/borrowings" color="neutral" variant="outline" />
     </div>
 
-    <div v-if="portal.detailLoading.value" class="grid gap-6 lg:grid-cols-[18rem_1fr]">
+    <div v-if="portal.detailLoading.value" class="libis-member-detail-grid">
       <USkeleton class="h-[26rem] rounded-3xl" />
       <USkeleton class="h-[26rem] rounded-3xl" />
     </div>
 
     <UCard v-else-if="book" :ui="{ root: 'overflow-hidden ring-1 ring-default', body: 'p-0' }">
-      <div class="grid lg:grid-cols-[21rem_1fr]">
+      <div class="libis-member-detail-grid">
         <div class="border-b border-default bg-elevated/25 p-4 sm:p-6 lg:border-b-0 lg:border-e">
           <LibraryBookCover
             :title="book.title"
@@ -56,11 +56,11 @@ watch(documentId, load, { immediate: true });
             :cover-url="book.cover?.url"
             :cover-alt="book.cover?.alternativeText"
             size="detail"
-            class="min-h-[15rem] w-full shadow-sm sm:min-h-[30rem]"
+            class="libis-member-detail-cover"
           />
         </div>
 
-        <div class="p-6 sm:p-8">
+        <div class="min-w-0 p-4 sm:p-6">
           <div class="flex flex-wrap items-center gap-2">
             <UBadge :label="book.availability.status" :color="availabilityColor(book.availability.status)" variant="soft" />
             <UBadge v-if="book.category" :label="book.category" color="neutral" variant="outline" />
@@ -77,21 +77,21 @@ watch(documentId, load, { immediate: true });
               </div>
               <dd class="mt-2 text-2xl font-bold text-highlighted">{{ book.availability.availableCopies }} of {{ book.availability.totalCopies }}</dd>
             </div>
-            <div class="rounded-2xl border border-default bg-elevated/30 p-4">
+            <div class="libis-profile-field">
               <div class="flex items-center gap-2 text-muted">
                 <UIcon name="i-lucide-library" class="size-4" />
                 <dt class="text-xs font-semibold uppercase tracking-wide">Call number</dt>
               </div>
               <dd class="mt-2 font-semibold text-highlighted">{{ book.callNumber || 'Not assigned' }}</dd>
             </div>
-            <div class="rounded-2xl border border-default bg-elevated/30 p-4">
+            <div class="libis-profile-field">
               <div class="flex items-center gap-2 text-muted">
                 <UIcon name="i-lucide-scan-line" class="size-4" />
                 <dt class="text-xs font-semibold uppercase tracking-wide">ISBN</dt>
               </div>
               <dd class="mt-2 font-semibold text-highlighted">{{ book.isbn || 'Not recorded' }}</dd>
             </div>
-            <div class="rounded-2xl border border-default bg-elevated/30 p-4">
+            <div class="libis-profile-field">
               <div class="flex items-center gap-2 text-muted">
                 <UIcon name="i-lucide-building-2" class="size-4" />
                 <dt class="text-xs font-semibold uppercase tracking-wide">Publisher / Edition</dt>

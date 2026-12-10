@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MemberProfilePhoto from "~/components/shared/MemberProfilePhoto.vue";
 import AppMetricCard from "~/components/shared/AppMetricCard.vue";
 definePageMeta({
   layout: "faculty",
@@ -94,7 +95,7 @@ onMounted(load);
 <template>
   <div class="sncbt-page-shell sncbt-member-page space-y-5 sm:space-y-6">
     <section class="snclibis-member-overview">
-      <div class="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(20rem,0.65fr)]">
+      <div class="libis-member-dashboard-grid">
         <div class="snclibis-dashboard-intro snclibis-member-intro min-w-0 rounded-xl p-4 sm:p-6">
           <div class="snclibis-intro-eyebrow flex flex-wrap items-center gap-2">
             <span class="font-medium">Faculty Portal</span>
@@ -119,16 +120,10 @@ onMounted(load);
 
         <div v-if="portal.dashboard.value.faculty" class="rounded-lg border border-default bg-default p-4">
           <div class="flex items-center gap-4">
-            <UAvatar
-              :src="portal.dashboard.value.faculty.photoUrl || undefined"
-              :alt="portal.dashboard.value.faculty.fullName"
-              :text="portal.dashboard.value.faculty.fullName.split(/\s+/).slice(0, 2).map(value => value[0]).join('')"
-              size="2xl"
-              class="size-16 shrink-0 rounded-lg"
-            />
+            <MemberProfilePhoto :photo-url="portal.dashboard.value.faculty.photoUrl" :name="portal.dashboard.value.faculty.fullName" size="compact" />
             <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-2">
-                <h2 class="truncate text-lg font-bold text-highlighted">{{ portal.dashboard.value.faculty.fullName }}</h2>
+                <h2 class="break-words text-lg font-bold text-highlighted">{{ portal.dashboard.value.faculty.fullName }}</h2>
                 <UBadge
                   :label="portal.dashboard.value.faculty.status"
                   :color="portal.dashboard.value.faculty.status === 'Active' ? 'success' : 'warning'"
@@ -162,7 +157,7 @@ onMounted(load);
         <p class="mt-1 text-sm text-muted">A quick view of books, reviews, replacements, and submitted reports.</p>
       </div>
 
-      <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+      <div class="libis-member-metrics">
         <AppMetricCard
           v-for="card in metricCards"
           :key="card.label"
@@ -176,7 +171,7 @@ onMounted(load);
       </div>
     </section>
 
-    <section class="grid gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(20rem,0.75fr)]">
+    <section class="libis-member-dashboard-grid">
       <UCard :ui="{ root: 'ring-1 ring-default', header: 'border-b border-default p-5 sm:p-6', body: 'p-0' }">
         <template #header>
           <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

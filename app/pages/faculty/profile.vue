@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MemberProfilePhoto from "~/components/shared/MemberProfilePhoto.vue";
 import FacultyLibraryBarcode from "~/components/faculty/FacultyLibraryBarcode.vue";
 import AppFormSection from "~/components/shared/AppFormSection.vue";
 import AppStickyFormActions from "~/components/shared/AppStickyFormActions.vue";
@@ -72,30 +73,25 @@ onMounted(load);
     <FacultyPageHeader
       eyebrow="Account"
       title="My Account"
-      description="Review your Faculty Library record and keep your contact information up to date."
+      description="Manage your contact details and view your library credentials."
       icon="i-lucide-user-round-cog"
     />
 
+    <UAlert v-if="portal.error.value" color="error" variant="soft" title="Account details unavailable" :description="portal.error.value" />
+    <UButton v-if="portal.error.value && !faculty" label="Retry" icon="i-lucide-refresh-cw" :loading="portal.loading.value" @click="load" />
     <div v-if="portal.loading.value && !faculty" class="grid gap-5 lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)]">
       <USkeleton class="h-80 rounded-2xl" />
       <USkeleton class="h-80 rounded-2xl" />
     </div>
 
     <template v-else-if="faculty">
-      <FacultyLibraryBarcode :barcode="faculty.barcode" :name="faculty.fullName" :status="faculty.status" />
       <UCard class="sncbt-account-identity-card" :ui="{ body: 'p-5 sm:p-6' }">
-        <div class="relative z-[1] flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+        <div class="libis-account-overview">
           <div class="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center">
-            <UAvatar
-              :src="faculty.photoUrl || undefined"
-              :alt="faculty.fullName"
-              :text="faculty.fullName.split(/\s+/).slice(0, 2).map(value => value[0]).join('')"
-              size="3xl"
-              class="size-20 shrink-0 rounded-2xl ring-4 ring-primary/10"
-            />
+            <MemberProfilePhoto :photo-url="faculty.photoUrl" :name="faculty.fullName" size="profile" />
             <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-2">
-                <h2 class="truncate text-xl font-bold text-highlighted sm:text-2xl">{{ faculty.fullName }}</h2>
+                <h2 class="break-words text-xl font-bold text-highlighted sm:text-2xl">{{ faculty.fullName }}</h2>
                 <UBadge :label="faculty.status" :color="faculty.status === 'Active' ? 'success' : 'warning'" variant="soft" />
               </div>
               <p class="mt-1 text-sm font-semibold text-primary">{{ faculty.employeeNo }}</p>
@@ -103,20 +99,12 @@ onMounted(load);
             </div>
           </div>
 
-          <div class="grid grid-cols-2 gap-2 sm:min-w-[26rem]">
-            <div class="rounded-xl border border-default/80 bg-elevated/30 px-3 py-3">
-              <p class="text-[11px] font-semibold uppercase tracking-wide text-muted">Department</p>
-              <p class="mt-1 truncate text-sm font-semibold text-highlighted">{{ faculty.department }}</p>
-            </div>
-            <div class="rounded-xl border border-default/80 bg-elevated/30 px-3 py-3">
-              <p class="text-[11px] font-semibold uppercase tracking-wide text-muted">Employment</p>
-              <p class="mt-1 truncate text-sm font-semibold text-highlighted">{{ faculty.employmentType || 'Not recorded' }}</p>
-            </div>
-          </div>
+
         </div>
       </UCard>
 
-      <div class="grid gap-5 xl:grid-cols-[minmax(18rem,0.78fr)_minmax(0,1.22fr)]">
+      <FacultyLibraryBarcode :barcode="faculty.barcode" :name="faculty.fullName" :status="faculty.status" />
+      <div class="libis-member-two-column">
         <UCard :ui="{ body: 'p-5 sm:p-6' }">
           <div class="flex items-start justify-between gap-3">
             <div>
@@ -127,23 +115,23 @@ onMounted(load);
           </div>
 
           <dl class="mt-5 space-y-3">
-            <div class="rounded-xl border border-default/80 bg-elevated/25 p-3.5">
+            <div class="libis-profile-field">
               <dt class="text-xs text-muted">Employee number</dt>
               <dd class="mt-1 text-sm font-semibold text-highlighted">{{ faculty.employeeNo }}</dd>
             </div>
-            <div class="rounded-xl border border-default/80 bg-elevated/25 p-3.5">
+            <div class="libis-profile-field">
               <dt class="text-xs text-muted">Library barcode</dt>
               <dd class="mt-1 break-all font-mono text-sm font-semibold text-highlighted">{{ faculty.barcode }}</dd>
             </div>
-            <div class="rounded-xl border border-default/80 bg-elevated/25 p-3.5">
+            <div class="libis-profile-field">
               <dt class="text-xs text-muted">Designation</dt>
               <dd class="mt-1 text-sm font-semibold text-highlighted">{{ faculty.designation || 'Not recorded' }}</dd>
             </div>
-            <div class="rounded-xl border border-default/80 bg-elevated/25 p-3.5">
+            <div class="libis-profile-field">
               <dt class="text-xs text-muted">Department</dt>
               <dd class="mt-1 text-sm font-semibold text-highlighted">{{ faculty.department }}</dd>
             </div>
-            <div class="rounded-xl border border-default/80 bg-elevated/25 p-3.5">
+            <div class="libis-profile-field">
               <dt class="text-xs text-muted">Employment type</dt>
               <dd class="mt-1 text-sm font-semibold text-highlighted">{{ faculty.employmentType || 'Not recorded' }}</dd>
             </div>
