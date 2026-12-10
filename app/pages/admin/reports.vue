@@ -366,10 +366,10 @@ onMounted(async () => {
               </div>
             </template>
 
-            <div v-if="activeReport.metrics.length" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-              <div v-for="metric in activeReport.metrics" :key="metric.label" class="rounded-xl border border-default bg-elevated/30 p-4">
-                <p class="text-xs text-muted">{{ metric.label }}</p>
-                <p class="mt-1 text-xl font-bold text-highlighted">{{ formatMetric(metric.value, metric.format) }}</p>
+            <div v-if="activeReport.metrics.length" class="snclibis-summary-strip">
+              <div v-for="metric in activeReport.metrics" :key="metric.label" class="snclibis-summary-item">
+                <p class="snclibis-summary-label">{{ metric.label }}</p>
+                <p class="snclibis-summary-value text-highlighted">{{ formatMetric(metric.value, metric.format) }}</p>
               </div>
             </div>
 

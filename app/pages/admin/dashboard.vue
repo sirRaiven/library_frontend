@@ -125,6 +125,7 @@ onMounted(refresh);
     </p>
 
     <AdminPageHeader
+      class="snclibis-dashboard-intro"
       eyebrow="Administration"
       title="Dashboard"
       description="Focus on access issues, Library exceptions, and the administrative actions that need attention."
@@ -141,6 +142,7 @@ onMounted(refresh);
         />
         <UButton
           label="Add Librarian"
+          class="snclibis-intro-primary"
           icon="i-lucide-user-plus"
           to="/admin/librarians/create"
         />

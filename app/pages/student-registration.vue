@@ -384,7 +384,7 @@ onMounted(() => {
             <img src="/sncbt-library-logo.png" alt="SNCBT Library" class="size-full object-contain">
           </div>
           <div class="min-w-0">
-            <p class="truncate text-sm font-bold text-primary">SNCBT LIBRARY</p>
+            <p class="truncate text-sm font-bold text-primary">SNC-LIBIS</p>
             <h1 class="text-balance break-words text-base font-bold sm:text-lg">Student Membership Registration</h1>
           </div>
         </div>

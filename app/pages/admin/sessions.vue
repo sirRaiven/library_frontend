@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppSummaryItem from "~/components/shared/AppSummaryItem.vue";
 import { monitoringExportChoices } from "~/utils/monitoring-export-choices";
 import AppDialogFrame from "~/components/shared/AppDialogFrame.vue";
 import AppFilterBar from "~/components/shared/AppFilterBar.vue";
@@ -71,11 +72,11 @@ onBeforeUnmount(() => clearTimeout(timer));
   <div class="sncbt-page-shell sncbt-staff-page space-y-6">
     <AdminPageHeader :report-choices="exportChoices" eyebrow="System & Security" title="Sign-ins" description="Review sign-ins and end access when necessary." icon="i-lucide-monitor-dot"><template #actions><div class="flex flex-wrap gap-2"><UButton label="More reports" icon="i-lucide-file-text" color="neutral" variant="outline" to="/admin/reports?view=monitoring" /><UButton label="Refresh" icon="i-lucide-refresh-cw" color="neutral" variant="outline" :loading="loading" @click="load(); loadSummary()" /></div></template></AdminPageHeader>
     <UAlert color="info" variant="soft" icon="i-lucide-info" title="Two session sources" description="Authentication Sessions control actual sign-in refresh tokens. Portal Monitoring Sessions record portal presence and activity. They are displayed separately because they do not store or expose authentication tokens." />
-    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <AdminMetricCard label="Authentication Sessions" :value="summary?.activeAuthenticationSessions ?? 0" description="Current sign-in sessions." icon="i-lucide-key-round" tone="success" :loading="!summary" />
-      <AdminMetricCard label="Portal Sessions" :value="summary?.activeTrackedSessions ?? 0" description="Recently active monitored portals." icon="i-lucide-monitor-dot" tone="primary" :loading="!summary" />
-      <AdminMetricCard label="Suspicious Sessions" :value="summary?.suspiciousTrackedSessions ?? 0" description="Sessions marked for security review." icon="i-lucide-shield-alert" tone="error" :loading="!summary" />
-      <AdminMetricCard label="Blocked Devices" :value="summary?.blockedDevices ?? 0" description="Devices denied portal monitoring access." icon="i-lucide-ban" tone="warning" :loading="!summary" to="/admin/devices" />
+    <div class="snclibis-summary-strip">
+      <AppSummaryItem label="Authentication Sessions" :value="summary?.activeAuthenticationSessions ?? 0" description="Current sign-in sessions." icon="i-lucide-key-round" tone="success" :loading="!summary" />
+      <AppSummaryItem label="Portal Sessions" :value="summary?.activeTrackedSessions ?? 0" description="Recently active monitored portals." icon="i-lucide-monitor-dot" tone="primary" :loading="!summary" />
+      <AppSummaryItem label="Suspicious Sessions" :value="summary?.suspiciousTrackedSessions ?? 0" description="Sessions marked for security review." icon="i-lucide-shield-alert" tone="error" :loading="!summary" />
+      <AppSummaryItem label="Blocked Devices" :value="summary?.blockedDevices ?? 0" description="Devices denied portal monitoring access." icon="i-lucide-ban" tone="warning" :loading="!summary" to="/admin/devices" />
     </div>
     <UCard :ui="{ body: 'p-0 sm:p-0' }">
       <template #header>

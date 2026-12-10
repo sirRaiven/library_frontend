@@ -110,19 +110,19 @@ export default defineNuxtConfig({
 
   app: {
     head: {
-      title: "SNCBT Library Management System",
-      titleTemplate: "%s | SNCBT Library Management System",
+      title: "SNC-LIBIS",
+      titleTemplate: "%s | SNC-LIBIS",
       htmlAttrs: {
         lang: "en",
       },
       meta: [
         {
           name: "application-name",
-          content: "SNCBT Library Management System",
+          content: "SNC-LIBIS",
         },
         {
           name: "theme-color",
-          content: "#059669",
+          content: "#131a2a",
         },
       ],
       link: [

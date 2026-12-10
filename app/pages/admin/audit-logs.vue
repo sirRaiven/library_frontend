@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppSummaryItem from "~/components/shared/AppSummaryItem.vue";
 import { fullLibraryReport, type LibrarianExportChoice } from "~/utils/librarian-export-choices";
 import AppRecordCard from "~/components/shared/AppRecordCard.vue";
 import AppResponsiveDataView from "~/components/shared/AppResponsiveDataView.vue";
@@ -207,8 +208,8 @@ onMounted(load);
       :report-choices="exportChoices" :report-period="{ from: dateFrom, to: dateTo }"
     />
 
-    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-      <AdminMetricCard
+    <div class="snclibis-summary-strip">
+      <AppSummaryItem
         label="Matching Events"
         :value="summary?.total ?? total"
         description="Current audit filters"
@@ -216,7 +217,7 @@ onMounted(load);
         tone="primary"
         :loading="loading"
       />
-      <AdminMetricCard
+      <AppSummaryItem
         label="Transactions"
         :value="summary?.categories?.Transaction ?? 0"
         description="Borrow, return, reservation, fine and membership events"
@@ -224,7 +225,7 @@ onMounted(load);
         tone="success"
         :loading="loading"
       />
-      <AdminMetricCard
+      <AppSummaryItem
         label="Security Events"
         :value="summary?.categories?.Security ?? 0"
         description="Account, session, device and audit-access events"
@@ -232,7 +233,7 @@ onMounted(load);
         tone="warning"
         :loading="loading"
       />
-      <AdminMetricCard
+      <AppSummaryItem
         label="Failed / Denied"
         :value="(summary?.outcomes?.failure ?? 0) + (summary?.outcomes?.denied ?? 0)"
         description="Events that require review"
@@ -240,7 +241,7 @@ onMounted(load);
         tone="error"
         :loading="loading"
       />
-      <AdminMetricCard
+      <AppSummaryItem
         label="Protected Records"
         :value="summary?.integrity?.sealed ?? 0"
         description="Integrity-protected audit records"

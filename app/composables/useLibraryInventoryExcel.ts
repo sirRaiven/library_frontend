@@ -539,7 +539,7 @@ export function useLibraryInventoryExcel(libraryOptions = useLibraryOptions()) {
     const ExcelJS = await loadExcelJs();
     const workbook = new ExcelJS.Workbook();
 
-    workbook.creator = "SNCBT Library Management System";
+    workbook.creator = "SNC-LIBIS";
     workbook.created = new Date();
 
     const worksheet = workbook.addWorksheet(

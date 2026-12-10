@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppMetricCard from "~/components/shared/AppMetricCard.vue";
 definePageMeta({
   layout: "faculty",
   middleware: ["faculty"],
@@ -61,17 +62,6 @@ function statusColor(status: string) {
   return "primary" as const;
 }
 
-function metricToneClass(value: "primary" | "warning" | "success" | "error" | "neutral") {
-  const classes = {
-    primary: "bg-primary/10 text-primary",
-    warning: "bg-warning/10 text-warning",
-    success: "bg-success/10 text-success",
-    error: "bg-error/10 text-error",
-    neutral: "bg-elevated text-muted",
-  } as const;
-  return classes[value];
-}
-
 function noticeToneClass(value: string) {
   if (value === "Critical") return "text-error";
   if (value === "Warning") return "text-warning";
@@ -103,38 +93,38 @@ onMounted(load);
 
 <template>
   <div class="sncbt-page-shell sncbt-member-page space-y-5 sm:space-y-6">
-    <UCard class="sncbt-member-dashboard-hero" :ui="{ body: 'p-5 sm:p-7 lg:p-8' }">
-      <div class="relative z-[1] grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.42fr)] lg:items-center">
-        <div class="min-w-0">
-          <div class="flex flex-wrap items-center gap-2">
-            <UBadge label="Faculty Portal" color="primary" variant="soft" icon="i-lucide-briefcase-business" />
+    <section class="snclibis-member-overview">
+      <div class="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(20rem,0.65fr)]">
+        <div class="snclibis-dashboard-intro snclibis-member-intro min-w-0 rounded-xl p-4 sm:p-6">
+          <div class="snclibis-intro-eyebrow flex flex-wrap items-center gap-2">
+            <span class="font-medium">Faculty Portal</span>
             <span v-if="portal.dashboard.value.faculty" class="text-xs text-muted">
               {{ portal.dashboard.value.faculty.department }}
             </span>
           </div>
 
-          <h1 class="mt-4 text-2xl font-bold tracking-tight text-highlighted sm:text-3xl lg:text-4xl">
+          <h1 class="mt-2 text-2xl font-semibold tracking-tight text-highlighted sm:text-[1.75rem]">
             Good day, {{ firstName }}
           </h1>
           <p class="mt-2 max-w-2xl text-sm leading-6 text-muted sm:text-base">
             Find books, check your borrowed books or report a problem.
           </p>
 
-          <div class="mt-5 flex flex-wrap gap-2">
-            <UButton label="Borrowed books" icon="i-lucide-library-big" to="/faculty/borrowings" color="primary" class="inline-flex" />
+          <div class="snclibis-dashboard-intro__actions mt-5 flex flex-wrap gap-2">
+            <UButton label="Borrowed books" icon="i-lucide-library-big" to="/faculty/borrowings" color="primary" class="inline-flex snclibis-intro-primary" />
             <UButton label="Find books" icon="i-lucide-search" to="/faculty/books" color="neutral" variant="outline" class="inline-flex" />
             <UButton label="Refresh" icon="i-lucide-refresh-cw" color="neutral" variant="ghost" :loading="portal.loading.value" @click="load" />
           </div>
         </div>
 
-        <div v-if="portal.dashboard.value.faculty" class="rounded-2xl border border-primary/15 bg-default/75 p-4 shadow-sm sm:p-5">
+        <div v-if="portal.dashboard.value.faculty" class="rounded-lg border border-default bg-default p-4">
           <div class="flex items-center gap-4">
             <UAvatar
               :src="portal.dashboard.value.faculty.photoUrl || undefined"
               :alt="portal.dashboard.value.faculty.fullName"
               :text="portal.dashboard.value.faculty.fullName.split(/\s+/).slice(0, 2).map(value => value[0]).join('')"
               size="2xl"
-              class="size-16 shrink-0 rounded-2xl ring-4 ring-primary/10"
+              class="size-16 shrink-0 rounded-lg"
             />
             <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-2">
@@ -151,11 +141,11 @@ onMounted(load);
           </div>
 
           <div class="mt-4 grid grid-cols-2 gap-2">
-            <div class="rounded-xl border border-default/80 bg-elevated/35 px-3 py-2.5">
+            <div class="rounded-md border border-default bg-elevated/35 px-3 py-2.5">
               <p class="text-[11px] font-semibold uppercase tracking-wide text-muted">Department</p>
               <p class="mt-1 truncate text-xs font-semibold text-highlighted">{{ portal.dashboard.value.faculty.department }}</p>
             </div>
-            <div class="rounded-xl border border-default/80 bg-elevated/35 px-3 py-2.5">
+            <div class="rounded-md border border-default bg-elevated/35 px-3 py-2.5">
               <p class="text-[11px] font-semibold uppercase tracking-wide text-muted">Books Assigned</p>
               <p class="mt-1 text-lg font-bold text-highlighted">{{ portal.dashboard.value.metrics.currentLoans }}</p>
             </div>
@@ -164,7 +154,7 @@ onMounted(load);
           <UButton to="/faculty/profile" label="Show library barcode" icon="i-lucide-scan-barcode" color="neutral" variant="ghost" size="sm" block class="mt-3" />
         </div>
       </div>
-    </UCard>
+    </section>
 
     <section aria-labelledby="faculty-overview-heading">
       <div class="mb-3">
@@ -173,26 +163,16 @@ onMounted(load);
       </div>
 
       <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <NuxtLink
+        <AppMetricCard
           v-for="card in metricCards"
           :key="card.label"
+          :label="card.label"
+          :value="card.value"
+          :description="card.description"
+          :icon="card.icon"
+          :tone="card.color"
           :to="card.to"
-          class="group rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-        >
-          <UCard :ui="{ root: 'h-full ring-1 ring-default shadow-sm transition group-hover:ring-primary/40 group-hover:bg-elevated/30', body: 'p-4 sm:p-5' }">
-            <div class="flex items-start justify-between gap-3">
-              <div class="min-w-0">
-                <p class="text-[11px] font-semibold uppercase tracking-wide text-muted sm:text-xs">{{ card.label }}</p>
-                <p class="mt-2 text-2xl font-bold text-highlighted sm:text-3xl">{{ card.value }}</p>
-              </div>
-              <div class="flex size-10 shrink-0 items-center justify-center rounded-xl sm:size-11 sm:rounded-2xl" :class="metricToneClass(card.color)">
-                <UIcon :name="card.icon" class="size-5" aria-hidden="true" />
-              </div>
-            </div>
-            <p class="mt-3 line-clamp-2 text-xs leading-5 text-muted">{{ card.description }}</p>
-            <p class="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary">Open records <UIcon name="i-lucide-arrow-right" class="size-3.5 transition group-hover:translate-x-0.5" aria-hidden="true" /></p>
-          </UCard>
-        </NuxtLink>
+        />
       </div>
     </section>
 

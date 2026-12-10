@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LibraryBrand from "~/components/shared/LibraryBrand.vue";
 import LibraryInformationLinks from '~/components/shared/LibraryInformationLinks.vue';
 
 defineProps<{ title: string; introduction?: string }>();
@@ -9,11 +10,7 @@ defineProps<{ title: string; introduction?: string }>();
     <div class="mx-auto flex min-h-dvh max-w-5xl flex-col px-4 sm:px-8">
       <header class="flex flex-wrap items-center justify-between gap-4 border-b border-default py-5">
         <NuxtLink to="/" class="flex min-w-0 items-center gap-3 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">
-          <img src="/sncbt-library-logo.png" alt="" width="48" height="48" class="size-12 shrink-0 rounded-lg bg-white object-contain p-1" />
-          <div class="min-w-0">
-            <p class="text-sm font-semibold text-highlighted">St. Nicolas College of Business and Technology</p>
-            <p class="text-sm text-muted">Library Management System</p>
-          </div>
+          <LibraryBrand caption="Library Integrated Services and Information System" />
         </NuxtLink>
         <div class="flex items-center gap-2">
           <UColorModeButton color="neutral" variant="ghost" aria-label="Change color theme" />

@@ -2,11 +2,11 @@
 import LibraryInformationPage from '~/components/shared/LibraryInformationPage.vue';
 
 definePageMeta({ layout: 'default', public: true, title: 'Terms of Use' });
-useSeoMeta({ title: 'Terms of Use', description: 'Guidelines for using the SNCBT Library Management System.' });
+useSeoMeta({ title: 'Terms of Use', description: 'Guidelines for using the SNC-LIBIS.' });
 </script>
 
 <template>
-  <LibraryInformationPage title="Terms of Use" introduction="These guidelines explain how to use the SNCBT Library Management System and its library services.">
+  <LibraryInformationPage title="Terms of Use" introduction="These guidelines explain how to use the SNC-LIBIS and its library services.">
     <section>
       <h2>1. Registration and access</h2>
       <p>Provide accurate information that matches your school records. Student self-registration is reviewed by a librarian before portal access is granted. Student membership is linked to an academic term and may require renewal.</p>

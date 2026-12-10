@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppSummaryItem from "~/components/shared/AppSummaryItem.vue";
 import AppRecordCard from "~/components/shared/AppRecordCard.vue";
 import AppResponsiveDataView from "~/components/shared/AppResponsiveDataView.vue";
 import AppStatusBadge from "~/components/shared/AppStatusBadge.vue";
@@ -204,8 +205,8 @@ onMounted(refresh);
       description="The Library System uses a random application identifier and does not collect MAC addresses, hardware serial numbers, IMEI numbers, continuous location, or personal files."
     />
 
-    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <AdminMetricCard
+    <div class="snclibis-summary-strip">
+      <AppSummaryItem
         label="Known Devices"
         :value="summary?.knownDevices ?? 0"
         description="Recognized devices belonging to this account."
@@ -213,7 +214,7 @@ onMounted(refresh);
         tone="primary"
         :loading="!summary"
       />
-      <AdminMetricCard
+      <AppSummaryItem
         label="Trusted Devices"
         :value="summary?.trustedDevices ?? 0"
         description="Devices explicitly trusted by the user or Administrator."
@@ -221,7 +222,7 @@ onMounted(refresh);
         tone="success"
         :loading="!summary"
       />
-      <AdminMetricCard
+      <AppSummaryItem
         label="Blocked Devices"
         :value="summary?.blockedDevices ?? 0"
         description="Devices denied from protected portal access."
@@ -229,7 +230,7 @@ onMounted(refresh);
         :tone="summary?.blockedDevices ? 'error' : 'neutral'"
         :loading="!summary"
       />
-      <AdminMetricCard
+      <AppSummaryItem
         label="Last Device Activity"
         :value="formatDate(summary?.lastSeenAt)"
         description="Most recent device observation for this account."

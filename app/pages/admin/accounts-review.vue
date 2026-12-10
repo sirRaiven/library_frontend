@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppSummaryItem from "~/components/shared/AppSummaryItem.vue";
 import AppRecordCard from "~/components/shared/AppRecordCard.vue";
 import AppResponsiveDataView from "~/components/shared/AppResponsiveDataView.vue";
 import AppStatusBadge from "~/components/shared/AppStatusBadge.vue";
@@ -242,8 +243,8 @@ onMounted(loadReview);
       description="Student and Librarian accounts require their matching institutional record. Faculty accounts may optionally use an existing Faculty record; otherwise the system prepares a basic internal Library record automatically. Administrator accounts must not be connected to member profiles."
     />
 
-    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
-      <AdminMetricCard
+    <div class="snclibis-summary-strip">
+      <AppSummaryItem
         label="Accounts Missing Profiles"
         :value="summary.accountsMissingProfile"
         description="Student or Librarian accounts without their required institutional record."
@@ -251,28 +252,28 @@ onMounted(loadReview);
         tone="warning"
         to="/admin/accounts-review"
       />
-      <AdminMetricCard
+      <AppSummaryItem
         label="Profile or Role Mismatches"
         :value="summary.roleOrProfileMismatch"
         description="Accounts linked to an incompatible or multiple profile."
         icon="i-lucide-triangle-alert"
         tone="error"
       />
-      <AdminMetricCard
+      <AppSummaryItem
         label="Students Without Accounts"
         :value="summary.studentProfilesWithoutAccount"
         description="Registered Student profiles without portal access."
         icon="i-lucide-graduation-cap"
         tone="primary"
       />
-      <AdminMetricCard
+      <AppSummaryItem
         label="Faculty Without Accounts"
         :value="summary.facultyProfilesWithoutAccount"
         icon="i-lucide-briefcase-business"
         description="Existing Faculty Library records without portal access."
         tone="info"
       />
-      <AdminMetricCard
+      <AppSummaryItem
         label="Librarians Without Accounts"
         :value="summary.librarianProfilesWithoutAccount"
         description="Librarian profiles without an application account."

@@ -573,21 +573,16 @@ const calendarReport: LibrarianExportChoice = {
       </LibrarianPageHeader>
 
       <template v-if="activeView === 'payments'">
-        <UCard :ui="{ body: 'p-4 sm:p-5' }">
-          <div class="flex flex-wrap items-center justify-between gap-4">
-            <div><p class="text-xs text-muted">Outstanding amount</p><p class="text-2xl font-semibold tabular-nums text-highlighted">{{ loading || fineError ? '—' : money(summary.outstandingAmount) }}</p></div>
-            <p class="text-sm text-muted">Payments are made at the Cashier. Verify the official receipt here.</p>
-          </div>
-        </UCard>
         <UCard>
           <template #header>
             <div class="space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <h2 class="font-semibold text-highlighted">Fine records</h2>
+                <div><h2 class="font-semibold text-highlighted">Fine records</h2><p class="mt-1 text-xs text-muted">Outstanding amount: <span class="font-semibold tabular-nums text-highlighted">{{ loading || fineError ? '—' : money(summary.outstandingAmount) }}</span></p></div>
                 <div class="flex flex-wrap gap-1" role="group" aria-label="Payment status">
                   <UButton v-for="item in ['Unpaid', 'Paid', 'All']" :key="item" :label="item === 'All' ? 'All records' : loading || fineError ? item : item === 'Unpaid' ? `Unpaid (${summary.unpaid})` : `Paid (${summary.paid})`" :aria-pressed="status === item" :color="status === item ? 'primary' : 'neutral'" :variant="status === item ? 'soft' : 'ghost'" @click="status = item" />
                 </div>
               </div>
+              <p class="text-xs text-muted">Payments are made at the Cashier. Verify the official receipt here.</p>
               <div class="grid items-end gap-2 md:grid-cols-[minmax(0,1fr)_minmax(8rem,12rem)_minmax(10rem,14rem)_auto]">
                 <UFormField label="Search"><UInput v-model="search" icon="i-lucide-search" placeholder="Member, book or receipt" class="w-full" /></UFormField>
                 <UFormField label="Status"><USelect v-model="status" :items="statusItems" class="w-full" /></UFormField>

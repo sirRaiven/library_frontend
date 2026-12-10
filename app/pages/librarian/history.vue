@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppSummaryItem from "~/components/shared/AppSummaryItem.vue";
 import type {
   PortalHistoryCategory,
   PortalHistoryScope,
@@ -235,9 +236,9 @@ onMounted(load);
       </template>
     </LibrarianPageHeader>
 
-    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
-      <LibrarianMetricCard
-          v-for="card in summaryCards"
+    <div class="snclibis-summary-strip">
+      <AppSummaryItem
+          v-for="card in summaryCards.filter(item => item.label !== 'All Records')"
           :key="card.label"
           :label="card.label"
           :value="card.value"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppSummaryItem from "~/components/shared/AppSummaryItem.vue";
 import StudentReservationCard from "~/components/student/StudentReservationCard.vue";
 import type {
   ReservableStudentBook,
@@ -314,29 +315,29 @@ onMounted(async () => {
       :description="`You may have up to ${policy.maximumActiveReservations} active reservations. New requests expire after ${policy.expirationDays} day${policy.expirationDays === 1 ? '' : 's'} unless processed earlier.`"
     />
 
-    <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-      <StudentMetricCard
+    <div class="snclibis-summary-strip">
+      <AppSummaryItem
         label="Active Reservations"
         :value="reservations.summary.value.activeCount"
         description="Pending, approved, or ready for pickup"
         icon="i-lucide-bookmark-check"
         tone="primary"
       />
-      <StudentMetricCard
+      <AppSummaryItem
         label="Remaining Slots"
         :value="policy?.remainingSlots ?? 0"
         :description="`Maximum of ${policy?.maximumActiveReservations ?? 0} active reservations`"
         icon="i-lucide-list-plus"
         tone="success"
       />
-      <StudentMetricCard
+      <AppSummaryItem
         label="Ready for Pickup"
         :value="reservations.summary.value.readyCount"
         description="Bring your Library Card when claiming"
         icon="i-lucide-package-check"
         tone="warning"
       />
-      <StudentMetricCard
+      <AppSummaryItem
         label="History Records"
         :value="reservations.summary.value.historyCount"
         description="Completed, cancelled, and expired"
@@ -482,20 +483,11 @@ onMounted(async () => {
           />
         </div>
 
-        <div class="mt-6 grid gap-4 sm:grid-cols-3">
-          <UCard>
-            <p class="text-xs text-muted">Available reservation slots</p>
-            <p class="mt-1 text-2xl font-bold text-highlighted">{{ policy?.remainingSlots ?? 0 }}</p>
-          </UCard>
-          <UCard>
-            <p class="text-xs text-muted">Selected titles</p>
-            <p class="mt-1 text-2xl font-bold text-highlighted">{{ selectedCount }}</p>
-          </UCard>
-          <UCard>
-            <p class="text-xs text-muted">Slots after submission</p>
-            <p class="mt-1 text-2xl font-bold text-highlighted">{{ remainingAfterSelection }}</p>
-          </UCard>
-        </div>
+        <dl class="snclibis-summary-strip mt-4" aria-label="Reservation capacity">
+          <div class="snclibis-summary-item"><dt>Available slots</dt><dd>{{ policy?.remainingSlots ?? 0 }}</dd></div>
+          <div class="snclibis-summary-item"><dt>Selected titles</dt><dd>{{ selectedCount }}</dd></div>
+          <div class="snclibis-summary-item"><dt>Slots after submission</dt><dd>{{ remainingAfterSelection }}</dd></div>
+        </dl>
 
         <form class="mt-6 space-y-3" @submit.prevent="searchBooks">
           <div class="flex flex-col gap-3 sm:flex-row">

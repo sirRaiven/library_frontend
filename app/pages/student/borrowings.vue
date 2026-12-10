@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppSummaryItem from "~/components/shared/AppSummaryItem.vue";
 import AppFilterBar from "~/components/shared/AppFilterBar.vue";
 import type {
   StudentBorrowingAttention,
@@ -237,36 +238,36 @@ onMounted(load);
       </template>
     </StudentPageHeader>
 
-    <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">
-      <StudentMetricCard
+    <div class="snclibis-summary-strip">
+      <AppSummaryItem
         label="Currently Borrowed"
         :value="borrowings.summary.value.currentCount"
         description="Books you still need to return"
         icon="i-lucide-book-open-check"
         tone="primary"
       />
-      <StudentMetricCard
+      <AppSummaryItem
         label="Overdue"
         :value="borrowings.summary.value.overdueCount"
         description="Books already past the due date"
         icon="i-lucide-calendar-x"
         :tone="borrowings.summary.value.overdueCount ? 'error' : 'success'"
       />
-      <StudentMetricCard
+      <AppSummaryItem
         label="Due Soon"
         :value="borrowings.summary.value.dueSoonCount"
         description="Due within the next three days"
         icon="i-lucide-alarm-clock"
         :tone="borrowings.summary.value.dueSoonCount ? 'warning' : 'neutral'"
       />
-      <StudentMetricCard
+      <AppSummaryItem
         label="Returned Records"
         :value="borrowings.summary.value.returnedCount"
         description="Books you have returned"
         icon="i-lucide-circle-check-big"
         tone="success"
       />
-      <StudentMetricCard
+      <AppSummaryItem
         label="Recorded Fines"
         :value="formatCurrency(borrowings.summary.value.totalFineAssessed)"
         description="Total past charges, not the amount you still owe"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppSummaryItem from "~/components/shared/AppSummaryItem.vue";
 import type {
   StudentNotification,
   StudentNotificationCategory,
@@ -433,9 +434,9 @@ onBeforeUnmount(() => {
     />
 
     <div
-      class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4"
+      class="snclibis-summary-strip"
     >
-      <StudentMetricCard
+      <AppSummaryItem
         v-for="item in metrics"
         :key="item.label"
         v-bind="item"

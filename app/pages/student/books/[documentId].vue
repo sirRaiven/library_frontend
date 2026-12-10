@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppSummaryItem from "~/components/shared/AppSummaryItem.vue";
 import LibraryBookCover from "~/components/shared/LibraryBookCover.vue";
 definePageMeta({
   layout: "student",
@@ -186,29 +187,29 @@ watch(bookIdentifier, (value, previous) => {
             />
           </UCard>
 
-          <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-            <StudentMetricCard
+          <div class="snclibis-summary-strip">
+            <AppSummaryItem
               label="Total Copies"
               :value="book.availability.totalCopies"
               description="Cataloged copies visible to students"
               icon="i-lucide-copy"
               tone="neutral"
             />
-            <StudentMetricCard
+            <AppSummaryItem
               label="Available Now"
               :value="book.availability.availableCopies"
               description="Copies ready for borrowing"
               icon="i-lucide-book-check"
               tone="success"
             />
-            <StudentMetricCard
+            <AppSummaryItem
               label="Currently Borrowed"
               :value="book.availability.borrowedCopies"
               description="Copies issued to members"
               icon="i-lucide-book-open-check"
               tone="info"
             />
-            <StudentMetricCard
+            <AppSummaryItem
               label="Reserved"
               :value="book.availability.reservedCopies"
               description="Copies held for pickup"

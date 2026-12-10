@@ -573,29 +573,16 @@ const reportChoices: LibrarianExportChoice[] = [{
       </template>
     </LibrarianPageHeader>
 
-    <AppDataSkeleton v-if="!hasLoadedRequests && loading" variant="metrics" label="Loading registration summary and requests" />
+    <AppDataSkeleton v-if="!hasLoadedRequests && loading" variant="table" label="Loading student requests" />
     <UAlert v-if="requestLoadError" color="error" variant="soft"
       icon="i-lucide-circle-alert" title="Student requests could not be loaded"
       :description="requestLoadError" :actions="[{ label: 'Retry', onClick: loadRequests }]" />
-    <section v-if="hasLoadedRequests" class="grid grid-cols-2 gap-3 xl:grid-cols-4">
-      <div class="rounded-xl border border-default border-l-2 border-l-warning/70 bg-default p-4 sm:p-5">
-        <p class="text-xs font-semibold text-muted sm:text-sm">Earlier pending registrations</p>
-        <p class="mt-2 text-2xl font-semibold text-highlighted sm:text-3xl">{{ summary.pendingRegistrations }}</p>
-      </div>
-      <div class="rounded-xl border border-default bg-default p-4 sm:p-5">
-        <p class="text-xs font-semibold text-muted sm:text-sm">Registered students</p>
-        <p class="mt-2 text-2xl font-semibold text-highlighted sm:text-3xl">{{ summary.approvedRegistrations }}</p>
-      </div>
-      <div class="rounded-xl border border-default bg-default p-4 sm:p-5">
-        <p class="text-xs font-semibold text-muted sm:text-sm">Earlier rejected registrations</p>
-        <p class="mt-2 text-2xl font-semibold text-highlighted sm:text-3xl">{{ summary.rejectedRegistrations }}</p>
-      </div>
-      <div class="rounded-xl border border-default bg-default p-4 sm:p-5">
-        <p class="text-xs font-semibold text-muted sm:text-sm">Credential Requests</p>
-        <p class="mt-2 text-2xl font-semibold text-highlighted sm:text-3xl">{{ summary.pendingCredentialRequests }}</p>
-      </div>
-    </section>
-
+<dl v-if="hasLoadedRequests" class="snclibis-summary-strip" aria-label="Student requests">
+  <div class="snclibis-summary-item"><dt>Earlier pending registrations</dt><dd class="text-warning">{{ summary.pendingRegistrations }}</dd></div>
+  <div class="snclibis-summary-item"><dt>Registered students</dt><dd>{{ summary.approvedRegistrations }}</dd></div>
+  <div class="snclibis-summary-item"><dt>Earlier rejected registrations</dt><dd>{{ summary.rejectedRegistrations }}</dd></div>
+  <div class="snclibis-summary-item"><dt>Credential requests</dt><dd>{{ summary.pendingCredentialRequests }}</dd></div>
+</dl>
     <section class="overflow-hidden rounded-xl border border-default bg-default shadow-sm">
       <div class="border-b border-default p-5 sm:p-6" :aria-busy="loading">
         <p v-if="loading && hasLoadedRequests" class="mb-3 text-xs text-muted" role="status">Refreshing requests…</p>

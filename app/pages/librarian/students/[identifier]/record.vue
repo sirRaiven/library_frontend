@@ -9,6 +9,9 @@ import type {
   LibrarianStudentRecordSummary,
   StudentRecordCategory,
 } from "~/composables/useLibrarianStudentRecord";
+import StudentProfileEditDialog from "~/components/librarian/StudentProfileEditDialog.vue";
+import type { StudentMember } from "~/composables/useLibraryMembers";
+import { findStudentEditTarget } from "~/utils/student-directory-route";
 import { appLogger } from "~/utils/app-logger";
 
 definePageMeta({ layout: "librarian", title: "Student Record" });
@@ -16,6 +19,46 @@ definePageMeta({ layout: "librarian", title: "Student Record" });
 const route = useRoute();
 const recordApi = useLibrarianStudentRecord();
 const toast = useToast();
+const members = useLibraryMembers();
+const auth = useAuth();
+const editTarget = ref<StudentMember | null>(null);
+const editLoading = ref(false);
+let editRequest = 0;
+async function openProfileEditor() {
+  if (!student.value || editLoading.value || editTarget.value) return;
+  const target = { documentId: student.value.documentId, studentNo: student.value.studentNo };
+  const routeId = identifier.value;
+  const version = ++editRequest;
+  const current = () => version === editRequest && identifier.value === routeId && student.value?.documentId === target.documentId;
+  editLoading.value = true;
+  try {
+    const profile = await findStudentEditTarget(target, input => members.listStudents(input), current);
+    if (!current()) return;
+    if (!profile) throw new Error("The student profile could not be found.");
+    editTarget.value = profile;
+  } catch (error) {
+    if (current()) toast.add({ title: "Unable to open profile editor", description: auth.getErrorMessage(error), color: "error" });
+  } finally {
+    if (version === editRequest) editLoading.value = false;
+  }
+}
+async function closeProfileEditor() {
+  const routeId = identifier.value;
+  editTarget.value = null;
+  await nextTick();
+  if (identifier.value === routeId && document.hasFocus()) {
+    document.getElementById("student-record-edit-profile")?.focus({ preventScroll: true });
+  }
+}
+async function onProfileSaved(updated: StudentMember) {
+  if (student.value?.documentId !== updated.documentId) return;
+  void closeProfileEditor();
+  // Show the saved profile immediately, then refresh membership and history from the server.
+  student.value = { ...student.value, fullName: updated.fullName, educationalLevel: updated.educationalLevel, course: updated.course, yearLevel: updated.yearLevel ?? null, section: updated.section, email: updated.email, contactNo: updated.contactNo, photoUrl: updated.photoUrl ?? null, libraryCardStatus: updated.libraryCardStatus, libraryCardReleaseDate: updated.libraryCardReleaseDate ?? null, status: updated.status };
+  failedPhotoUrl.value = null;
+  await loadRecord();
+}
+
 
 const identifier = computed(() => String(route.params.identifier ?? "").trim());
 const loading = ref(false);
@@ -217,6 +260,9 @@ function resetFilters() {
 watch([identifier, page], ([currentIdentifier], [previousIdentifier]) => {
   if (currentIdentifier !== previousIdentifier) {
     ++requestVersion;
+    ++editRequest;
+    editTarget.value = null;
+    editLoading.value = false;
     student.value = null;
     summary.value = null;
     activities.value = [];
@@ -235,7 +281,7 @@ watch([identifier, page], ([currentIdentifier], [previousIdentifier]) => {
 onMounted(() => {
   void loadRecord();
 });
-onBeforeUnmount(() => { ++requestVersion; });
+onBeforeUnmount(() => { ++requestVersion; ++editRequest; });
 
 const reportChoices: LibrarianExportChoice[] = [{
   label: "Student Library Activity",
@@ -299,9 +345,7 @@ const reportChoices: LibrarianExportChoice[] = [{
           <USkeleton class="h-48 w-full rounded-2xl" />
           <USkeleton class="h-48 w-full rounded-2xl" />
         </div>
-        <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-hidden="true">
-          <USkeleton v-for="index in 4" :key="index" class="h-28 w-full rounded-2xl" />
-        </div>
+        <USkeleton class="h-32 w-full rounded-lg" aria-hidden="true" />
       </template>
 
       <template v-else-if="student && summary">
@@ -311,11 +355,12 @@ const reportChoices: LibrarianExportChoice[] = [{
               <figure v-if="portraitUrl" class="w-32 max-w-full shrink-0 overflow-hidden rounded-md border border-default bg-elevated sm:w-36">
                 <img
                   :key="portraitUrl"
+                  crossorigin="anonymous"
                   :src="portraitUrl"
                   :alt="`Photo of ${student.fullName}`"
                   width="144"
-                  height="192"
-                  class="aspect-[3/4] w-full object-contain"
+                  height="144"
+                  class="aspect-square w-full object-contain"
                   decoding="async"
                   @error="markPhotoUnavailable"
                 />
@@ -335,7 +380,7 @@ const reportChoices: LibrarianExportChoice[] = [{
                 </p>
                 <p v-if="student.photoUrl && !portraitUrl" class="mt-1 text-xs text-muted">Photo could not be loaded.</p>
                 <p v-else-if="!student.photoUrl" class="mt-1 text-xs text-muted">No library card photo yet.</p>
-                <UButton class="mt-2" size="sm" color="neutral" variant="outline" icon="i-lucide-pencil" label="Edit profile / photo" :to="{ path: '/librarian/students', query: { studentNo: student.studentNo, edit: student.documentId } }" />
+                <UButton id="student-record-edit-profile" class="mt-2" size="sm" color="neutral" variant="outline" icon="i-lucide-pencil" label="Edit profile / photo" :loading="editLoading" :disabled="editLoading" @click="openProfileEditor" />
                 <dl class="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
                   <div>
                     <dt class="text-xs font-semibold uppercase tracking-wide text-dimmed">Level</dt>
@@ -417,65 +462,6 @@ const reportChoices: LibrarianExportChoice[] = [{
           </UCard>
         </div>
 
-        <section aria-labelledby="student-record-summary-heading">
-          <h2 id="student-record-summary-heading" class="sr-only">Student Record summary</h2>
-          <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <UCard class="sncbt-metric-card" aria-label="Borrowing summary">
-            <div class="flex items-center gap-4">
-              <div class="flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <UIcon name="i-lucide-book-up" class="size-5" aria-hidden="true" />
-              </div>
-              <div>
-                <p class="text-2xl font-bold text-highlighted">{{ summary.totalBorrowings }}</p>
-                <p class="text-sm text-muted">Total borrowings</p>
-                <p class="mt-1 text-xs text-dimmed">{{ summary.activeBorrowings }} currently active</p>
-              </div>
-            </div>
-          </UCard>
-
-          <UCard class="sncbt-metric-card" aria-label="Reservation summary">
-            <div class="flex items-center gap-4">
-              <div class="flex size-11 items-center justify-center rounded-xl bg-warning/10 text-warning">
-                <UIcon name="i-lucide-calendar-check-2" class="size-5" aria-hidden="true" />
-              </div>
-              <div>
-                <p class="text-2xl font-bold text-highlighted">{{ summary.totalReservations }}</p>
-                <p class="text-sm text-muted">Reservations</p>
-                <p class="mt-1 text-xs text-dimmed">{{ summary.activeReservations }} active requests</p>
-              </div>
-            </div>
-          </UCard>
-
-          <UCard class="sncbt-metric-card" aria-label="Library time-in summary" aria-describedby="time-in-definition">
-            <div class="flex items-center gap-4">
-              <div class="flex size-11 items-center justify-center rounded-xl bg-success/10 text-success">
-                <UIcon name="i-lucide-log-in" class="size-5" aria-hidden="true" />
-              </div>
-              <div>
-                <p class="text-2xl font-bold text-highlighted">{{ summary.totalTimeIns }}</p>
-                <p class="text-sm text-muted">Total time-ins</p>
-                <p class="mt-1 text-xs text-dimmed">Recorded Library entries</p>
-              </div>
-            </div>
-          </UCard>
-
-          <UCard class="sncbt-metric-card" aria-label="Most recent Library time-in">
-            <div class="flex items-center gap-4">
-              <div class="flex size-11 items-center justify-center rounded-xl bg-info/10 text-info">
-                <UIcon name="i-lucide-clock-3" class="size-5" aria-hidden="true" />
-              </div>
-              <div class="min-w-0">
-                <p class="truncate text-sm font-semibold text-highlighted">{{ formatDateTime(summary.lastTimeIn) }}</p>
-                <p class="text-sm text-muted">Last time-in</p>
-                <p class="mt-1 text-xs text-dimmed">Most recent Library entry</p>
-              </div>
-            </div>
-          </UCard>
-          </div>
-          <p id="time-in-definition" class="mt-2 text-xs text-muted">
-            Time-ins count entries, not visit duration.
-          </p>
-        </section>
 
         <UCard class="sncbt-themed-card" aria-labelledby="student-activity-heading">
           <div class="flex flex-col gap-4 border-b border-default/70 pb-5 lg:flex-row lg:items-end lg:justify-between">
@@ -485,14 +471,12 @@ const reportChoices: LibrarianExportChoice[] = [{
                 Borrowings, returns, reservations, fines and time-ins.
               </p>
             </div>
-            <div class="flex flex-wrap gap-2">
-              <UBadge v-for="item in activityMeta" :key="item.label" color="neutral" variant="soft">
-                <UIcon :name="item.icon" class="mr-1 size-3.5" aria-hidden="true" />
-                {{ item.label }}: {{ item.value }}
-              </UBadge>
-            </div>
+            <p class="text-xs text-muted">Last time-in: {{ formatDateTime(summary.lastTimeIn) }}<span v-if="summary.activeBorrowings || summary.activeReservations"> · {{ summary.activeBorrowings }} active loans · {{ summary.activeReservations }} active reservations</span></p>
           </div>
 
+          <p class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted" aria-label="Matching activity totals">
+            <span v-for="item in activityMeta" :key="item.label">{{ item.label }} <span class="font-semibold tabular-nums text-highlighted">{{ item.value }}</span></span>
+          </p>
           <form
             class="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(14rem,1.2fr)_minmax(11rem,.7fr)_minmax(10rem,.6fr)_minmax(10rem,.6fr)_minmax(10rem,.6fr)_auto]"
             aria-label="Filter Student activity"
@@ -593,5 +577,6 @@ const reportChoices: LibrarianExportChoice[] = [{
         </UCard>
       </template>
     </div>
+    <StudentProfileEditDialog v-if="editTarget" :key="editTarget.documentId" :student="editTarget" @close="closeProfileEditor" @saved="onProfileSaved" />
   </UContainer>
 </template>

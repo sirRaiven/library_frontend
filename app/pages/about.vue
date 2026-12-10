@@ -2,11 +2,11 @@
 import LibraryInformationPage from '~/components/shared/LibraryInformationPage.vue';
 
 definePageMeta({ layout: 'default', public: true, title: 'About' });
-useSeoMeta({ title: 'About the Library System', description: 'Learn what the SNCBT Library Management System is used for.' });
+useSeoMeta({ title: 'About the Library System', description: 'Learn what the SNC-LIBIS is used for.' });
 </script>
 
 <template>
-  <LibraryInformationPage title="About the Library System" introduction="The Library Management System is used by St. Nicolas College of Business and Technology to manage library records and provide library services to students and faculty.">
+  <LibraryInformationPage title="About the Library System" introduction="SNC-LIBIS (Library Integrated Services and Information System) is used by St. Nicolas College of Business and Technology to manage library records and provide library services to students and faculty.">
     <section>
       <h2>Library services</h2>
       <ul>

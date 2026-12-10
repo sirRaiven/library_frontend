@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LibraryBrand from "~/components/shared/LibraryBrand.vue";
 import PortalMobileBottomNav from "~/components/shared/PortalMobileBottomNav.vue";
 import PortalRelatedTasks from "~/components/shared/PortalRelatedTasks.vue";
 import { mobileNavigation } from "~/utils/portal-task-navigation";
@@ -567,34 +568,7 @@ onBeforeUnmount(() => {
           :class="collapsed ? 'justify-center gap-0 px-0' : 'gap-3 px-1.5'"
           aria-label="Open library overview"
         >
-          <div
-            class="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-default bg-white p-1 shadow-sm"
-          >
-            <img
-              src="/sncbt-library-logo.png"
-              alt="SNCBT Library logo"
-              width="40"
-              height="40"
-              class="size-full object-contain"
-              decoding="async"
-              draggable="false"
-            />
-          </div>
-
-          <div
-            class="min-w-0 overflow-hidden transition-[max-width,opacity] duration-150 ease-out motion-reduce:transition-none"
-            :class="
-              collapsed
-                ? 'pointer-events-none max-w-0 -translate-x-1 opacity-0'
-                : 'max-w-48 translate-x-0 opacity-100'
-            "
-            :aria-hidden="collapsed"
-          >
-            <p class="truncate text-sm font-bold text-highlighted">
-              SNCBT Library
-            </p>
-            <p class="truncate text-xs text-muted">Management System</p>
-          </div>
+          <LibraryBrand caption="Librarian Portal" :collapsed="collapsed" />
         </NuxtLink>
       </template>
 
@@ -706,7 +680,7 @@ onBeforeUnmount(() => {
             variant="ghost"
             :block="!collapsed"
             :square="collapsed"
-            class="w-full rounded-xl transition-colors duration-150"
+            class="w-full rounded-lg snclibis-account-trigger transition-colors duration-150"
             :aria-label="
               collapsed
                 ? `Open account menu for ${userName}`
@@ -865,10 +839,14 @@ onBeforeUnmount(() => {
               <UButton
                 color="neutral"
                 variant="ghost"
-                square
                 :aria-label="`${userInitials} · Librarian account menu`"
               >
                 <UAvatar :alt="userName" :text="userInitials" size="sm" />
+                <span class="hidden min-w-0 text-left 2xl:block">
+                  <span class="block max-w-36 truncate text-xs font-semibold text-highlighted">{{ userName }}</span>
+                  <span class="block text-xs font-normal text-muted">Librarian</span>
+                </span>
+                <UIcon name="i-lucide-chevron-down" class="hidden size-3.5 text-muted 2xl:block" aria-hidden="true" />
               </UButton>
             </UDropdownMenu>
           </template>

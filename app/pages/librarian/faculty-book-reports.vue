@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppSummaryItem from "~/components/shared/AppSummaryItem.vue";
 import RecordArchiveAction from "~/components/librarian/RecordArchiveAction.vue";
 import {
   localLibraryReport,
@@ -312,38 +313,38 @@ const reportChoices: LibrarianExportChoice[] = [
     </LibrarianPageHeader>
 
     <section
-      class="grid gap-4 sm:grid-cols-2 xl:grid-cols-5"
+      class="snclibis-summary-strip"
       aria-label="Faculty book report summary"
     >
-      <LibrarianMetricCard
+      <AppSummaryItem
         label="All Reports"
         :value="summary.total"
         description="Faculty accountability records"
         icon="i-lucide-clipboard-list"
         tone="primary"
       />
-      <LibrarianMetricCard
+      <AppSummaryItem
         label="Awaiting Review"
         :value="summary.submitted"
         description="Reports waiting for Librarian review"
         icon="i-lucide-clock-3"
         tone="warning"
       />
-      <LibrarianMetricCard
+      <AppSummaryItem
         label="Lost Books"
         :value="summary.lost"
         description="Books reported lost"
         icon="i-lucide-book-x"
         tone="error"
       />
-      <LibrarianMetricCard
+      <AppSummaryItem
         label="Replacement Submitted"
         :value="summary.replacementSubmitted"
         description="Replacement copies awaiting verification"
         icon="i-lucide-package-check"
         tone="info"
       />
-      <LibrarianMetricCard
+      <AppSummaryItem
         label="Resolved"
         :value="summary.resolved"
         description="Completed accountability cases"

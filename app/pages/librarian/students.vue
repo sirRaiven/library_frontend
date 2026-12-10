@@ -7,15 +7,16 @@ import AppResponsiveDataView from "~/components/shared/AppResponsiveDataView.vue
 import AppStatusBadge from "~/components/shared/AppStatusBadge.vue";
 
 import { appLogger } from "~/utils/app-logger";
+import { readStudentDirectoryIntent, withoutStudentEditQuery, findStudentEditTarget } from "~/utils/student-directory-route";
 import type { FormError, FormSubmitEvent, TableColumn } from "@nuxt/ui";
 import type {
   StudentMember,
   StudentRegistrationInput,
-  StudentStatus,
   StudentPortalCredentials,
   StudentPortalPasswordMode,
 } from "~/composables/useLibraryMembers";
 import StudentLibraryCard from "~/components/librarian/StudentLibraryCard.vue";
+import StudentProfileEditDialog from "~/components/librarian/StudentProfileEditDialog.vue";
 import StudentPhotoEditor from "~/components/librarian/StudentPhotoEditor.vue";
 import type { CroppedStudentPhoto } from "~/types/studentPhoto";
 import {
@@ -52,7 +53,7 @@ const students = ref<StudentMember[]>([]);
 const selectedStudents =
   ref<Record<string, StudentMember>>({});
 const selectedStudent = ref<StudentMember | null>(null);
-const search = ref(typeof route.query.studentNo === "string" ? route.query.studentNo : "");
+const search = ref(isStudentDirectoryRoute.value ? readStudentDirectoryIntent(route.query).search : "");
 const statusFilter = ref("All");
 const membershipFilter = ref("All");
 const educationalLevelFilter =
@@ -77,7 +78,20 @@ const registrationSteps = [
   { label: "Library card", icon: "i-lucide-id-card" },
   { label: "Membership & account", icon: "i-lucide-shield-check" },
 ];
-const editOpen = ref(false);
+const editTarget = ref<StudentMember | null>(null);
+const editOpen = computed(() => editTarget.value !== null);
+const editorSaving = ref(false);
+function openEdit(student: StudentMember) {
+  if (!editorSaving.value && !submitting.value) editTarget.value = student;
+}
+function cancelEdit() { if (!editorSaving.value) editTarget.value = null; }
+async function onProfileSaved(student: StudentMember) {
+  editTarget.value = null;
+  if (selectedStudent.value?.documentId === student.documentId) selectedStudent.value = student;
+  const key = studentSelectionKey(student);
+  if (selectedStudents.value[key]) selectedStudents.value = { ...selectedStudents.value, [key]: student };
+  if (isStudentDirectoryRoute.value) await loadStudents();
+}
 type QuickCardStatus = "On Process" | "Printed" | "Released";
 const quickCardStatuses: QuickCardStatus[] = ["On Process", "Printed", "Released"];
 const cardStatusStudent = ref<StudentMember | null>(null);
@@ -104,14 +118,6 @@ const registrationPhoto =
   ref<CroppedStudentPhoto | null>(
     null,
   );
-
-const editPhoto =
-  ref<CroppedStudentPhoto | null>(
-    null,
-  );
-
-const removeExistingPhoto =
-  ref(false);
 
 const pagination = reactive({ page: 1, pageSize, pageCount: 1, total: 0 });
 
@@ -362,32 +368,6 @@ watch(
   },
 );
 
-const editForm = reactive({
-  firstName: "",
-  middleName: "",
-  lastName: "",
-  suffix: "",
-  sex: "",
-  educationalLevelCode: "",
-  programCode: "",
-  yearLevelCode: "",
-  section: "",
-  email: "",
-  contactNo: "",
-  address: "",
-  libraryCardStatus:
-    "On Process" as LibraryCardStatus,
-  libraryCardReleaseDate:
-    "",
-  status: "Active" as StudentStatus,
-});
-
-const editOriginalEducationCodes = ref({
-  educationalLevelCode: "",
-  programCode: "",
-  yearLevelCode: "",
-});
-
 const selectedRegistrationLevel = computed(() =>
   libraryOptions.educationalLevels.value.find(
     (item) => item.value === registrationForm.student.educationalLevelCode,
@@ -402,12 +382,6 @@ const selectedRegistrationYearLevel = computed(() =>
   libraryOptions.yearLevelsForEducationalLevel(
     registrationForm.student.educationalLevelCode, registrationForm.student.programCode,
   ).find((item) => item.value === registrationForm.student.yearLevelCode) ?? null,
-);
-
-const selectedEditLevel = computed(() =>
-  libraryOptions.educationalLevels.value.find(
-    (item) => item.value === editForm.educationalLevelCode,
-  ) ?? null,
 );
 
 const registrationPreviewStudent =
@@ -593,32 +567,11 @@ const registrationProgramItems = computed(() =>
   ),
 );
 
-const editProgramItems = computed(() => {
-  const active = libraryOptions.programsForEducationalLevel(editForm.educationalLevelCode);
-  const preserveHistorical =
-    editForm.educationalLevelCode === editOriginalEducationCodes.value.educationalLevelCode &&
-    editForm.programCode === editOriginalEducationCodes.value.programCode;
-  return preserveHistorical
-    ? libraryOptions.withHistoricalValue(active, editForm.programCode)
-    : active;
-});
-
 const registrationYearItems = computed(() =>
   libraryOptions.yearLevelsForEducationalLevel(
     registrationForm.student.educationalLevelCode, registrationForm.student.programCode,
   ),
 );
-
-const editYearItems = computed(() => {
-  const active = libraryOptions.yearLevelsForEducationalLevel(editForm.educationalLevelCode, editForm.programCode);
-  const preserveHistorical =
-    editForm.educationalLevelCode === editOriginalEducationCodes.value.educationalLevelCode &&
-    editForm.programCode === editOriginalEducationCodes.value.programCode &&
-    editForm.yearLevelCode === editOriginalEducationCodes.value.yearLevelCode;
-  return preserveHistorical
-    ? libraryOptions.withHistoricalValue(active, editForm.yearLevelCode)
-    : active;
-});
 
 const referenceChoicesReady = computed(() =>
   libraryOptions.operationalLoaded.value &&
@@ -632,20 +585,6 @@ function membershipColor(value?: string | null) {
   return "error";
 }
 
-
-const editSectionOptions = computed(() => {
-  const historical = selectedStudent.value?.section;
-  return historical && !validStudentSection(historical)
-    ? [...sectionOptions, { label: `${historical} (existing)`, value: historical }]
-    : sectionOptions;
-});
-
-function updateEditSection(value: unknown) {
-  const historical = selectedStudent.value?.section;
-  editForm.section = value === historical
-    ? String(value ?? "")
-    : sectionFromSelection(value);
-}
 
 function cardStatusColor(
   value: LibraryCardStatus,
@@ -825,6 +764,7 @@ function resetDirectoryFilters() {
 
 let latestStudentRequest = 0;
 async function loadStudents() {
+  if (!isStudentDirectoryRoute.value) return;
   const request = ++latestStudentRequest;
   loading.value = true;
   try {
@@ -839,7 +779,7 @@ async function loadStudents() {
       page: page.value,
       pageSize,
     });
-    if (request !== latestStudentRequest) return;
+    if (request !== latestStudentRequest || !isStudentDirectoryRoute.value) return;
     students.value = response.data;
 
     const refreshedSelection = {
@@ -858,13 +798,6 @@ async function loadStudents() {
       refreshedSelection;
 
     Object.assign(pagination, response.meta.pagination);
-    const editId = typeof route.query.edit === "string" ? route.query.edit : "";
-    const target = editId ? response.data.find(student => student.documentId === editId) : undefined;
-    if (target && !editOpen.value) {
-      openEdit(target);
-      const { edit: _edit, ...query } = route.query;
-      await navigateTo({ path: route.path, query }, { replace: true });
-    }
   } catch (error) {
     if (request !== latestStudentRequest) return;
     toast.add({
@@ -1110,172 +1043,6 @@ function openCard(student: StudentMember) {
   cardOpen.value = true;
 }
 
-function openEdit(student: StudentMember) {
-  selectedStudent.value = student;
-
-  const educationalLevelCode =
-    student.educationalLevel || student.education?.level?.name || student.education?.level?.code || "";
-  const programCode =
-    student.course || student.education?.program?.name || student.education?.program?.code || "";
-  const yearLevelCode =
-    student.yearLevel === null || student.yearLevel === undefined
-      ? (student.education?.yearLevel?.code ?? "")
-      : String(student.yearLevel);
-
-  Object.assign(editForm, {
-    firstName: student.firstName,
-    middleName: student.middleName,
-    lastName: student.lastName,
-    suffix: student.suffix,
-    sex: student.sex ?? "",
-    educationalLevelCode,
-    programCode,
-    yearLevelCode,
-    section: student.section,
-    email: student.email,
-    contactNo: student.contactNo,
-    address: student.address,
-    libraryCardStatus:
-      student.libraryCardStatus,
-    libraryCardReleaseDate:
-      student.libraryCardReleaseDate ??
-      "",
-    status: student.status,
-  });
-
-
-  editOriginalEducationCodes.value = {
-    educationalLevelCode: editForm.educationalLevelCode,
-    programCode: editForm.programCode,
-    yearLevelCode: editForm.yearLevelCode,
-  };
-
-  releasePhotoSelection(
-    editPhoto.value,
-  );
-  editPhoto.value = null;
-  removeExistingPhoto.value =
-    false;
-  editOpen.value = true;
-}
-
-async function saveStudent() {
-  if (!selectedStudent.value) {
-    return;
-  }
-
-  const previous = selectedStudent.value;
-  const changed = new Set(Object.keys(editForm).filter(key => key in previous && String((editForm as Record<string, unknown>)[key] ?? "") !== String((previous as unknown as Record<string, unknown>)[key] ?? "")));
-  const fieldErrors = studentProfileInputErrors({ ...editForm }, "").filter(error => changed.has(error.name));
-  if (fieldErrors.length) {
-    toast.add({ title: "Check student information", description: fieldErrors[0]?.message, color: "warning" });
-    return;
-  }
-  submitting.value = true;
-
-  try {
-    let photoId:
-      number | undefined;
-
-    if (editPhoto.value) {
-      const uploadedPhoto =
-        await members.uploadStudentPhoto(
-          editPhoto.value.file,
-          selectedStudent.value.studentNo,
-        );
-
-      photoId =
-        uploadedPhoto.id;
-    }
-
-    const photoWasRemoved =
-      removeExistingPhoto.value &&
-      !photoId;
-
-    const educationChanged =
-      editForm.educationalLevelCode !== editOriginalEducationCodes.value.educationalLevelCode ||
-      editForm.programCode !== editOriginalEducationCodes.value.programCode ||
-      editForm.yearLevelCode !== editOriginalEducationCodes.value.yearLevelCode;
-
-    if (
-      educationChanged &&
-      (!editForm.educationalLevelCode || !editForm.programCode || !editForm.yearLevelCode)
-    ) {
-      toast.add({
-        title: "Complete the Student education details",
-        description: "Select the educational level, program, and year or grade before saving.",
-        color: "warning",
-        icon: "i-lucide-triangle-alert",
-      });
-      return;
-    }
-
-    const {
-      educationalLevelCode,
-      programCode,
-      yearLevelCode,
-      ...profileFields
-    } = editForm;
-
-    const response =
-      await members.updateStudent(
-        selectedStudent.value.documentId,
-        {
-          ...profileFields,
-          ...(educationChanged
-            ? { educationalLevelCode, programCode, yearLevelCode }
-            : {}),
-          ...(photoId
-            ? {
-                photoId,
-              }
-            : {}),
-          ...(photoWasRemoved
-            ? {
-                removePhoto: true,
-              }
-            : {}),
-        },
-      );
-
-    selectedStudent.value =
-      response.data;
-    editOpen.value = false;
-
-    releasePhotoSelection(
-      editPhoto.value,
-    );
-    editPhoto.value = null;
-    removeExistingPhoto.value =
-      false;
-
-    toast.add({
-      title: "Student updated",
-      description:
-        photoId
-          ? "The Student profile and Library Card photo were updated."
-          : photoWasRemoved
-            ? "The Student profile was updated and the photo was removed."
-            : "The Student profile was saved.",
-      color: "success",
-      icon: "i-lucide-save",
-    });
-
-    await loadStudents();
-  } catch (error) {
-    toast.add({
-      title: "Update failed",
-      description:
-        auth.getErrorMessage(error),
-      color: "error",
-      icon:
-        "i-lucide-circle-alert",
-    });
-  } finally {
-    submitting.value = false;
-  }
-}
-
 async function renew(student: StudentMember) {
   await navigateTo({ path: "/librarian/memberships", query: { barcode: student.barcode } });
 }
@@ -1516,15 +1283,6 @@ async function printAllStudents() {
 }
 
 
-function removeEditPhoto() {
-  releasePhotoSelection(
-    editPhoto.value,
-  );
-  editPhoto.value = null;
-  removeExistingPhoto.value =
-    true;
-}
-
 async function openRegistrationWorkspace() {
   if (registrationLoading.value || submitting.value || registrationOpen.value) return;
   registrationLoading.value = true;
@@ -1591,21 +1349,6 @@ function cancelRegistration() {
   void showRegistrationStep(0);
 }
 
-function cancelEdit() {
-  if (submitting.value) {
-    return;
-  }
-
-  releasePhotoSelection(
-    editPhoto.value,
-  );
-  editPhoto.value = null;
-  removeExistingPhoto.value =
-    false;
-  editOpen.value = false;
-}
-
-
 watch(
   registrationPhoto,
   (
@@ -1623,48 +1366,83 @@ watch(
   },
 );
 
-watch(
-  editPhoto,
-  (
-    value,
-    previous,
-  ) => {
-    if (
-      previous &&
-      previous !== value
-    ) {
-      releasePhotoSelection(
-        previous,
-      );
-    }
-
-    if (value) {
-      removeExistingPhoto.value =
-        false;
-    }
-  },
-);
-
 let timer: ReturnType<typeof setTimeout> | undefined;
-watch(() => route.query.studentNo, value => { if (typeof value === "string") search.value = value; });
+let directoryReady = false;
+let directoryDisposed = false;
+let syncingDirectoryRoute = false;
+let editRouteVersion = 0;
+const directoryRoute = computed(() => ({
+  active: isStudentDirectoryRoute.value,
+  ...readStudentDirectoryIntent(route.query),
+}));
+
+async function syncDirectoryRoute(
+  current: typeof directoryRoute.value,
+  previous?: typeof directoryRoute.value,
+) {
+  const version = ++editRouteVersion;
+  clearTimeout(timer);
+  if (!current.active) {
+    ++latestStudentRequest;
+    editTarget.value = null;
+    editorSaving.value = false;
+    return;
+  }
+  // Consuming the one-shot edit parameters must not reset the directory again.
+  if (previous?.active && previous.editRequested && !current.editRequested && !current.search) return;
+
+  syncingDirectoryRoute = true;
+  try {
+    if (current.editRequested) resetDirectoryFilters();
+    else if (current.search || !previous?.active || previous.search) search.value = current.search;
+    page.value = 1;
+  } finally {
+    syncingDirectoryRoute = false;
+  }
+  void loadStudents();
+  if (!current.editRequested) return;
+
+  try {
+    if (!current.edit || editOpen.value || submitting.value) {
+      if (!current.edit) throw new Error("The edit link does not identify a student.");
+      return;
+    }
+    const target = await findStudentEditTarget(current.edit, input => members.listStudents(input),
+      () => version === editRouteVersion && isStudentDirectoryRoute.value);
+    if (version !== editRouteVersion || !isStudentDirectoryRoute.value) return;
+    if (!target) throw new Error("This student is not available in the directory.");
+    if (!editOpen.value && !submitting.value) openEdit(target);
+  } catch (error) {
+    if (version !== editRouteVersion || !isStudentDirectoryRoute.value) return;
+    toast.add({ title: "Unable to open student editor", description: auth.getErrorMessage(error), color: "error" });
+  } finally {
+    // Both the edit target and its search hint are temporary; normal search links remain supported.
+    if (version === editRouteVersion && isStudentDirectoryRoute.value && readStudentDirectoryIntent(route.query).editRequested) {
+      await navigateTo({ path: route.path, query: withoutStudentEditQuery(route.query) }, { replace: true });
+    }
+  }
+}
+
+watch(directoryRoute, (current, previous) => {
+  if (directoryReady) void syncDirectoryRoute(current, previous).catch(error => appLogger.warn("Unable to synchronize the student directory route.", error));
+});
 watch(search, () => {
   clearTimeout(timer);
+  if (syncingDirectoryRoute || !directoryReady || !isStudentDirectoryRoute.value) return;
   timer = setTimeout(() => {
-    page.value = 1;
-    void loadStudents();
+    if (page.value === 1) void loadStudents();
+    else page.value = 1;
   }, 350);
-});
+}, { flush: "sync" });
 watch(
-  [
-    statusFilter,
-    membershipFilter,
-    educationalLevelFilter,
-    cardStatusFilter,
-  ],
+  [statusFilter, membershipFilter, educationalLevelFilter, cardStatusFilter],
   () => {
-    page.value = 1;
-    void loadStudents();
+    if (syncingDirectoryRoute || !directoryReady || !isStudentDirectoryRoute.value) return;
+    clearTimeout(timer);
+    if (page.value === 1) void loadStudents();
+    else page.value = 1;
   },
+  { flush: "sync" },
 );
 
 function syncRegistrationEducationSelection() {
@@ -1695,36 +1473,6 @@ watch(
 );
 
 watch(
-  () => editForm.educationalLevelCode,
-  (levelCode) => {
-    if (!libraryOptions.operationalLoaded.value) return;
-    const programs = libraryOptions.programsForEducationalLevel(levelCode);
-    const currentIsHistorical = Boolean(editForm.programCode) &&
-      levelCode === editOriginalEducationCodes.value.educationalLevelCode &&
-      editForm.programCode === editOriginalEducationCodes.value.programCode;
-    if (!currentIsHistorical && !programs.some((item) => item.value === editForm.programCode)) {
-      editForm.programCode = "";
-      editForm.yearLevelCode = "";
-    }
-  },
-);
-
-watch(
-  () => editForm.programCode,
-  () => {
-    if (!libraryOptions.operationalLoaded.value) return;
-    const years = libraryOptions.yearLevelsForEducationalLevel(editForm.educationalLevelCode, editForm.programCode);
-    const currentIsHistorical = Boolean(editForm.yearLevelCode) &&
-      editForm.educationalLevelCode === editOriginalEducationCodes.value.educationalLevelCode &&
-      editForm.programCode === editOriginalEducationCodes.value.programCode &&
-      editForm.yearLevelCode === editOriginalEducationCodes.value.yearLevelCode;
-    if (!currentIsHistorical && !years.some((item) => item.value === editForm.yearLevelCode)) {
-      editForm.yearLevelCode = "";
-    }
-  },
-);
-
-watch(
   () =>
     registrationForm.student
       .libraryCardStatus,
@@ -1741,21 +1489,9 @@ watch(
   },
 );
 
-watch(
-  () =>
-    editForm.libraryCardStatus,
-  (status) => {
-    if (
-      status === "Released" &&
-      !editForm
-        .libraryCardReleaseDate
-    ) {
-      editForm.libraryCardReleaseDate =
-        today;
-    }
-  },
-);
-watch(page, () => void loadStudents());
+watch(page, () => {
+  if (!syncingDirectoryRoute && directoryReady && isStudentDirectoryRoute.value) void loadStudents();
+}, { flush: "sync" });
 onMounted(async () => {
   try {
     await termManager.load(true);
@@ -1771,17 +1507,19 @@ onMounted(async () => {
     appLogger.warn("Student registration choices could not be loaded.", error);
   }
 
-  await loadStudents();
+  if (directoryDisposed) return;
+  directoryReady = true;
+  await syncDirectoryRoute(directoryRoute.value).catch(error => appLogger.warn("Unable to initialize the student directory.", error));
 });
 
 onBeforeUnmount(() => {
+  directoryDisposed = true;
+  directoryReady = false;
+  editRouteVersion++;
   latestStudentRequest++;
   clearTimeout(timer);
   releasePhotoSelection(
     registrationPhoto.value,
-  );
-  releasePhotoSelection(
-    editPhoto.value,
   );
 });
 </script>
@@ -2764,164 +2502,6 @@ onBeforeUnmount(() => {
       </template>
     </UModal>
 
-    <UModal v-model:open="editOpen" :ui="{ content: 'sm:max-w-2xl max-h-[90dvh] overflow-y-auto' }">
-      <template #content>
-        <div class="bg-default p-6 sm:p-8">
-          <h2 class="text-xl font-bold text-highlighted">Edit Student Profile</h2>
-          <p class="mt-1 text-sm text-muted">Student number, card number, and barcode remain unchanged.</p>
-          <div class="mt-6 space-y-5">
-            <StudentPhotoEditor
-              v-model="editPhoto"
-              :existing-url="
-                removeExistingPhoto
-                  ? null
-                  : selectedStudent?.photoUrl
-              "
-              allow-remove
-              :disabled="submitting"
-              title="Library Card Photo"
-              description="Change the Student photo, adjust the 1:1 crop, or remove the current image."
-              @remove="removeEditPhoto"
-            />
-
-            <UAlert
-              v-if="removeExistingPhoto"
-              color="warning"
-              variant="soft"
-              icon="i-lucide-image-off"
-              title="Photo will be removed"
-              description="Save the Student profile to remove the current Library Card photo. Choosing a new cropped photo will replace it instead."
-            />
-
-            <div class="grid gap-4 md:grid-cols-2">
-              <UFormField label="First Name"><StudentRestrictedInput kind="name" v-model="editForm.firstName" class="w-full" /></UFormField>
-            <UFormField label="Middle Name"><StudentRestrictedInput kind="name" v-model="editForm.middleName" class="w-full" /></UFormField>
-            <UFormField label="Last Name"><StudentRestrictedInput kind="name" v-model="editForm.lastName" class="w-full" /></UFormField>
-            <UFormField label="Suffix"><StudentRestrictedInput kind="suffix" v-model="editForm.suffix" class="w-full" /></UFormField>
-            <UFormField
-              label="Educational Level"
-            >
-              <USelect
-                v-model="editForm.educationalLevelCode"
-                :items="registrationEducationalLevelItems"
-                value-key="value"
-                :disabled="!referenceChoicesReady"
-                class="w-full"
-              />
-            </UFormField>
-
-            <UFormField
-              label="Program"
-            >
-              <USelectMenu
-                v-model="editForm.programCode"
-                :items="
-                  editProgramItems
-                "
-                value-key="value"
-                label-key="label"
-                  placeholder="Search programs"
-                :disabled="!referenceChoicesReady || !editForm.educationalLevelCode"
-                class="w-full"
-              />
-            </UFormField>
-
-            <UFormField
-              :label="
-                selectedEditLevel?.label ===
-                'Senior High School'
-                  ? 'Grade Level'
-                  : 'Year Level'
-              "
-            >
-              <USelect
-                v-model="editForm.yearLevelCode"
-                :items="
-                  editYearItems
-                "
-                value-key="value"
-                :disabled="!referenceChoicesReady || !editForm.programCode"
-                class="w-full"
-              />
-            </UFormField>
-
-            <UFormField label="Section">
-              <USelect :model-value="editForm.section || '__unassigned__'" :items="editSectionOptions" value-key="value" @update:model-value="updateEditSection" class="w-full" />
-            </UFormField>
-
-            <UFormField label="Email">
-              <StudentRestrictedInput kind="email"
-                v-model="editForm.email"
-                type="email"
-                class="w-full"
-              />
-            </UFormField>
-
-            <UFormField label="Contact Number">
-              <StudentRestrictedInput kind="contactNo"
-                v-model="editForm.contactNo"
-                class="w-full"
-              />
-            </UFormField>
-
-            <UFormField
-              label="Address"
-              class="md:col-span-2"
-            >
-              <StudentRestrictedInput kind="address" multiline
-                v-model="editForm.address"
-                :rows="2"
-                class="w-full"
-              />
-            </UFormField>
-
-            <UFormField
-              label="Library Card Status"
-            >
-              <USelect
-                v-model="
-                  editForm.libraryCardStatus
-                "
-                :items="
-                  LIBRARY_CARD_STATUSES
-                "
-                class="w-full"
-              />
-            </UFormField>
-
-            <UFormField
-              label="Date of Release"
-              :hint="
-                editForm.libraryCardStatus ===
-                'Released'
-                  ? 'Defaults to today when blank'
-                  : 'Optional'
-              "
-            >
-              <UInput
-                v-model="
-                  editForm.libraryCardReleaseDate
-                "
-                type="date"
-                class="w-full"
-              />
-            </UFormField>
-
-            <UFormField label="Status">
-              <USelect
-                v-model="editForm.status"
-                :items="statusItems.slice(1)"
-                class="w-full"
-              />
-            </UFormField>
-            </div>
-          </div>
-          <div class="mt-6 flex justify-end gap-3">
-            <UButton label="Cancel" color="neutral" variant="outline" :disabled="submitting" @click="cancelEdit" />
-            <UButton label="Save Changes" icon="i-lucide-save" color="primary" :loading="submitting" @click="saveStudent" />
-          </div>
-        </div>
-      </template>
-    </UModal>
+    <StudentProfileEditDialog v-if="editTarget" :key="editTarget.documentId" :student="editTarget" @update:busy="editorSaving = $event" @close="cancelEdit" @saved="onProfileSaved" />
   </UContainer>
 </template>

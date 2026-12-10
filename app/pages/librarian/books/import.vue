@@ -453,30 +453,11 @@ const reportChoices = computed<LibrarianExportChoice[]>(() => processedRows.valu
           </div>
 
           <div class="space-y-3">
-            <div class="rounded-xl border border-default p-4">
-              <p class="text-sm text-muted">Valid book rows</p>
-              <p class="mt-1 text-3xl font-bold text-highlighted">
-                {{ parsedRows.length }}
-              </p>
-            </div>
-
-            <div class="rounded-xl border border-default p-4">
-              <p class="text-sm text-muted">Copies to create</p>
-              <p class="mt-1 text-3xl font-bold text-success">
-                {{ requestedCopies }}
-              </p>
-            </div>
-
-            <div class="rounded-xl border border-default p-4">
-              <p class="text-sm text-muted">Rows requiring correction</p>
-              <p
-                class="mt-1 text-3xl font-bold"
-                :class="parsingIssues.length ? 'text-warning' : 'text-success'"
-              >
-                {{ parsingIssues.length }}
-              </p>
-            </div>
-
+<dl class="snclibis-summary-strip" aria-label="Import preview">
+  <div class="snclibis-summary-item"><dt>Valid book rows</dt><dd>{{ parsedRows.length }}</dd></div>
+  <div class="snclibis-summary-item"><dt>Copies to create</dt><dd class="text-success">{{ requestedCopies }}</dd></div>
+  <div class="snclibis-summary-item"><dt>Rows requiring correction</dt><dd class="text-warning">{{ parsingIssues.length }}</dd></div>
+</dl>
             <UButton
               label="Import & Generate Barcodes"
               icon="i-lucide-database-zap"
@@ -683,33 +664,12 @@ const reportChoices = computed<LibrarianExportChoice[]>(() => processedRows.valu
           </div>
         </template>
 
-        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div class="rounded-xl border border-default p-4">
-            <p class="text-sm text-muted">Imported copies</p>
-            <p class="mt-1 text-3xl font-bold text-success">
-              {{ importedCopies.length }}
-            </p>
-          </div>
-          <div class="rounded-xl border border-default p-4">
-            <p class="text-sm text-muted">New book titles</p>
-            <p class="mt-1 text-3xl font-bold text-highlighted">
-              {{ createdBooks }}
-            </p>
-          </div>
-          <div class="rounded-xl border border-default p-4">
-            <p class="text-sm text-muted">Duplicate accessions skipped</p>
-            <p class="mt-1 text-3xl font-bold text-warning">
-              {{ importSkipped.length }}
-            </p>
-          </div>
-          <div class="rounded-xl border border-default p-4">
-            <p class="text-sm text-muted">Other issues</p>
-            <p class="mt-1 text-3xl font-bold text-error">
-              {{ importErrors.length }}
-            </p>
-          </div>
-        </div>
-
+<dl class="snclibis-summary-strip" aria-label="Import results">
+  <div class="snclibis-summary-item"><dt>Imported copies</dt><dd class="text-success">{{ importedCopies.length }}</dd></div>
+  <div class="snclibis-summary-item"><dt>New book titles</dt><dd>{{ createdBooks }}</dd></div>
+  <div class="snclibis-summary-item"><dt>Duplicate accessions skipped</dt><dd class="text-warning">{{ importSkipped.length }}</dd></div>
+  <div class="snclibis-summary-item"><dt>Other issues</dt><dd class="text-error">{{ importErrors.length }}</dd></div>
+</dl>
         <div class="sncbt-specialist-table-region mt-5 max-h-96 overflow-auto rounded-xl border border-default">
           <table class="w-full min-w-[760px] text-left text-sm">
             <thead class="sticky top-0 bg-default">

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppSummaryItem from "~/components/shared/AppSummaryItem.vue";
 import type {
   PortalHistoryCategory,
   PortalHistorySort,
@@ -220,9 +221,9 @@ onMounted(load);
       </template>
     </StudentPageHeader>
 
-    <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">
-      <StudentMetricCard
-        v-for="metric in metrics"
+    <div class="snclibis-summary-strip">
+      <AppSummaryItem
+        v-for="metric in metrics.filter(item => item.label !== 'All Records')"
         :key="metric.label"
         :label="metric.label"
         :value="metric.value"

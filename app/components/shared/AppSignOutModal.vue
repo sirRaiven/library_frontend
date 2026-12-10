@@ -15,7 +15,7 @@ const props = withDefaults(
   }>(),
   {
     loading: false,
-    title: "Sign out of SNCBT Library?",
+    title: "Sign out of SNC-LIBIS?",
     accountName: "",
     accountDetail: "",
     confirmLabel: "Sign Out",
@@ -77,19 +77,11 @@ function confirmSignOut() {
         aria-labelledby="sncbt-signout-title"
         aria-describedby="sncbt-signout-description"
       >
-        <div
-          class="sncbt-signout-modal__orb sncbt-signout-modal__orb--large"
-          aria-hidden="true"
-        />
-        <div
-          class="sncbt-signout-modal__orb sncbt-signout-modal__orb--small"
-          aria-hidden="true"
-        />
 
         <div class="relative z-10 p-5 sm:p-7">
           <div class="flex items-start gap-4">
             <div
-              class="flex size-12 shrink-0 items-center justify-center rounded-2xl border border-error/15 bg-error/10 text-error shadow-sm"
+              class="flex size-12 shrink-0 items-center justify-center rounded-lg bg-error/10 text-error"
               aria-hidden="true"
             >
               <UIcon
@@ -99,14 +91,9 @@ function confirmSignOut() {
             </div>
 
             <div class="min-w-0 flex-1">
-              <p
-                class="text-[11px] font-bold uppercase tracking-[0.18em] text-primary"
-              >
-                Session security
-              </p>
               <h2
                 id="sncbt-signout-title"
-                class="mt-1.5 text-xl font-semibold tracking-tight text-highlighted sm:text-2xl"
+                class="text-xl font-semibold tracking-tight text-highlighted sm:text-2xl"
               >
                 {{ title }}
               </h2>
@@ -133,7 +120,7 @@ function confirmSignOut() {
 
           <div
             v-if="accountName"
-            class="mt-5 flex min-w-0 items-center gap-3 rounded-xl border border-default/80 bg-elevated/70 p-3.5 shadow-sm"
+            class="mt-5 flex min-w-0 items-center gap-3 rounded-lg border border-default bg-elevated/35 p-3.5"
           >
             <UAvatar
               :alt="accountName"
@@ -153,20 +140,10 @@ function confirmSignOut() {
                 {{ accountDetail }}
               </p>
             </div>
-
-            <div
-              class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"
-              aria-hidden="true"
-            >
-              <UIcon
-                name="i-lucide-shield-check"
-                class="size-4.5"
-              />
-            </div>
           </div>
 
           <div
-            class="mt-4 flex items-start gap-2.5 rounded-xl border border-primary/15 bg-primary/5 px-3.5 py-3 text-sm text-muted"
+            class="mt-4 flex items-start gap-2.5 px-0 py-2 text-sm text-muted"
           >
             <UIcon
               name="i-lucide-info"
@@ -208,47 +185,5 @@ function confirmSignOut() {
 </template>
 
 <style scoped>
-.sncbt-signout-modal__surface {
-  background:
-    radial-gradient(
-      circle at 102% 108%,
-      color-mix(in srgb, var(--ui-primary) 11%, transparent) 0 7.5rem,
-      transparent 7.6rem
-    ),
-    radial-gradient(
-      circle at -8% -12%,
-      color-mix(in srgb, var(--ui-primary) 7%, transparent) 0 5.25rem,
-      transparent 5.35rem
-    ),
-    linear-gradient(
-      145deg,
-      var(--sncbt-theme-surface-start),
-      var(--sncbt-theme-surface-end)
-    );
-}
-
-.sncbt-signout-modal__orb {
-  position: absolute;
-  z-index: 0;
-  border-radius: 999px;
-  pointer-events: none;
-  border: 1px solid var(--sncbt-theme-orb-border);
-  background: var(--sncbt-theme-orb);
-}
-
-.sncbt-signout-modal__orb--large {
-  width: 9rem;
-  height: 9rem;
-  right: -5.25rem;
-  bottom: -5rem;
-}
-
-.sncbt-signout-modal__orb--small {
-  width: 4rem;
-  height: 4rem;
-  left: -2.2rem;
-  top: 4.75rem;
-  opacity: 0.62;
-}
-
+.sncbt-signout-modal__surface { background: var(--ui-bg); }
 </style>

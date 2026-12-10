@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppSummaryItem from "~/components/shared/AppSummaryItem.vue";
 import type {
   AdminManagedProfileType,
   AdminRoleSummary,
@@ -390,22 +391,22 @@ watch(monitoringChildActive, (isChild) => {
         :description="record.profileGovernance.issues.join(' ')"
       />
 
-      <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <AdminMetricCard
+      <div class="snclibis-summary-strip">
+        <AppSummaryItem
           label="Account Status"
           :value="accountStatus(record)"
           :description="record.blocked ? 'Sign-in is currently disabled.' : 'Current application access state.'"
           :icon="record.blocked ? 'i-lucide-user-round-x' : 'i-lucide-user-round-check'"
           :tone="record.blocked ? 'error' : record.confirmed ? 'success' : 'warning'"
         />
-        <AdminMetricCard
+        <AppSummaryItem
           label="Assigned Role"
           :value="record.role?.name || 'No role'"
           description="Controls what this account can access and manage in the Library System."
           icon="i-lucide-shield-check"
           tone="primary"
         />
-        <AdminMetricCard
+        <AppSummaryItem
           :label="facultyDetailsOptional ? 'Faculty Library Details' : 'Profile Connection'"
           :value="record.profileGovernance.status"
           :description="facultyDetailsOptional
@@ -416,7 +417,7 @@ watch(monitoringChildActive, (isChild) => {
           icon="i-lucide-link-2"
           :tone="record.profileGovernance.status === 'Linked' || record.profileGovernance.status === 'Not Required' ? 'success' : record.profileGovernance.status === 'Mismatch' ? 'error' : 'warning'"
         />
-        <AdminMetricCard
+        <AppSummaryItem
           label="Account Created"
           :value="formatDate(record.createdAt).split(',')[0] ?? 'No record'"
           :description="`${record.provider || 'local'} authentication provider`"

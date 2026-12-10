@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppSummaryItem from "~/components/shared/AppSummaryItem.vue";
 import AppRecordCard from "~/components/shared/AppRecordCard.vue";
 import AppResponsiveDataView from "~/components/shared/AppResponsiveDataView.vue";
 import AppStatusBadge from "~/components/shared/AppStatusBadge.vue";
@@ -199,8 +200,8 @@ onMounted(refresh);
       description="Sign-in Sessions show active account access. Portal Sessions show recent portal activity."
     />
 
-    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <AdminMetricCard
+    <div class="snclibis-summary-strip">
+      <AppSummaryItem
         label="Authentication Sessions"
         :value="summary?.activeAuthenticationSessions ?? 0"
         description="Current sign-in sessions."
@@ -208,7 +209,7 @@ onMounted(refresh);
         tone="success"
         :loading="!summary"
       />
-      <AdminMetricCard
+      <AppSummaryItem
         label="Portal Sessions"
         :value="summary?.activeTrackedSessions ?? 0"
         description="Active privacy-safe portal monitoring sessions."
@@ -216,7 +217,7 @@ onMounted(refresh);
         tone="primary"
         :loading="!summary"
       />
-      <AdminMetricCard
+      <AppSummaryItem
         label="Known Devices"
         :value="summary?.knownDevices ?? 0"
         description="Recognized devices belonging to this account."
@@ -225,7 +226,7 @@ onMounted(refresh);
         :loading="!summary"
         :to="`/admin/users/${userId}/devices`"
       />
-      <AdminMetricCard
+      <AppSummaryItem
         label="Blocked Devices"
         :value="summary?.blockedDevices ?? 0"
         description="Devices denied from protected portal access."

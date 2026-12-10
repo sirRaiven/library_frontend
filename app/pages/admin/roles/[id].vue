@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppSummaryItem from "~/components/shared/AppSummaryItem.vue";
 import type { AdminRoleDetail } from "~/composables/useAdminRoles";
 
 definePageMeta({
@@ -84,10 +85,10 @@ onMounted(load);
     </div>
 
     <template v-else-if="role">
-      <div class="grid gap-4 sm:grid-cols-3">
-        <AdminMetricCard label="Assigned Users" :value="role.userCount" description="Accounts currently using this role" icon="i-lucide-users" tone="primary" />
-        <AdminMetricCard label="Granted Actions" :value="role.permissions.length" description="Permissions enabled for this role" icon="i-lucide-key-round" tone="success" />
-        <AdminMetricCard label="Role Protection" :value="role.protected ? 'Protected' : 'Standard'" description="Protected roles require extra care when assigning access" icon="i-lucide-shield" :tone="role.protected ? 'warning' : 'neutral'" />
+      <div class="snclibis-summary-strip">
+        <AppSummaryItem label="Assigned Users" :value="role.userCount" description="Accounts currently using this role" icon="i-lucide-users" tone="primary" />
+        <AppSummaryItem label="Granted Actions" :value="role.permissions.length" description="Permissions enabled for this role" icon="i-lucide-key-round" tone="success" />
+        <AppSummaryItem label="Role Protection" :value="role.protected ? 'Protected' : 'Standard'" description="Protected roles require extra care when assigning access" icon="i-lucide-shield" :tone="role.protected ? 'warning' : 'neutral'" />
       </div>
 
       <UCard :ui="{ body: 'p-0 sm:p-0' }">

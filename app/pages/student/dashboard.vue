@@ -298,25 +298,25 @@ onMounted(refresh);
 
 <template>
   <div class="sncbt-page-shell sncbt-member-page space-y-5 sm:space-y-6">
-    <UCard class="sncbt-member-dashboard-hero" :ui="{ body: 'p-5 sm:p-7 lg:p-8' }">
-      <div class="relative z-[1] grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.42fr)] lg:items-center">
-        <div class="min-w-0">
-          <div class="flex flex-wrap items-center gap-2">
-            <UBadge label="Student Portal" color="primary" variant="soft" icon="i-lucide-graduation-cap" />
+    <section class="snclibis-member-overview">
+      <div class="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(20rem,0.65fr)]">
+        <div class="snclibis-dashboard-intro snclibis-member-intro min-w-0 rounded-xl p-4 sm:p-6">
+          <div class="snclibis-intro-eyebrow flex flex-wrap items-center gap-2">
+            <span class="font-medium">Student Portal</span>
             <span v-if="dashboard.data.value.generatedAt" class="text-xs text-muted">
               Updated {{ formatDateTime(dashboard.data.value.generatedAt) }}
             </span>
           </div>
 
-          <h1 class="mt-4 text-2xl font-bold tracking-tight text-highlighted sm:text-3xl lg:text-4xl">
+          <h1 class="mt-2 text-2xl font-semibold tracking-tight text-highlighted sm:text-[1.75rem]">
             Your Library overview
           </h1>
           <p class="mt-2 max-w-2xl text-sm leading-6 text-muted sm:text-base">
             Find books, check due dates and see your reservations.
           </p>
 
-          <div class="mt-5 flex flex-wrap gap-2">
-            <UButton to="/student/books" label="Find books" icon="i-lucide-search" color="primary" />
+          <div class="snclibis-dashboard-intro__actions mt-5 flex flex-wrap gap-2">
+            <UButton to="/student/books" label="Find books" icon="i-lucide-search" color="primary" class="snclibis-intro-primary" />
             <UButton to="/student/borrowings" label="My Borrowed Books" icon="i-lucide-book-open-check" color="neutral" variant="outline" class="inline-flex" />
             <UButton
               label="Refresh"
@@ -329,7 +329,7 @@ onMounted(refresh);
           </div>
         </div>
 
-        <div class="rounded-2xl border border-primary/15 bg-default/75 p-4 shadow-sm sm:p-5">
+        <div class="rounded-lg border border-default bg-default p-4">
           <div class="flex items-center gap-4">
             <USkeleton
               v-if="dashboard.loading.value && !dashboard.student.value"
@@ -341,7 +341,7 @@ onMounted(refresh);
               :alt="dashboard.student.value?.fullName || 'Student'"
               :text="dashboard.student.value?.fullName?.split(/\s+/).slice(0, 2).map(part => part[0]).join('') || 'S'"
               size="2xl"
-              class="size-16 shrink-0 rounded-2xl ring-4 ring-primary/10"
+              class="size-16 shrink-0 rounded-lg"
             />
 
             <div class="min-w-0 flex-1">
@@ -365,11 +365,11 @@ onMounted(refresh);
           </div>
 
           <div class="mt-4 grid grid-cols-2 gap-2">
-            <div class="rounded-xl border border-default/80 bg-elevated/35 px-3 py-2.5">
+            <div class="rounded-md border border-default bg-elevated/35 px-3 py-2.5">
               <p class="text-[11px] font-semibold uppercase tracking-wide text-muted">Membership</p>
               <div class="mt-1.5"><StudentStatusBadge :status="dashboard.membership.value.status" /></div>
             </div>
-            <div class="rounded-xl border border-default/80 bg-elevated/35 px-3 py-2.5">
+            <div class="rounded-md border border-default bg-elevated/35 px-3 py-2.5">
               <p class="text-[11px] font-semibold uppercase tracking-wide text-muted">Library Card</p>
               <div class="mt-1.5"><StudentStatusBadge :status="dashboard.student.value?.libraryCardStatus || 'Checking'" /></div>
             </div>
@@ -387,7 +387,7 @@ onMounted(refresh);
           />
         </div>
       </div>
-    </UCard>
+    </section>
 
     <div
       v-if="dashboard.error.value"

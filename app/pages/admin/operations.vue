@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppSummaryItem from "~/components/shared/AppSummaryItem.vue";
 definePageMeta({
   layout: "admin",
   middleware: ["admin"],
@@ -197,8 +198,8 @@ onMounted(refresh);
       :description="operations.error.value"
     />
 
-    <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <AdminMetricCard
+    <section class="snclibis-summary-strip">
+      <AppSummaryItem
         v-for="item in primaryMetrics"
         :key="item.label"
         v-bind="item"
@@ -221,21 +222,9 @@ onMounted(refresh);
         </div>
       </template>
 
-      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div
-          v-for="item in attentionItems"
-          :key="item.label"
-          class="rounded-xl border border-default bg-elevated/30 p-4"
-        >
-          <div class="flex items-center justify-between gap-3">
-            <div class="flex size-9 items-center justify-center rounded-lg bg-warning/10 text-warning">
-              <UIcon :name="item.icon" class="size-4" />
-            </div>
-            <span class="text-2xl font-bold text-highlighted">{{ item.value }}</span>
-          </div>
-          <p class="mt-3 text-sm font-medium text-default">{{ item.label }}</p>
-        </div>
-      </div>
+      <dl class="snclibis-summary-strip" aria-label="Items requiring attention">
+        <div v-for="item in attentionItems" :key="item.label" class="snclibis-summary-item"><dt>{{ item.label }}</dt><dd>{{ item.value }}</dd></div>
+      </dl>
     </UCard>
 
     <div class="grid gap-6 xl:grid-cols-2">
@@ -268,21 +257,21 @@ onMounted(refresh);
         </template>
 
         <div class="grid gap-3 sm:grid-cols-2">
-          <div class="rounded-xl bg-elevated/40 p-4">
+          <div class="snclibis-summary-item">
             <p class="text-xs text-muted">Checkouts Today</p>
-            <p class="mt-1 text-2xl font-bold text-highlighted">{{ data.circulation.checkoutsToday }}</p>
+            <p class="snclibis-summary-value text-highlighted">{{ data.circulation.checkoutsToday }}</p>
           </div>
-          <div class="rounded-xl bg-elevated/40 p-4">
+          <div class="snclibis-summary-item">
             <p class="text-xs text-muted">Returns Today</p>
-            <p class="mt-1 text-2xl font-bold text-highlighted">{{ data.circulation.returnsToday }}</p>
+            <p class="snclibis-summary-value text-highlighted">{{ data.circulation.returnsToday }}</p>
           </div>
-          <div class="rounded-xl bg-elevated/40 p-4">
+          <div class="snclibis-summary-item">
             <p class="text-xs text-muted">Approved Reservations</p>
-            <p class="mt-1 text-2xl font-bold text-highlighted">{{ data.reservations.approved }}</p>
+            <p class="snclibis-summary-value text-highlighted">{{ data.reservations.approved }}</p>
           </div>
-          <div class="rounded-xl bg-elevated/40 p-4">
+          <div class="snclibis-summary-item">
             <p class="text-xs text-muted">Ready for Pickup</p>
-            <p class="mt-1 text-2xl font-bold text-highlighted">{{ data.reservations.readyForPickup }}</p>
+            <p class="snclibis-summary-value text-highlighted">{{ data.reservations.readyForPickup }}</p>
           </div>
         </div>
       </UCard>
@@ -316,14 +305,14 @@ onMounted(refresh);
         </template>
 
         <div class="grid gap-3 sm:grid-cols-2">
-          <div class="rounded-xl bg-elevated/40 p-4">
+          <div class="snclibis-summary-item">
             <p class="text-xs text-muted">Unpaid Fines</p>
-            <p class="mt-1 text-2xl font-bold text-highlighted">{{ data.fines.unpaid }}</p>
+            <p class="snclibis-summary-value text-highlighted">{{ data.fines.unpaid }}</p>
             <p class="mt-1 text-xs text-warning">{{ formatMoney(data.fines.outstandingAmount) }} outstanding</p>
           </div>
-          <div class="rounded-xl bg-elevated/40 p-4">
+          <div class="snclibis-summary-item">
             <p class="text-xs text-muted">Recorded Paid Amount</p>
-            <p class="mt-1 text-2xl font-bold text-highlighted">{{ formatMoney(data.fines.recordedPaidAmount) }}</p>
+            <p class="snclibis-summary-value text-highlighted">{{ formatMoney(data.fines.recordedPaidAmount) }}</p>
             <p class="mt-1 text-xs text-muted">{{ data.fines.paid }} paid · {{ data.fines.waived }} waived</p>
           </div>
         </div>
@@ -358,17 +347,17 @@ onMounted(refresh);
         </template>
 
         <div class="grid gap-3 sm:grid-cols-3">
-          <div class="rounded-xl bg-elevated/40 p-4">
+          <div class="snclibis-summary-item">
             <p class="text-xs text-muted">All Visits</p>
-            <p class="mt-1 text-2xl font-bold text-highlighted">{{ data.attendance.today }}</p>
+            <p class="snclibis-summary-value text-highlighted">{{ data.attendance.today }}</p>
           </div>
-          <div class="rounded-xl bg-elevated/40 p-4">
+          <div class="snclibis-summary-item">
             <p class="text-xs text-muted">Students</p>
-            <p class="mt-1 text-2xl font-bold text-highlighted">{{ data.attendance.studentsToday }}</p>
+            <p class="snclibis-summary-value text-highlighted">{{ data.attendance.studentsToday }}</p>
           </div>
-          <div class="rounded-xl bg-elevated/40 p-4">
+          <div class="snclibis-summary-item">
             <p class="text-xs text-muted">Faculty</p>
-            <p class="mt-1 text-2xl font-bold text-highlighted">{{ data.attendance.facultyToday }}</p>
+            <p class="snclibis-summary-value text-highlighted">{{ data.attendance.facultyToday }}</p>
           </div>
         </div>
       </UCard>

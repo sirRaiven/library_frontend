@@ -421,10 +421,10 @@ function editBookRoute(book: CatalogBook) {
 }
 
 const bookCoverThemes = [
-  "bg-gradient-to-br from-emerald-100 via-teal-50 to-sky-100 text-emerald-700 ring-emerald-200/70 dark:from-emerald-950/85 dark:via-teal-950/60 dark:to-sky-950/45 dark:text-emerald-300 dark:ring-emerald-800/60",
-  "bg-gradient-to-br from-indigo-100 via-violet-50 to-fuchsia-100 text-indigo-700 ring-indigo-200/70 dark:from-indigo-950/85 dark:via-violet-950/60 dark:to-fuchsia-950/45 dark:text-indigo-300 dark:ring-indigo-800/60",
-  "bg-gradient-to-br from-amber-100 via-orange-50 to-rose-100 text-amber-800 ring-amber-200/70 dark:from-amber-950/80 dark:via-orange-950/55 dark:to-rose-950/45 dark:text-amber-300 dark:ring-amber-800/60",
-  "bg-gradient-to-br from-sky-100 via-cyan-50 to-emerald-100 text-sky-700 ring-sky-200/70 dark:from-sky-950/85 dark:via-cyan-950/60 dark:to-emerald-950/45 dark:text-sky-300 dark:ring-sky-800/60",
+  "bg-elevated text-muted ring-default",
+  "bg-elevated text-muted ring-default",
+  "bg-elevated text-muted ring-default",
+  "bg-elevated text-muted ring-default",
 ] as const;
 
 function bookCoverTheme(book: CatalogBook): string {
@@ -861,106 +861,12 @@ onBeforeUnmount(() => {
         </div>
       </UCard>
 
-      <div
-        class="grid grid-cols-2 gap-3 lg:grid-cols-4"
-      >
-        <UCard class="sncbt-metric-card block"> 
-          <div class="flex items-center gap-3">
-            <div
-              class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"
-            >
-              <UIcon
-                name="i-lucide-library"
-                class="size-5"
-              />
-            </div>
-
-            <div>
-              <p
-                class="text-2xl font-bold text-highlighted"
-              >
-                {{ totalBooks }}
-              </p>
-              <p class="text-xs text-muted">
-                Book titles
-              </p>
-            </div>
-          </div>
-        </UCard>
-
-        <UCard class="sncbt-metric-card block">
-          <div class="flex items-center gap-3">
-            <div
-              class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-info/10 text-info"
-            >
-              <UIcon
-                name="i-lucide-book-copy"
-                class="size-5"
-              />
-            </div>
-
-            <div>
-              <p
-                class="text-2xl font-bold text-highlighted"
-              >
-                {{ copiesOnPage }}
-              </p>
-              <p class="text-xs text-muted">
-                Copies shown
-              </p>
-            </div>
-          </div>
-        </UCard>
-
-        <UCard class="sncbt-metric-card block">
-          <div class="flex items-center gap-3">
-            <div
-              class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-success/10 text-success"
-            >
-              <UIcon
-                name="i-lucide-circle-check"
-                class="size-5"
-              />
-            </div>
-
-            <div>
-              <p
-                class="text-2xl font-bold text-success"
-              >
-                {{ availableOnPage }}
-              </p>
-              <p class="text-xs text-muted">
-                Available shown
-              </p>
-            </div>
-          </div>
-        </UCard>
-
-        <UCard class="sncbt-metric-card block">
-          <div class="flex items-center gap-3">
-            <div
-              class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-warning/10 text-warning"
-            >
-              <UIcon
-                name="i-lucide-triangle-alert"
-                class="size-5"
-              />
-            </div>
-
-            <div>
-              <p
-                class="text-2xl font-bold text-warning"
-              >
-                {{ attentionOnPage }}
-              </p>
-              <p class="text-xs text-muted">
-                Need attention
-              </p>
-            </div>
-          </div>
-        </UCard>
-      </div>
-
+<dl class="snclibis-summary-strip" aria-label="Catalog totals">
+  <div class="snclibis-summary-item"><dt>Book titles</dt><dd>{{ totalBooks }}</dd></div>
+  <div class="snclibis-summary-item"><dt>Copies shown</dt><dd>{{ copiesOnPage }}</dd></div>
+  <div class="snclibis-summary-item"><dt>Available shown</dt><dd class="text-success">{{ availableOnPage }}</dd></div>
+  <div class="snclibis-summary-item"><dt>Need attention</dt><dd class="text-warning">{{ attentionOnPage }}</dd></div>
+</dl>
       <UAlert
         v-if="loadError"
         color="error"
@@ -1008,7 +914,7 @@ onBeforeUnmount(() => {
         <UCard
           v-for="book in books"
           :key="book.documentId ?? book.id"
-          class="group transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-lg hover:shadow-neutral-950/5 motion-reduce:transform-none dark:hover:shadow-black/20"
+          class="group transition-[transform,box-shadow,border-color] duration-200 hover:border-primary/25 hover:shadow-sm motion-reduce:transform-none dark:hover:shadow-black/20"
         >
           <div
             class="flex flex-col gap-5 sm:flex-row"
@@ -1020,28 +926,12 @@ onBeforeUnmount(() => {
               :aria-label="`Open ${book.title}`"
               @click="openBook(book)"
             >
-              <span
-                class="pointer-events-none absolute -right-8 -top-8 size-28 rounded-full bg-white/40 blur-sm dark:bg-white/5"
-                aria-hidden="true"
-              />
-              <span
-                class="pointer-events-none absolute -bottom-10 -left-10 size-32 rounded-full bg-white/35 blur-sm dark:bg-white/5"
-                aria-hidden="true"
-              />
-              <span
-                class="pointer-events-none absolute inset-y-0 left-0 w-1.5 bg-current opacity-40"
-                aria-hidden="true"
-              />
-              <span
-                class="pointer-events-none absolute inset-x-5 top-[45%] border-t border-current/10"
-                aria-hidden="true"
-              />
 
               <span
                 class="relative flex h-full w-full flex-col p-4 text-left sm:p-5"
               >
                 <span
-                  class="flex size-12 items-center justify-center rounded-xl bg-white/75 shadow-sm ring-1 ring-black/5 backdrop-blur-sm dark:bg-neutral-950/35 dark:ring-white/10"
+                  class="flex size-12 items-center justify-center rounded-lg bg-default border border-default text-primary"
                 >
                   <UIcon
                     name="i-lucide-book-open"
@@ -1064,12 +954,6 @@ onBeforeUnmount(() => {
                     class="mt-1.5 block truncate text-[11px] font-semibold uppercase tracking-[0.14em] opacity-60"
                   >
                     {{ bookCoverSecondaryLabel(book) }}
-                  </span>
-                  <span
-                    class="mt-4 inline-flex items-center gap-1.5 rounded-full bg-white/55 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] ring-1 ring-black/5 backdrop-blur-sm dark:bg-neutral-950/25 dark:ring-white/10"
-                  >
-                    <UIcon name="i-lucide-library" class="size-3" />
-                    Collection
                   </span>
                 </span>
               </span>

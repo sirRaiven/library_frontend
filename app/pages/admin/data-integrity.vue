@@ -205,11 +205,11 @@ function exportReport() {
     <UCard v-else-if="!report && !error"><div class="py-10 text-center space-y-2"><UIcon name="i-lucide-database" class="size-8 text-muted"/><p class="font-medium">No checks run yet</p><p class="text-sm text-muted">Select Run checks to review the library records. Nothing will be changed.</p></div></UCard>
     <template v-if="report && !loading">
       <p class="text-xs text-muted">Checked {{ new Date(report.generatedAt).toLocaleString('en-PH', { timeZone: 'Asia/Manila' }) }} (Manila)</p>
-      <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
-        <UCard><p class="text-sm text-muted">Passed checks</p><p class="text-2xl font-semibold tabular-nums text-success">{{ counts.passed }}</p></UCard>
-        <UCard><p class="text-sm text-muted">Review / not run</p><p class="text-2xl font-semibold tabular-nums text-warning">{{ counts.review }}</p></UCard>
-        <UCard><p class="text-sm text-muted">Informational checks</p><p class="text-2xl font-semibold tabular-nums">{{ counts.info }}</p></UCard>
-      </div>
+<dl class="snclibis-summary-strip" aria-label="Record check totals">
+  <div class="snclibis-summary-item"><dt>Passed checks</dt><dd class="text-success">{{ counts.passed }}</dd></div>
+  <div class="snclibis-summary-item"><dt>Review / not run</dt><dd class="text-warning">{{ counts.review }}</dd></div>
+  <div class="snclibis-summary-item"><dt>Informational checks</dt><dd>{{ counts.info }}</dd></div>
+</dl>
       <div class="flex flex-wrap gap-2" aria-label="Filter checks">
         <UButton label="All" color="neutral" :variant="filter==='all'?'solid':'outline'" :aria-pressed="filter==='all'" @click="filter='all'"/>
         <UButton label="Needs review" color="neutral" :variant="filter==='review'?'solid':'outline'" :aria-pressed="filter==='review'" @click="filter='review'"/>

@@ -181,44 +181,18 @@ const reportChoices: LibrarianExportChoice[] = [{
         :actions="[{ label: 'Retry', onClick: () => libraryOptions.loadOperational() }]"
       />
 
-      <AppDataSkeleton v-if="initialTermPending && !termManager.loaded.value" variant="metrics" label="Loading current membership term" />
+      <AppDataSkeleton v-if="initialTermPending && !termManager.loaded.value" variant="form" label="Loading current membership term" />
       <UAlert v-else-if="termLoadFailed && !termManager.loaded.value" color="error" variant="soft"
         icon="i-lucide-circle-alert" title="Membership term could not be loaded"
         description="Refresh the membership term before making changes."
         :actions="[{ label: 'Retry', onClick: loadTerm }]" />
       <template v-if="termManager.loaded.value">
-      <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <UCard class="sncbt-metric-card block">
-          <p class="text-sm text-muted">Term Status</p>
-          <div class="mt-3 flex items-center gap-2">
-            <UBadge :color="form.status === 'Open' ? 'success' : 'neutral'" variant="soft">
-              {{ form.status }}
-            </UBadge>
-          </div>
-        </UCard>
-        <UCard class="sncbt-metric-card block">
-          <p class="text-sm text-muted">Student Registration</p>
-          <p class="mt-3 text-2xl font-bold text-highlighted">
-            {{ form.registrationOpen ? "Open" : "Closed" }}
-          </p>
-        </UCard>
-        <UCard class="sncbt-metric-card block">
-          <p class="text-sm text-muted">Membership Validity</p>
-          <p class="mt-3 text-2xl font-bold text-highlighted">{{ durationDays }} days</p>
-        </UCard>
-        <UCard class="sncbt-metric-card block">
-          <p class="text-sm text-muted">Current Term</p>
-          <p class="mt-3 font-semibold text-highlighted">{{ form.semester }}</p>
-          <p class="text-sm text-muted">{{ form.academicYear }}</p>
-        </UCard>
-      </div>
-
       <UCard>
         <template #header>
           <div>
             <h2 class="font-semibold text-highlighted">Open or Update the Academic Term</h2>
             <p class="mt-1 text-sm text-muted">
-              These values replace the editable Initial Membership dates in Student registration forms.
+              These dates apply to initial Student membership. Validity: {{ durationDays }} days.
             </p>
           </div>
         </template>
@@ -299,30 +273,30 @@ const reportChoices: LibrarianExportChoice[] = [{
         <template #header>
           <h2 class="font-semibold text-highlighted">Last Application Result</h2>
         </template>
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <div class="rounded-xl border border-default p-4">
-            <p class="text-sm text-muted">Students Reviewed</p>
-            <p class="mt-2 text-2xl font-bold">{{ lastResult.summary.studentsReviewed }}</p>
+        <div class="snclibis-summary-strip">
+          <div class="snclibis-summary-item">
+            <p class="snclibis-summary-label">Students Reviewed</p>
+            <p class="snclibis-summary-value">{{ lastResult.summary.studentsReviewed }}</p>
           </div>
-          <div class="rounded-xl border border-default p-4">
-            <p class="text-sm text-muted">Memberships Created</p>
-            <p class="mt-2 text-2xl font-bold">{{ lastResult.summary.membershipsCreated }}</p>
+          <div class="snclibis-summary-item">
+            <p class="snclibis-summary-label">Memberships Created</p>
+            <p class="snclibis-summary-value">{{ lastResult.summary.membershipsCreated }}</p>
           </div>
-          <div class="rounded-xl border border-default p-4">
-            <p class="text-sm text-muted">Memberships Updated</p>
-            <p class="mt-2 text-2xl font-bold">{{ lastResult.summary.membershipsUpdated }}</p>
+          <div class="snclibis-summary-item">
+            <p class="snclibis-summary-label">Memberships Updated</p>
+            <p class="snclibis-summary-value">{{ lastResult.summary.membershipsUpdated }}</p>
           </div>
-          <div class="rounded-xl border border-default p-4">
-            <p class="text-sm text-muted">Active for This Term</p>
-            <p class="mt-2 text-2xl font-bold text-success">{{ lastResult.summary.activeForTerm }}</p>
+          <div class="snclibis-summary-item">
+            <p class="snclibis-summary-label">Active for This Term</p>
+            <p class="snclibis-summary-value text-success">{{ lastResult.summary.activeForTerm }}</p>
           </div>
-          <div class="rounded-xl border border-default p-4">
-            <p class="text-sm text-muted">Pending Verification</p>
-            <p class="mt-2 text-2xl font-bold text-warning">{{ lastResult.summary.pendingVerification }}</p>
+          <div class="snclibis-summary-item">
+            <p class="snclibis-summary-label">Pending Verification</p>
+            <p class="snclibis-summary-value text-warning">{{ lastResult.summary.pendingVerification }}</p>
           </div>
-          <div class="rounded-xl border border-default p-4">
-            <p class="text-sm text-muted">Previous Memberships Expired</p>
-            <p class="mt-2 text-2xl font-bold">{{ lastResult.summary.priorMembershipsExpired }}</p>
+          <div class="snclibis-summary-item">
+            <p class="snclibis-summary-label">Previous Memberships Expired</p>
+            <p class="snclibis-summary-value">{{ lastResult.summary.priorMembershipsExpired }}</p>
           </div>
         </div>
       </UCard>

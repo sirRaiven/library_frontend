@@ -292,34 +292,26 @@ onBeforeUnmount(() => {
       </template>
     </FacultyPageHeader>
 
-    <section class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4" aria-label="Borrowing record shortcuts">
-      <button type="button" class="text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" @click="applyPreset('current', 'all')">
-        <UCard :ui="{ root: 'h-full ring-1 ring-default transition hover:ring-primary/40 hover:bg-elevated/30', body: 'p-5' }">
-          <p class="text-xs font-semibold uppercase tracking-wide text-muted">Current Books</p>
-          <p class="mt-2 text-3xl font-bold text-highlighted">{{ portal.summary.value.currentCount }}</p>
-          <p class="mt-2 text-xs text-muted">Issued to your Faculty account</p>
-        </UCard>
+    <section class="snclibis-summary-strip" aria-label="Borrowing record shortcuts">
+      <button type="button" class="snclibis-summary-item snclibis-summary-shortcut" :aria-pressed="view === 'current' && attention === 'all'" @click="applyPreset('current', 'all')">
+          <p class="snclibis-summary-label">Current Books</p>
+          <p class="snclibis-summary-value text-highlighted">{{ portal.summary.value.currentCount }}</p>
+          <p class="snclibis-summary-note">Issued to your Faculty account</p>
       </button>
-      <button type="button" class="text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" @click="applyPreset('current', 'due-soon', 'due-soon')">
-        <UCard :ui="{ root: 'h-full ring-1 ring-default transition hover:ring-primary/40 hover:bg-elevated/30', body: 'p-5' }">
-          <p class="text-xs font-semibold uppercase tracking-wide text-muted">Review Due Soon</p>
-          <p class="mt-2 text-3xl font-bold text-highlighted">{{ portal.summary.value.reviewDueSoon }}</p>
-          <p class="mt-2 text-xs text-muted">Within the next 30 days</p>
-        </UCard>
+      <button type="button" class="snclibis-summary-item snclibis-summary-shortcut" :aria-pressed="view === 'current' && attention === 'due-soon'" @click="applyPreset('current', 'due-soon', 'due-soon')">
+          <p class="snclibis-summary-label">Review Due Soon</p>
+          <p class="snclibis-summary-value text-highlighted">{{ portal.summary.value.reviewDueSoon }}</p>
+          <p class="snclibis-summary-note">Within the next 30 days</p>
       </button>
-      <button type="button" class="text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" @click="applyPreset('current', 'lost')">
-        <UCard :ui="{ root: 'h-full ring-1 ring-default transition hover:ring-primary/40 hover:bg-elevated/30', body: 'p-5' }">
-          <p class="text-xs font-semibold uppercase tracking-wide text-muted">For Replacement</p>
-          <p class="mt-2 text-3xl font-bold text-highlighted">{{ portal.summary.value.lostCount }}</p>
-          <p class="mt-2 text-xs text-muted">Lost books requiring a new copy</p>
-        </UCard>
+      <button type="button" class="snclibis-summary-item snclibis-summary-shortcut" :aria-pressed="view === 'current' && attention === 'lost'" @click="applyPreset('current', 'lost')">
+          <p class="snclibis-summary-label">For Replacement</p>
+          <p class="snclibis-summary-value text-highlighted">{{ portal.summary.value.lostCount }}</p>
+          <p class="snclibis-summary-note">Lost books requiring a new copy</p>
       </button>
-      <button type="button" class="text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" @click="applyPreset('history', 'all')">
-        <UCard :ui="{ root: 'h-full ring-1 ring-default transition hover:ring-primary/40 hover:bg-elevated/30', body: 'p-5' }">
-          <p class="text-xs font-semibold uppercase tracking-wide text-muted">Completed</p>
-          <p class="mt-2 text-3xl font-bold text-highlighted">{{ portal.summary.value.completedCount }}</p>
-          <p class="mt-2 text-xs text-muted">Returned or replacement-completed records</p>
-        </UCard>
+      <button type="button" class="snclibis-summary-item snclibis-summary-shortcut" :aria-pressed="view === 'history' && attention === 'all'" @click="applyPreset('history', 'all')">
+          <p class="snclibis-summary-label">Completed</p>
+          <p class="snclibis-summary-value text-highlighted">{{ portal.summary.value.completedCount }}</p>
+          <p class="snclibis-summary-note">Returned or replacement-completed records</p>
       </button>
     </section>
 

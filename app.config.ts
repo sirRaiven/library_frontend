@@ -1,8 +1,8 @@
 export default defineAppConfig({
   ui: {
     colors: {
-      primary: "emerald",
-      secondary: "teal",
+      primary: "indigo",
+      secondary: "slate",
       success: "green",
       info: "sky",
       warning: "amber",
@@ -15,7 +15,7 @@ export default defineAppConfig({
     card: {
       slots: {
         root: [
-          "sncbt-themed-card rounded-xl border border-default/80 bg-default",
+          "sncbt-themed-card rounded-xl border border-default bg-default",
           "shadow-[var(--sncbt-elevation-1)]",
           "transition-[box-shadow,border-color,background-color] duration-150",
         ].join(" "),
@@ -28,7 +28,7 @@ export default defineAppConfig({
     button: {
       slots: {
         base: [
-          "min-h-9 rounded-lg font-medium",
+          "min-h-9 rounded-md font-medium",
           "transition-[color,background-color,border-color,box-shadow,transform] duration-150",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-default",
         ].join(" "),
@@ -37,26 +37,26 @@ export default defineAppConfig({
 
     input: {
       slots: {
-        base: "rounded-lg shadow-[var(--sncbt-shadow-control)] focus-visible:ring-2 focus-visible:ring-primary/35",
+        base: "rounded-md shadow-[var(--sncbt-shadow-control)] focus-visible:ring-2 focus-visible:ring-primary/35",
       },
     },
 
     textarea: {
       slots: {
-        base: "rounded-lg shadow-[var(--sncbt-shadow-control)] focus-visible:ring-2 focus-visible:ring-primary/35",
+        base: "rounded-md shadow-[var(--sncbt-shadow-control)] focus-visible:ring-2 focus-visible:ring-primary/35",
       },
     },
 
     select: {
       slots: {
-        base: "rounded-lg shadow-[var(--sncbt-shadow-control)]",
+        base: "rounded-md shadow-[var(--sncbt-shadow-control)]",
         content: "rounded-lg shadow-[var(--sncbt-shadow-overlay)]",
       },
     },
 
     selectMenu: {
       slots: {
-        base: "rounded-lg shadow-[var(--sncbt-shadow-control)]",
+        base: "rounded-md shadow-[var(--sncbt-shadow-control)]",
         content: "rounded-lg shadow-[var(--sncbt-shadow-overlay)]",
       },
     },

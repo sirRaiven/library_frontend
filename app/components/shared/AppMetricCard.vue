@@ -37,21 +37,19 @@ const toneClasses = computed(() => {
     :to="to"
     class="sncbt-metric-card group block h-full"
     :class="to ? 'sncbt-card-interactive cursor-pointer' : ''"
+    :aria-busy="loading || undefined"
   >
-    <div class="flex h-full items-start justify-between gap-4">
-      <div class="min-w-0 flex-1">
-        <p class="text-xs font-semibold uppercase tracking-[0.11em] text-muted">{{ label }}</p>
-        <USkeleton v-if="loading" class="mt-3 h-9 w-24" />
-        <p v-else class="mt-2 text-3xl font-bold tracking-tight text-highlighted">{{ value }}</p>
-        <p v-if="description" class="mt-2 hidden text-xs leading-5 text-muted sm:block">{{ description }}</p>
-      </div>
-      <div
-        class="sncbt-icon-tile flex size-11 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset"
-        :class="toneClasses"
-        aria-hidden="true"
-      >
+    <div class="snclibis-metric-layout flex items-start gap-3">
+      <div class="sncbt-icon-tile flex size-10 shrink-0 items-center justify-center rounded-lg" :class="toneClasses" aria-hidden="true">
         <UIcon :name="icon" class="size-5" />
       </div>
+      <div class="min-w-0 flex-1">
+        <p class="text-sm font-medium leading-5 text-muted">{{ label }}</p>
+        <USkeleton v-if="loading" class="mt-2 h-8 w-20" />
+        <p v-else class="mt-1 text-2xl font-semibold tabular-nums tracking-tight text-highlighted sm:text-[1.75rem]">{{ value }}</p>
+        <p v-if="description" class="mt-1.5 text-xs leading-5 text-muted">{{ description }}</p>
+      </div>
+      <UIcon v-if="to" name="i-lucide-chevron-right" class="mt-0.5 size-4 shrink-0 text-muted" aria-hidden="true" />
     </div>
   </component>
 </template>

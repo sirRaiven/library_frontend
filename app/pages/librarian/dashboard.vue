@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppMetricCard from "~/components/shared/AppMetricCard.vue";
 type BadgeColor =
   | "success"
   | "warning"
@@ -322,23 +323,23 @@ async function refreshDashboard() {
 
 <template>
   <div class="sncbt-page-shell sncbt-staff-page space-y-5">
-    <section class="sncbt-page-hero overflow-hidden rounded-2xl border border-default/80 px-4 py-4 sm:px-5 sm:py-5 lg:px-6">
+    <section class="snclibis-dashboard-intro rounded-xl px-4 py-4 sm:px-6 sm:py-5">
       <div class="relative z-[1] flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div class="min-w-0">
-          <p class="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
+        <div class="snclibis-dashboard-intro__copy min-w-0">
+          <p class="text-xs font-medium">
             Library Operations
           </p>
           <h1 class="mt-1.5 text-2xl font-semibold tracking-tight text-highlighted sm:text-[1.75rem]">
             {{ greeting }}, {{ displayName }}
           </h1>
           <p class="mt-1.5 max-w-2xl text-sm leading-6 text-muted">
-            Review today&apos;s circulation, resolve items that need attention, and continue common Library tasks.
+            Today’s circulation and library tasks.
           </p>
         </div>
 
-        <div class="flex flex-col gap-2 sm:flex-row sm:items-center lg:justify-end">
+        <div class="snclibis-dashboard-intro__actions flex flex-col gap-2 sm:flex-row sm:items-center lg:justify-end">
           <LibrarianReportExport />
-          <div class="rounded-xl border border-default/70 bg-default/65 px-3.5 py-2.5 text-xs text-muted">
+          <div class="rounded-lg border border-default bg-default px-3.5 py-2.5 text-xs text-muted">
             <p class="font-semibold text-highlighted">{{ currentDate }}</p>
             <p class="mt-0.5">Updated {{ lastUpdated }}</p>
           </div>
@@ -388,40 +389,22 @@ async function refreshDashboard() {
         </NuxtLink>
       </div>
 
-      <div class="sncbt-compact-metrics">
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <template v-if="status === 'pending'">
-          <USkeleton v-for="item in 4" :key="item" class="h-28 rounded-xl" />
+          <USkeleton v-for="item in 3" :key="item" class="h-28 rounded-xl" />
         </template>
 
-        <NuxtLink
+        <AppMetricCard
           v-for="stat in stats"
           v-else
           :key="stat.label"
+          :label="stat.label"
+          :value="formatNumber(stat.value)"
+          :description="stat.description"
+          :icon="stat.icon"
+          :tone="stat.color"
           :to="stat.to"
-          class="sncbt-metric-card sncbt-card-interactive group cursor-pointer"
-        >
-          <div class="flex items-start justify-between gap-3">
-            <div class="min-w-0">
-              <p class="text-xs font-semibold text-muted">{{ stat.label }}</p>
-              <p class="mt-1.5 text-2xl font-bold tracking-tight text-highlighted">
-                {{ formatNumber(stat.value) }}
-              </p>
-              <p class="mt-1 hidden text-xs text-muted sm:block">{{ stat.description }}</p>
-            </div>
-            <div
-              class="flex size-9 shrink-0 items-center justify-center rounded-lg"
-              :class="{
-                'bg-success/10 text-success': stat.color === 'success',
-                'bg-warning/10 text-warning': stat.color === 'warning',
-                'bg-error/10 text-error': stat.color === 'error',
-                'bg-info/10 text-info': stat.color === 'info',
-                'bg-elevated text-muted': stat.color === 'neutral',
-              }"
-            >
-              <UIcon :name="stat.icon" class="size-4.5" />
-            </div>
-          </div>
-        </NuxtLink>
+        />
       </div>
     </section>
 

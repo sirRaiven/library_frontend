@@ -1,4 +1,4 @@
-const SITE_NAME = "SNCBT Library Management System";
+const SITE_NAME = "SNC-LIBIS";
 const SITE_LOGO = "/sncbt-library-logo.png";
 
 interface PageTitleRule {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LibraryBrand from "~/components/shared/LibraryBrand.vue";
 import LibraryInformationLinks from '~/components/shared/LibraryInformationLinks.vue';
 import { signInErrorMessage } from "~/utils/user-facing-error";
 import type {
@@ -148,20 +149,15 @@ onMounted(() => {
     <div class="mx-auto flex min-h-dvh max-w-6xl flex-col px-5 py-5 sm:px-8 lg:px-10">
       <header class="flex items-center justify-between gap-4 border-b border-default/80 pb-5">
         <div class="flex min-w-0 items-center gap-3.5">
-          <img src="/sncbt-library-logo.png" alt="SNCBT Library" width="54" height="54"
-            class="size-12 shrink-0 rounded-lg bg-white object-contain p-1 sm:size-14" />
-          <div class="min-w-0">
-            <p class="text-sm font-bold tracking-tight text-highlighted">St. Nicolas College of Business and Technology</p>
-            <p class="mt-0.5 text-xs text-muted sm:text-sm">Library Management System</p>
-          </div>
+          <LibraryBrand caption="St. Nicolas College of Business and Technology" />
         </div>
         <UColorModeButton color="neutral" variant="ghost" square size="lg" aria-label="Change color theme" />
       </header>
 
       <main id="main-content" tabindex="-1" class="sncbt-centered-signin-v3 flex flex-1 items-center justify-center py-8 sm:py-12">
-        <section class="w-full max-w-[26rem] rounded-xl border border-default bg-default p-5 sm:p-7" aria-labelledby="signin-heading">
+        <section class="snclibis-signin-panel w-full max-w-[27rem] rounded-xl border border-default bg-default p-5 sm:p-8" aria-labelledby="signin-heading">
           <div class="mb-5">
-            <h1 id="signin-heading" class="text-2xl font-semibold tracking-tight text-highlighted">Sign in to the Library</h1>
+            <h1 id="signin-heading" class="text-2xl font-semibold tracking-tight text-highlighted">Sign in to SNC-LIBIS</h1>
           </div>
 
           <div class="space-y-3">

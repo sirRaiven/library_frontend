@@ -1,5 +1,6 @@
 
 <script setup lang="ts">
+import AppSummaryItem from "~/components/shared/AppSummaryItem.vue";
 import RecordArchiveAction from "~/components/librarian/RecordArchiveAction.vue";
 import { localLibraryReport, type LibrarianExportChoice } from "~/utils/librarian-export-choices";
 import type {
@@ -818,10 +819,10 @@ const reportChoices: LibrarianExportChoice[] = [{
       />
 
       <section
-        class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        class="snclibis-summary-strip"
         aria-label="Notification summary"
       >
-        <LibrarianMetricCard
+        <AppSummaryItem
           v-for="card in summaryCards"
           :key="card.label"
           :label="card.label"

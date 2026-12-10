@@ -146,60 +146,59 @@ onMounted(refresh);
 
     <AppDataSkeleton
       v-if="system.loading.value && !system.health.value"
-      variant="metrics"
+      variant="table"
       label="Checking Library service status"
     />
     <template v-if="system.health.value">
-    <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <UCard>
-        <div class="flex items-start justify-between gap-3">
+    <section class="snclibis-summary-strip">
+      <div class="snclibis-summary-item">
+        <div class="flex flex-wrap items-start justify-between gap-1">
           <div>
-            <p class="text-xs font-medium uppercase tracking-wide text-muted">Web Application</p>
-            <p class="mt-2 text-lg font-semibold text-highlighted">Online</p>
-            <p class="mt-1 text-xs text-muted">The web application is available.</p>
+            <p class="snclibis-summary-label">Web Application</p>
+            <p class="snclibis-summary-value text-highlighted">Online</p>
+            <p class="snclibis-summary-note">The web application is available.</p>
           </div>
-          <UBadge color="success" variant="soft">Healthy</UBadge>
-        </div>
-      </UCard>
 
-      <UCard>
-        <div class="flex items-start justify-between gap-3">
+        </div>
+      </div>
+
+      <div class="snclibis-summary-item">
+        <div class="flex flex-wrap items-start justify-between gap-1">
           <div>
-            <p class="text-xs font-medium uppercase tracking-wide text-muted">Application Service</p>
-            <p class="mt-2 text-lg font-semibold text-highlighted">{{ system.health.value?.backend.status || "Checking…" }}</p>
-            <p class="mt-1 text-xs text-muted">Uptime {{ Math.floor((system.health.value?.backend.uptimeSeconds || 0) / 60) }} min</p>
+            <p class="snclibis-summary-label">Application Service</p>
+            <p class="snclibis-summary-note">Uptime {{ Math.floor((system.health.value?.backend.uptimeSeconds || 0) / 60) }} min</p>
           </div>
           <UBadge :color="statusColor(system.health.value?.backend.status || '')" variant="soft">
             {{ system.health.value?.backend.status || "Checking" }}
           </UBadge>
         </div>
-      </UCard>
+      </div>
 
-      <UCard>
-        <div class="flex items-start justify-between gap-3">
+      <div class="snclibis-summary-item">
+        <div class="flex flex-wrap items-start justify-between gap-1">
           <div>
-            <p class="text-xs font-medium uppercase tracking-wide text-muted">Database</p>
-            <p class="mt-2 text-lg font-semibold text-highlighted">{{ system.health.value?.database.latencyMs ?? "—" }} ms</p>
-            <p class="mt-1 text-xs text-muted">Connection response time</p>
+            <p class="snclibis-summary-label">Database</p>
+            <p class="snclibis-summary-value text-highlighted">{{ system.health.value?.database.latencyMs ?? "—" }} ms</p>
+            <p class="snclibis-summary-note">Connection response time</p>
           </div>
           <UBadge :color="statusColor(system.health.value?.database.status || '')" variant="soft">
             {{ system.health.value?.database.status || "Checking" }}
           </UBadge>
         </div>
-      </UCard>
+      </div>
 
-      <UCard>
-        <div class="flex items-start justify-between gap-3">
+      <div class="snclibis-summary-item">
+        <div class="flex flex-wrap items-start justify-between gap-1">
           <div>
-            <p class="text-xs font-medium uppercase tracking-wide text-muted">Upload Storage</p>
-            <p class="mt-2 text-lg font-semibold text-highlighted">{{ bytes(system.health.value?.storage.freeBytes ?? null) }}</p>
-            <p class="mt-1 text-xs text-muted">Free space available for Library files</p>
+            <p class="snclibis-summary-label">Upload Storage</p>
+            <p class="snclibis-summary-value text-highlighted">{{ bytes(system.health.value?.storage.freeBytes ?? null) }}</p>
+            <p class="snclibis-summary-note">Free space available for Library files</p>
           </div>
           <UBadge :color="statusColor(system.health.value?.storage.status || '')" variant="soft">
             {{ system.health.value?.storage.status || "Checking" }}
           </UBadge>
         </div>
-      </UCard>
+      </div>
     </section>
 
     <div class="grid gap-6 xl:grid-cols-[1.15fr_.85fr]">

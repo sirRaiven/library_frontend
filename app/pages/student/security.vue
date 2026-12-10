@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppSummaryItem from "~/components/shared/AppSummaryItem.vue";
 import AppDataSkeleton from "~/components/shared/AppDataSkeleton.vue";
 import AppFormSection from "~/components/shared/AppFormSection.vue";
 import AppStickyFormActions from "~/components/shared/AppStickyFormActions.vue";
@@ -511,10 +512,10 @@ onMounted(refresh);
         </template>
 
         <template v-else>
-          <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
-            <StudentMetricCard label="Active sign-ins" :value="center.summary.value.activeSessions" description="Devices currently signed in." icon="i-lucide-log-in" tone="primary" />
-            <StudentMetricCard label="Known Devices" :value="center.summary.value.knownDevices" description="Devices seen by the Library System." icon="i-lucide-monitor-smartphone" tone="neutral" />
-            <StudentMetricCard label="Trusted Devices" :value="center.summary.value.trustedDevices" description="Devices you marked as recognized." icon="i-lucide-shield-check" tone="success" />
+          <div class="snclibis-summary-strip">
+            <AppSummaryItem label="Active sign-ins" :value="center.summary.value.activeSessions" description="Devices currently signed in." icon="i-lucide-log-in" tone="primary" />
+            <AppSummaryItem label="Known Devices" :value="center.summary.value.knownDevices" description="Devices seen by the Library System." icon="i-lucide-monitor-smartphone" tone="neutral" />
+            <AppSummaryItem label="Trusted Devices" :value="center.summary.value.trustedDevices" description="Devices you marked as recognized." icon="i-lucide-shield-check" tone="success" />
           </div>
 
           <UCard :ui="{ body: 'p-5 sm:p-6' }">

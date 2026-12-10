@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LibraryBrand from "~/components/shared/LibraryBrand.vue";
 import { mobileNavigation } from "~/utils/portal-task-navigation";
 import { mobileMenuGroups } from "~/utils/mobile-menu-groups";
 import LibraryInformationMenu from '~/components/shared/LibraryInformationMenu.vue';
@@ -284,26 +285,7 @@ onBeforeUnmount(() => {
           :class="collapsed ? 'justify-center gap-0 px-0' : 'gap-3 px-1.5'"
           aria-label="Open Student Portal dashboard"
         >
-          <div class="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-default bg-white p-1 shadow-sm">
-            <img
-              src="/sncbt-library-logo.png"
-              alt="SNCBT Library logo"
-              width="40"
-              height="40"
-              class="size-full object-contain"
-              decoding="async"
-              draggable="false"
-            >
-          </div>
-
-          <div
-            class="min-w-0 overflow-hidden transition-[max-width,opacity,transform] duration-200"
-            :class="collapsed ? 'pointer-events-none max-w-0 -translate-x-1 opacity-0' : 'max-w-52 opacity-100'"
-            :aria-hidden="collapsed"
-          >
-            <p class="truncate text-sm font-bold text-highlighted">SNCBT Library</p>
-            <p class="truncate text-xs text-muted">Student Portal</p>
-          </div>
+          <LibraryBrand caption="Student Portal" :collapsed="collapsed" />
         </NuxtLink>
       </template>
 
@@ -348,7 +330,7 @@ onBeforeUnmount(() => {
             variant="ghost"
             :block="!collapsed"
             :square="collapsed"
-            class="w-full rounded-xl"
+            class="w-full rounded-lg snclibis-account-trigger"
             :aria-label="collapsed ? `Open account menu for ${userName}` : 'Open Student account menu'"
             :ui="{ base: collapsed ? 'justify-center' : 'justify-start' }"
           >
@@ -415,8 +397,13 @@ onBeforeUnmount(() => {
               :content="{ align: 'end', sideOffset: 8 }"
               :ui="{ content: 'w-64' }"
             >
-              <UButton color="neutral" variant="ghost" square :aria-label="`${userInitials} · Student account menu`">
+              <UButton color="neutral" variant="ghost" :aria-label="`${userInitials} · Student account menu`">
                 <UAvatar :alt="userName" :text="userInitials" size="sm" />
+                <span class="hidden min-w-0 text-left 2xl:block">
+                  <span class="block max-w-36 truncate text-xs font-semibold text-highlighted">{{ userName }}</span>
+                  <span class="block text-xs font-normal text-muted">Student</span>
+                </span>
+                <UIcon name="i-lucide-chevron-down" class="hidden size-3.5 text-muted 2xl:block" aria-hidden="true" />
               </UButton>
             </UDropdownMenu>
           </template>

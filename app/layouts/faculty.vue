@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LibraryBrand from "~/components/shared/LibraryBrand.vue";
 import { mobileNavigation } from "~/utils/portal-task-navigation";
 import { mobileMenuGroups } from "~/utils/mobile-menu-groups";
 import LibraryInformationMenu from '~/components/shared/LibraryInformationMenu.vue';
@@ -195,9 +196,9 @@ onMounted(async () => {
       v-model:collapsed="sidebarCollapsed"
       collapsible
       :collapsed-size="4.5"
-      :default-size="18"
-      :min-size="17"
-      :max-size="22"
+      :default-size="17"
+      :min-size="16"
+      :max-size="21"
       mode="slideover"
       :auto-close="false"
       :menu="sidebarMenu"
@@ -218,23 +219,10 @@ onMounted(async () => {
       <template #header="{ collapsed }">
         <NuxtLink
           to="/faculty/dashboard"
-          class="flex min-w-0 flex-1 items-center rounded-xl py-1 outline-none ring-primary transition-all hover:bg-elevated/60 focus-visible:ring-2"
+          class="flex min-w-0 flex-1 items-center rounded-xl py-1 outline-none ring-primary transition-colors duration-150 hover:bg-elevated/60 focus-visible:ring-2"
           :class="collapsed ? 'justify-center px-0' : 'gap-3 px-1.5'"
         >
-          <div class="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-default bg-white p-1 shadow-sm">
-            <img
-              src="/sncbt-library-logo.png"
-              alt="SNCBT Library logo"
-              class="size-full object-contain"
-            >
-          </div>
-          <div
-            class="min-w-0 overflow-hidden transition-all"
-            :class="collapsed ? 'pointer-events-none max-w-0 opacity-0' : 'max-w-52 opacity-100'"
-          >
-            <p class="truncate text-sm font-bold text-highlighted">SNCBT Library</p>
-            <p class="truncate text-xs text-muted">Faculty Portal</p>
-          </div>
+          <LibraryBrand caption="Faculty Portal" :collapsed="collapsed" />
         </NuxtLink>
       </template>
 
@@ -280,7 +268,7 @@ onMounted(async () => {
             :block="!collapsed"
             :square="collapsed"
             aria-label="Open faculty account menu"
-            class="w-full rounded-xl"
+            class="w-full rounded-lg snclibis-account-trigger"
             :ui="{ base: collapsed ? 'justify-center' : 'justify-start' }"
           >
             <UAvatar :alt="userName" :text="initials" size="sm" class="shrink-0" />
@@ -335,8 +323,13 @@ onMounted(async () => {
             </UTooltip>
             <LibraryInformationMenu />
             <UDropdownMenu :items="accountItems" :content="{ align: 'end' }">
-              <UButton color="neutral" variant="ghost" square :aria-label="`${initials} · Faculty account menu`">
-                <UAvatar :text="initials" :alt="userName" size="xs" />
+              <UButton color="neutral" variant="ghost" :aria-label="`${initials} · Faculty account menu`">
+                <UAvatar :text="initials" :alt="userName" size="sm" />
+                <span class="hidden min-w-0 text-left 2xl:block">
+                  <span class="block max-w-36 truncate text-xs font-semibold text-highlighted">{{ userName }}</span>
+                  <span class="block text-xs font-normal text-muted">Faculty</span>
+                </span>
+                <UIcon name="i-lucide-chevron-down" class="hidden size-3.5 text-muted 2xl:block" aria-hidden="true" />
               </UButton>
             </UDropdownMenu>
           </template>

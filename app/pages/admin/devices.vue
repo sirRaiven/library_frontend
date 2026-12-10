@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppSummaryItem from "~/components/shared/AppSummaryItem.vue";
 import { monitoringExportChoices } from "~/utils/monitoring-export-choices";
 import AppDialogFrame from "~/components/shared/AppDialogFrame.vue";
 import AppFilterBar from "~/components/shared/AppFilterBar.vue";
@@ -39,11 +40,11 @@ onBeforeUnmount(() => clearTimeout(timer));
   <div class="sncbt-page-shell sncbt-staff-page space-y-6">
     <AdminPageHeader :report-choices="exportChoices" eyebrow="System & Security" title="Devices" description="Review devices used to sign in to the Library." icon="i-lucide-monitor-smartphone"><template #actions><div class="flex flex-wrap gap-2"><UButton label="More reports" icon="i-lucide-file-text" color="neutral" variant="outline" to="/admin/reports?view=monitoring" /><UButton label="Refresh" icon="i-lucide-refresh-cw" color="neutral" variant="outline" :loading="loading" @click="load(); loadSummary()" /></div></template></AdminPageHeader>
     <UAlert color="primary" variant="soft" icon="i-lucide-fingerprint" title="No hardware fingerprinting" description="The Library System uses a random application device identifier. It does not collect MAC addresses, IMEI numbers, hardware serial numbers, continuous location, or personal files." />
-    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <AdminMetricCard label="Known Devices" :value="summary?.knownDevices ?? 0" description="Registered privacy-safe devices." icon="i-lucide-monitor-smartphone" tone="primary" :loading="!summary" />
-      <AdminMetricCard label="New This Week" :value="summary?.newDevicesSevenDays ?? 0" description="First observed in the last seven days." icon="i-lucide-sparkles" tone="info" :loading="!summary" />
-      <AdminMetricCard label="Blocked Devices" :value="summary?.blockedDevices ?? 0" description="Denied from login, refresh, and protected portal access." icon="i-lucide-ban" tone="error" :loading="!summary" />
-      <AdminMetricCard label="Active Portal Sessions" :value="summary?.activeTrackedSessions ?? 0" description="Recently active portal monitoring sessions." icon="i-lucide-monitor-dot" tone="success" :loading="!summary" to="/admin/sessions" />
+    <div class="snclibis-summary-strip">
+      <AppSummaryItem label="Known Devices" :value="summary?.knownDevices ?? 0" description="Registered privacy-safe devices." icon="i-lucide-monitor-smartphone" tone="primary" :loading="!summary" />
+      <AppSummaryItem label="New This Week" :value="summary?.newDevicesSevenDays ?? 0" description="First observed in the last seven days." icon="i-lucide-sparkles" tone="info" :loading="!summary" />
+      <AppSummaryItem label="Blocked Devices" :value="summary?.blockedDevices ?? 0" description="Denied from login, refresh, and protected portal access." icon="i-lucide-ban" tone="error" :loading="!summary" />
+      <AppSummaryItem label="Active Portal Sessions" :value="summary?.activeTrackedSessions ?? 0" description="Recently active portal monitoring sessions." icon="i-lucide-monitor-dot" tone="success" :loading="!summary" to="/admin/sessions" />
     </div>
     <UCard :ui="{ body: 'p-0 sm:p-0' }">
       <template #header>

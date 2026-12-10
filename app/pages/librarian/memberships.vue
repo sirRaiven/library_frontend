@@ -500,10 +500,10 @@ onMounted(async () => {
         </template>
 
         <template #records>
-          <dl class="mb-4 grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border border-default bg-default p-4 sm:grid-cols-4" aria-label="Membership summary" :aria-busy="loading">
-            <div v-for="card in cards" :key="card.label" class="min-w-0">
+          <dl class="snclibis-summary-strip mb-4" aria-label="Membership summary" :aria-busy="loading">
+            <div v-for="card in cards" :key="card.label" class="snclibis-summary-item">
               <dt class="text-xs font-medium text-muted">{{ card.label }}</dt>
-              <dd class="mt-1 text-xl font-semibold tabular-nums text-highlighted">{{ loading || recordsError ? '—' : card.value }}</dd>
+              <dd class="text-highlighted">{{ loading || recordsError ? '—' : card.value }}</dd>
             </div>
           </dl>
 

@@ -2,11 +2,11 @@
 import LibraryInformationPage from '~/components/shared/LibraryInformationPage.vue';
 
 definePageMeta({ layout: 'default', public: true, title: 'Privacy Notice' });
-useSeoMeta({ title: 'Privacy Notice', description: 'Information collected and used by the SNCBT Library Management System.' });
+useSeoMeta({ title: 'Privacy Notice', description: 'Information collected and used by the SNC-LIBIS.' });
 </script>
 
 <template>
-  <LibraryInformationPage title="Privacy Notice" introduction="This notice describes the personal information handled by the SNCBT Library Management System and why it is needed for library services.">
+  <LibraryInformationPage title="Privacy Notice" introduction="This notice describes the personal information handled by the SNC-LIBIS and why it is needed for library services.">
     <section>
       <h2>1. Information handled by the system</h2>
       <ul>
