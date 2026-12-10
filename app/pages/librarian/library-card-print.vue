@@ -443,9 +443,9 @@ const reportChoices: LibrarianExportChoice[] = [{
                 <output for="library-card-print-size" class="font-semibold tabular-nums">{{ cardPrintDimensions }}</output>
                 <span class="tabular-nums text-muted">{{ cardPrintPercent }}%</span>
               </div>
-              <input id="library-card-print-size" v-model.number="cardPrintPercent" type="range" :min="MIN_CARD_PRINT_PERCENT" :max="MAX_CARD_PRINT_PERCENT" step="1" :aria-valuetext="`${cardPrintPercent}% · ${cardPrintDimensions}`" aria-describedby="library-card-size-help" class="card-size-slider block w-full" />
+              <input id="library-card-print-size" v-model.number="cardPrintPercent" type="range" :min="MIN_CARD_PRINT_PERCENT" :max="MAX_CARD_PRINT_PERCENT" step="1" :disabled="statusUpdating || preparing" :aria-valuetext="`${cardPrintPercent}% · ${cardPrintDimensions}`" aria-describedby="library-card-size-help" class="card-size-slider block w-full" />
               <div class="flex justify-between text-xs text-muted" aria-hidden="true"><span>90%</span><span>150%</span></div>
-              <p id="library-card-size-help" class="text-xs text-muted">Standard: 85.60 × 53.98 mm.</p>
+              <p id="library-card-size-help" class="text-xs text-muted">Standard: 85.60 × 53.98 mm. Print at 100% scale to keep the selected dimensions.</p>
               <p v-if="cardPrintPercent < STANDARD_CARD_PRINT_PERCENT" class="text-xs text-muted">Test a smaller card with the scanner before printing the batch.</p>
             </fieldset>
             <label v-if="printMode !== 'front'" class="flex min-h-11 items-center gap-3 text-sm">

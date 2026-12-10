@@ -7,6 +7,7 @@ import PortalBreadcrumbs from "~/components/shared/PortalBreadcrumbs.vue";
 import AppSkipLink from "~/components/shared/AppSkipLink.vue";
 import AppSignOutModal from "~/components/shared/AppSignOutModal.vue";
 import SystemMaintenanceBanner from "~/components/shared/SystemMaintenanceBanner.vue";
+import PortalMobileMenu from "~/components/shared/PortalMobileMenu.vue";
 import PortalMobileBottomNav from "~/components/shared/PortalMobileBottomNav.vue";
 import type { DropdownMenuItem, NavigationMenuItem } from "@nuxt/ui";
 import { appLogger } from "~/utils/app-logger";
@@ -313,6 +314,7 @@ onMounted(async () => {
           }"
         >
           <template #toggle>
+            <PortalMobileMenu :groups="moreMenuGroups" placement="top" />
             <UTooltip :text="sidebarCollapsed ? 'Expand navigation sidebar' : 'Collapse navigation sidebar'">
               <UDashboardSidebarCollapse
                 class="hidden lg:inline-flex"
@@ -348,7 +350,7 @@ onMounted(async () => {
             <PortalBreadcrumbs />
             <div class="sncbt-portal-view">
               <AppPageLoadingSkeleton v-if="pageLoading" />
-              <div :inert="pageLoading ? true : undefined" :aria-busy="pageLoading" class="min-w-0">
+              <div :inert="pageLoading ? true : undefined" :aria-busy="pageLoading" class="min-w-0" :class="{ 'sncbt-route-content-pending': pageLoading }">
                 <slot />
               </div>
             </div>

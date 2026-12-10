@@ -428,7 +428,7 @@ onBeforeUnmount(() => {
             <PortalRelatedTasks role="admin" />
             <div class="sncbt-portal-view sncbt-admin-view sncbt-staff-view">
               <AppPageLoadingSkeleton v-if="pageLoading" />
-              <div :inert="pageLoading ? true : undefined" :aria-busy="pageLoading" class="min-w-0">
+              <div :inert="pageLoading ? true : undefined" :aria-busy="pageLoading" class="min-w-0" :class="{ 'sncbt-route-content-pending': pageLoading }">
                 <slot />
               </div>
             </div>

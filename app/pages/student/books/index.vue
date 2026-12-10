@@ -150,7 +150,7 @@ onMounted(() => {
     <StudentPageHeader
       eyebrow="Library Services"
       title="Book Collection"
-      description="Search the Library catalog and check which physical copies are currently available."
+      description="Find books and check availability."
       icon="i-lucide-books"
     />
 
@@ -175,7 +175,7 @@ onMounted(() => {
           <UInput
             v-model="search"
             icon="i-lucide-search"
-            placeholder="Search title, author, ISBN, publisher, category, or call number"
+            placeholder="Search books by title, author or ISBN"
             autocomplete="off"
             size="lg"
             maxlength="120"

@@ -86,20 +86,20 @@ async function mark(item?: PreviewNotification) {
         <header class="shrink-0 border-b border-default px-4 pb-3 pt-2">
           <div class="flex items-center justify-between gap-2">
             <h2 class="text-lg font-semibold text-highlighted">Notifications</h2>
-            <UButton icon="i-lucide-x" color="neutral" variant="ghost" square class="size-10" aria-label="Close notifications" @click="close" />
+            <UButton icon="i-lucide-x" color="neutral" variant="ghost" square class="size-11" aria-label="Close notifications" @click="close" />
           </div>
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-1" role="group" aria-label="Filter notifications">
-              <UButton size="sm" class="min-h-9" :color="filter === 'active' ? 'primary' : 'neutral'" :variant="filter === 'active' ? 'soft' : 'ghost'" :aria-pressed="filter === 'active'" :disabled="acting" @click="filter = 'active'">All</UButton>
-              <UButton size="sm" class="min-h-9" :color="filter === 'unread' ? 'primary' : 'neutral'" :variant="filter === 'unread' ? 'soft' : 'ghost'" :aria-pressed="filter === 'unread'" :disabled="acting" @click="filter = 'unread'">Unread<span v-if="normalizedCount" class="text-xs">({{ displayCount }})</span></UButton>
+              <UButton size="sm" class="min-h-11" :color="filter === 'active' ? 'primary' : 'neutral'" :variant="filter === 'active' ? 'soft' : 'ghost'" :aria-pressed="filter === 'active'" :disabled="acting" @click="filter = 'active'">All</UButton>
+              <UButton size="sm" class="min-h-11" :color="filter === 'unread' ? 'primary' : 'neutral'" :variant="filter === 'unread' ? 'soft' : 'ghost'" :aria-pressed="filter === 'unread'" :disabled="acting" @click="filter = 'unread'">Unread<span v-if="normalizedCount" class="text-xs">({{ displayCount }})</span></UButton>
             </div>
-            <UButton size="sm" color="neutral" variant="ghost" class="min-h-9" :disabled="!normalizedCount || acting || maintenance.enabled.value || loading" @click="mark()">Mark all as read</UButton>
+            <UButton size="sm" color="neutral" variant="ghost" class="min-h-11" :disabled="!normalizedCount || acting || maintenance.enabled.value || loading" @click="mark()">Mark all as read</UButton>
           </div>
         </header>
         <div class="min-h-0 overflow-y-auto overscroll-contain" :aria-busy="loading">
           <p v-if="actionError" class="px-4 pt-3 text-sm text-error" role="alert">{{ actionError }}</p>
           <div v-if="loading" class="space-y-4 p-4" role="status" aria-label="Loading notifications">
-            <div v-for="i in 3" :key="i" class="flex gap-3"><USkeleton class="size-10 shrink-0 rounded-full" /><div class="flex-1 space-y-2"><USkeleton class="h-4 w-3/4" /><USkeleton class="h-3 w-full" /></div></div>
+            <div v-for="i in 3" :key="i" class="flex gap-3"><USkeleton aria-hidden="true" class="size-10 shrink-0 rounded-full" /><div class="flex-1 space-y-2"><USkeleton aria-hidden="true" class="h-4 w-3/4" /><USkeleton aria-hidden="true" class="h-3 w-full" /></div></div>
           </div>
           <div v-else-if="error" class="space-y-2 p-5 text-center" role="alert"><p class="text-sm text-muted">{{ error }}</p><UButton color="neutral" variant="outline" size="sm" @click="refresh">Try again</UButton></div>
           <div v-else-if="!records.length" class="flex flex-col items-center gap-2 px-4 py-8 text-center" role="status">
@@ -113,12 +113,12 @@ async function mark(item?: PreviewNotification) {
               <button type="button" class="flex min-w-0 flex-1 items-start gap-3 rounded-md p-2 text-left hover:bg-elevated focus-visible:outline-2 focus-visible:outline-primary" :aria-expanded="expanded === item.documentId" @click="expanded = expanded === item.documentId ? null : item.documentId">
                 <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-elevated text-primary"><UIcon :name="icons[item.category] || 'i-lucide-bell'" class="size-5" aria-hidden="true" /></span>
                 <span class="min-w-0 flex-1 space-y-1">
-                  <span class="flex items-start gap-2"><span class="min-w-0 flex-1 break-words text-sm" :class="item.isRead ? 'font-medium' : 'font-semibold'">{{ item.title }}</span><span v-if="!item.isRead" class="mt-1.5 size-2 shrink-0 rounded-full bg-primary" aria-label="Unread" /></span>
+                  <span class="flex items-start gap-2"><span class="min-w-0 flex-1 break-words text-sm" :class="item.isRead ? 'font-medium' : 'font-semibold'">{{ item.title }}<span v-if="!item.isRead" class="sr-only"> (Unread)</span></span><span v-if="!item.isRead" class="mt-1.5 size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" /></span>
                   <span class="block whitespace-pre-line break-words text-xs leading-relaxed text-muted" :class="expanded === item.documentId ? '' : 'line-clamp-2'">{{ item.message }}</span>
                   <span v-if="dateLabel(item.occurredAt)" class="block text-xs text-muted">{{ dateLabel(item.occurredAt) }}</span>
                 </span>
               </button>
-              <UButton v-if="!item.isRead" icon="i-lucide-check" color="neutral" variant="ghost" square size="sm" class="mt-1 size-11 shrink-0" :disabled="acting || maintenance.enabled.value" aria-label="Mark notification as read" title="Mark as read" @click="mark(item)" />
+              <UButton v-if="!item.isRead" icon="i-lucide-check" color="neutral" variant="ghost" square size="sm" class="mt-1 size-11 shrink-0" :disabled="acting || maintenance.enabled.value" :aria-label="`Mark ${item.title} as read`" title="Mark as read" @click="mark(item)" />
               </div>
               <NuxtLink v-if="expanded === item.documentId && relatedAction(item)" :to="relatedAction(item) || to" class="ml-14 mb-1 inline-flex min-h-10 items-center gap-1 rounded-md px-2 text-sm font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary" @click="close">Open related page <UIcon name="i-lucide-arrow-right" class="size-4" /></NuxtLink>
             </li>

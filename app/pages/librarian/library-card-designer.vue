@@ -526,6 +526,8 @@ const returnNotice = computed({
 });
 const previewSides = ["front", "back", "both"] as const;
 const previewSide = ref<typeof previewSides[number]>("front");
+const previewPercent = ref(100);
+const previewMaxWidth = computed(() => `${560 * previewPercent.value / 100}px`);
 const loadError = ref("");
 const presetSearch = ref("");
 const busy = computed(() => loading.value || saving.value || importing.value || uploadingBackground.value || uploadingLogo.value || uploadingBackLogo.value);
@@ -1171,7 +1173,14 @@ const reportChoices: LibrarianExportChoice[] = [{
                 <button v-for="side in previewSides" :key="side" type="button" class="section-button capitalize" :aria-pressed="previewSide === side" @click="previewSide = side">{{ side }}</button>
               </div>
             </header>
-            <div class="preview-stage">
+            <div class="preview-size-controls">
+              <label for="card-designer-preview-size" class="text-sm font-medium">Preview size</label>
+              <output for="card-designer-preview-size" class="text-sm tabular-nums text-muted">{{ previewPercent }}%</output>
+              <UButton label="Reset" color="neutral" variant="ghost" size="sm" :disabled="previewPercent === 100" @click="previewPercent = 100" />
+              <input id="card-designer-preview-size" v-model.number="previewPercent" class="preview-size-slider" type="range" min="50" max="100" step="5" :aria-valuetext="`${previewPercent}% of full preview`" aria-describedby="card-designer-preview-help" />
+              <p id="card-designer-preview-help" class="text-xs text-muted">Preview only. Printing size is set separately.</p>
+            </div>
+            <div class="preview-stage" :style="{ '--designer-preview-max': previewMaxWidth }">
               <StudentLibraryCard :student="previewStudent" :membership="previewMembership" :design="draft" :display-side="previewSide" :show-actions="false" :allow-export="false" preview-mode fit-preview />
             </div>
             <div class="mobile-preview-link"><UButton label="Edit settings" color="neutral" variant="ghost" icon="i-lucide-settings" @click="goToRegion('design-settings')" /></div>
@@ -1295,11 +1304,14 @@ const reportChoices: LibrarianExportChoice[] = [{
 .preview-header { display:flex; flex-wrap:wrap; gap:.75rem; align-items:center; justify-content:space-between; border-bottom:1px solid var(--ui-border); padding:.8rem 1rem; }
 .preview-switcher { display:flex; gap:.2rem; }
 .preview-stage { background:var(--ui-bg-muted); padding:clamp(.6rem,2vw,1.5rem); }
-.preview-stage :deep(.card-preview-viewport) { max-width:560px; }
+.preview-stage :deep(.card-preview-viewport) { max-width:var(--designer-preview-max, 560px); }
+.preview-size-controls { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:.25rem .75rem; padding:.5rem 1rem; border-bottom:1px solid var(--ui-border); }
+.preview-size-slider { grid-column:1/-1; width:100%; min-height:2.75rem; accent-color:var(--ui-primary); }
+.preview-size-controls p { grid-column:1/-1; }
 .range-field { display:grid; gap:.4rem; font-size:.875rem; font-weight:500; }
 .range-field span { display:flex; justify-content:space-between; gap:.5rem; }
 .range-field output { color:var(--ui-text-muted); font-variant-numeric:tabular-nums; }
-.range-field input { width:100%; min-height:32px; accent-color:var(--ui-primary); }
+.range-field input { width:100%; min-height:44px; accent-color:var(--ui-primary); }
 .editor-footer,.mobile-preview-link { padding:.5rem .75rem; }
 .editor-footer { display:flex; justify-content:space-between; flex-wrap:wrap; border-top:1px solid var(--ui-border); }
 .editor-footer .mobile-preview-link { padding:.25rem .5rem; }

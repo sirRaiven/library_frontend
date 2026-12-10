@@ -95,7 +95,7 @@ const availabilityLabel = computed(() => {
               />
             </div>
 
-            <NuxtLink :to="to" class="mt-2 block focus-visible:outline-none">
+            <NuxtLink :to="to" class="mt-2 block rounded-sm focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
               <h2 class="line-clamp-2 text-base font-semibold leading-snug text-highlighted transition-colors hover:text-primary focus-visible:text-primary sm:text-lg">
                 {{ title }}
               </h2>
@@ -107,19 +107,19 @@ const availabilityLabel = computed(() => {
         <dl class="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
           <div class="min-w-0">
             <dt class="text-muted">ISBN</dt>
-            <dd class="mt-0.5 truncate font-medium text-highlighted">{{ isbn || 'Not recorded' }}</dd>
+            <dd class="mt-0.5 break-words font-medium text-highlighted">{{ isbn || 'Not recorded' }}</dd>
           </div>
           <div class="min-w-0">
             <dt class="text-muted">Call number</dt>
-            <dd class="mt-0.5 truncate font-medium text-highlighted">{{ callNumber || 'Not assigned' }}</dd>
+            <dd class="mt-0.5 break-words font-medium text-highlighted">{{ callNumber || 'Not assigned' }}</dd>
           </div>
         </dl>
 
-        <div class="mt-4 flex items-end justify-between gap-3 border-t border-default pt-3">
+        <div class="mt-4 flex flex-wrap items-end justify-between gap-3 border-t border-default pt-3">
           <div class="min-w-0">
             <p class="text-[11px] font-medium text-muted">Availability</p>
             <p
-              class="mt-0.5 truncate text-sm font-semibold"
+              class="mt-0.5 break-words text-sm font-semibold"
               :class="availableCopies > 0 ? 'text-success' : 'text-highlighted'"
             >
               {{ availabilityLabel }}
@@ -128,9 +128,9 @@ const availabilityLabel = computed(() => {
 
           <NuxtLink
             :to="to"
-            class="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-primary transition-colors hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            class="inline-flex min-h-11 shrink-0 items-center gap-1 text-sm font-semibold text-primary transition-colors hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
-            View details
+            View details<span class="sr-only"> for {{ title }}</span>
             <UIcon name="i-lucide-arrow-right" class="size-4" />
           </NuxtLink>
         </div>

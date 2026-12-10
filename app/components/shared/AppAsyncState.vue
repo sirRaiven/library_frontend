@@ -22,13 +22,14 @@ withDefaults(
 </script>
 
 <template>
-  <div v-if="loading" class="sncbt-loading-list" aria-busy="true" aria-live="polite">
+  <div v-if="loading" class="sncbt-loading-list" role="status">
     <span class="sr-only">Loading content</span>
-    <USkeleton v-for="index in loadingRows" :key="index" class="h-16 w-full rounded-lg" />
+    <USkeleton aria-hidden="true" v-for="index in loadingRows" :key="index" class="h-16 w-full rounded-lg" />
   </div>
 
   <UAlert
     v-else-if="error"
+    role="alert"
     color="error"
     variant="soft"
     icon="i-lucide-circle-alert"

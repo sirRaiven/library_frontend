@@ -14,7 +14,7 @@ withDefaults(defineProps<{
 
 <template>
   <section class="sncbt-data-skeleton space-y-4" role="status">
-    <span class="sr-only">{{ label }}. Please wait.</span>
+    <span class="sr-only">{{ label }}.</span>
     <template v-if="variant === 'metrics'">
       <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <div v-for="index in 4" :key="index" class="sncbt-skeleton-panel space-y-3">

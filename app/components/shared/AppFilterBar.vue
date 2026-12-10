@@ -21,6 +21,7 @@ const emit = defineEmits<{
   clear: [];
 }>();
 
+const filterPanelId = useId();
 const localMobileFiltersOpen = ref(props.mobileFiltersOpen);
 watch(() => props.mobileFiltersOpen, (value) => {
   localMobileFiltersOpen.value = value;
@@ -57,15 +58,18 @@ const toggleMobileFilters = () => {
           v-if="$slots.filters"
           :label="activeCount > 0 ? `Filters (${activeCount})` : 'Filters'"
           icon="i-lucide-sliders-horizontal"
+          type="button"
           color="neutral"
           variant="outline"
           size="sm"
           :aria-expanded="resolvedMobileFiltersOpen"
+          :aria-controls="filterPanelId"
           @click="toggleMobileFilters"
         />
         <UButton
           v-if="showClear && activeCount > 0"
           label="Clear"
+          type="button"
           color="neutral"
           variant="ghost"
           size="sm"
@@ -73,13 +77,15 @@ const toggleMobileFilters = () => {
         />
       </div>
 
-      <div v-if="$slots.actions" class="sncbt-filter-bar__actions">
+      <div v-if="$slots.actions || (showClear && activeCount > 0)" class="sncbt-filter-bar__actions">
+        <UButton v-if="showClear && activeCount > 0" class="hidden md:inline-flex" label="Clear" color="neutral" variant="ghost" size="sm" type="button" @click="emit('clear')" />
         <slot name="actions" />
       </div>
     </div>
 
     <div
       v-if="$slots.filters"
+      :id="filterPanelId"
       class="sncbt-filter-bar__advanced"
       :class="resolvedMobileFiltersOpen ? 'sncbt-filter-bar__advanced--open' : ''"
     >

@@ -180,7 +180,7 @@ onMounted(() => {
             class="mt-5 space-y-4" @submit="handleLogin">
             <UFormField name="identifier" label="Email or username">
               <UInput v-model="form.identifier" color="neutral" variant="outline"
-                placeholder="Enter email or username" autocomplete="username" size="xl"
+                placeholder="Enter email or username" autocomplete="username" autocapitalize="none" :spellcheck="false" size="xl"
                 :disabled="isLoggingIn" class="w-full"
                 :ui="{ base: 'h-12 rounded-lg' }" />
             </UFormField>
@@ -195,7 +195,7 @@ onMounted(() => {
                     :disabled="isLoggingIn"
                     :aria-label="showPassword ? 'Hide password' : 'Show password'"
                     @click="showPassword = !showPassword">
-                    <UIcon :name="showPassword ? 'i-lucide-eye-off' : 'i-lucide-eye'" class="size-4" />
+                    <UIcon :name="showPassword ? 'i-lucide-eye-off' : 'i-lucide-eye'" class="size-4" aria-hidden="true" />
                   </button>
                 </template>
               </UInput>

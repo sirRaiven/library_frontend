@@ -2586,3 +2586,35 @@ body {
     .sncbt-related-tasks { padding-top:.5rem; }
   }
 }
+
+/* Phase 8: focused accessibility and responsive refinements. Screen only. */
+@media screen {
+  .sncbt-route-content-pending { visibility: hidden; }
+  .sncbt-route-skeleton { opacity: 1; animation: none; }
+  .sncbt-filter-bar__primary { flex-wrap: wrap; }
+  .sncbt-filter-bar__quick { min-width: 0; }
+  .sncbt-filter-bar__search :where(input) { min-width: 0; }
+  .sncbt-dialog-frame__body, .sncbt-dialog-frame__footer { min-width: 0; overflow-wrap: anywhere; }
+  .sncbt-page-header h1, .sncbt-empty-state h3, .sncbt-record-card { overflow-wrap: anywhere; }
+  .sncbt-mobile-bottom-nav__label { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
+  .sncbt-skip-link { transition: none; }
+  .sncbt-password-toggle { width: 2.5rem; height: 2.5rem; }
+  #main-content:focus-visible { outline-offset: -2px; }
+  .sncbt-responsive-data-view { min-width: 0; }
+  .sncbt-responsive-data-view > [role="region"] { min-width: 0; }
+}
+@media screen and (min-width: 768px) {
+  .sncbt-filter-bar__mobile-controls { display: none; }
+}
+@media screen and (max-width: 767px) {
+  .sncbt-filter-bar__quick { flex-wrap: wrap; overflow-x: visible; }
+  .sncbt-filter-bar__actions { margin-inline-start: 0; }
+  .sncbt-filter-bar__mobile-controls :where(button),
+  .sncbt-filter-bar__actions :where(button),
+  .sncbt-dialog-frame__footer :where(button) { min-height: var(--sncbt-touch-target); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .sncbt-portal-view :where(button, [role="button"]):not(:disabled):active,
+  .sncbt-signin :where(button):not(:disabled):active { transform: none; }
+}

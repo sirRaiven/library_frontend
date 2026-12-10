@@ -82,6 +82,13 @@ async function load() {
   }
 }
 
+function clearFilters() {
+  search.value = "";
+  category.value = ALL_CATEGORIES;
+  availability.value = "all";
+  sort.value = "title-asc";
+}
+
 function reloadFirstPage() {
   if (page.value !== 1) {
     page.value = 1;
@@ -91,17 +98,18 @@ function reloadFirstPage() {
   void load();
 }
 
-watch([category, availability, sort], () => {
+watch([search, category, availability, sort], ([, nextCategory, nextAvailability, nextSort], [, previousCategory, previousAvailability, previousSort]) => {
   if (searchTimer) clearTimeout(searchTimer);
-  reloadFirstPage();
+  if (nextCategory !== previousCategory || nextAvailability !== previousAvailability || nextSort !== previousSort) {
+    reloadFirstPage();
+  } else {
+    searchTimer = setTimeout(reloadFirstPage, 350);
+  }
 });
 watch(page, () => {
+  if (searchTimer) clearTimeout(searchTimer);
   syncRouteQuery();
   void load();
-});
-watch(search, () => {
-  if (searchTimer) clearTimeout(searchTimer);
-  searchTimer = setTimeout(reloadFirstPage, 350);
 });
 
 onMounted(() => {
@@ -121,7 +129,7 @@ onBeforeUnmount(() => {
       <FacultyPageHeader
         eyebrow="Library collection"
         title="Book Collection"
-        description="Search the physical collection and check copy availability. Bring the book and your digital library barcode to the Library counter for checkout."
+        description="Find available books. Bring your faculty barcode to the Library counter to borrow."
         icon="i-lucide-book-open"
       >
         <template #actions>
@@ -147,13 +155,15 @@ onBeforeUnmount(() => {
 
       <AppFilterBar
         title="Find books"
+        show-clear
+        @clear="clearFilters"
         :active-count="(search.trim() ? 1 : 0) + (category !== ALL_CATEGORIES ? 1 : 0) + (availability !== 'all' ? 1 : 0) + (sort !== 'title-asc' ? 1 : 0)"
       >
         <template #search>
           <UInput
             v-model="search"
             icon="i-lucide-search"
-            placeholder="Search title, author, ISBN, or call number"
+            placeholder="Search books by title, author or ISBN"
             class="w-full"
             aria-label="Search Faculty book collection"
           />

@@ -18,12 +18,12 @@ function changeTheme() { colorMode.preference = colorMode.value === 'dark' ? 'li
       <UIcon :name="open ? 'i-lucide-x' : 'i-lucide-menu'" class="size-5" aria-hidden="true" />
       <span class="sncbt-mobile-bottom-nav__label">{{ label }}</span>
     </button>
-    <UButton v-else class="lg:hidden size-10" :icon="open ? 'i-lucide-x' : 'i-lucide-menu'" color="neutral" :variant="open ? 'soft' : 'ghost'" square aria-label="Menu" :aria-expanded="open" aria-haspopup="dialog" />
+    <UButton v-else class="lg:hidden size-11" :icon="open ? 'i-lucide-x' : 'i-lucide-menu'" color="neutral" :variant="open ? 'soft' : 'ghost'" square aria-label="Menu" :aria-expanded="open" aria-haspopup="dialog" />
     <template #content>
       <section class="mobile-menu-panel" aria-label="Navigation menu">
         <header class="flex shrink-0 items-center justify-between border-b border-default px-4 py-2">
           <h2 class="text-base font-semibold text-highlighted">Menu</h2>
-          <UButton icon="i-lucide-x" color="neutral" variant="ghost" square class="size-10" aria-label="Close menu" @click="open = false" />
+          <UButton icon="i-lucide-x" color="neutral" variant="ghost" square class="size-11" aria-label="Close menu" @click="open = false" />
         </header>
         <nav class="min-h-0 overflow-y-auto overscroll-contain px-3 py-2" aria-label="More navigation">
           <div v-for="group in groups" :key="group.label" class="mb-3 last:mb-0">
@@ -50,7 +50,7 @@ function changeTheme() { colorMode.preference = colorMode.value === 'dark' ? 'li
   display: flex;
   flex-direction: column;
   width: min(30rem, calc(100vw - 24px));
-  max-height: min(34rem, calc(100dvh - 7.5rem - env(safe-area-inset-bottom)), var(--reka-popover-content-available-height, 100dvh));
+  max-height: min(34rem, calc(100dvh - 7.5rem - env(safe-area-inset-bottom, 0px)), var(--reka-popover-content-available-height, 100dvh));
   min-width: 0;
   overflow: hidden;
 }

@@ -31,17 +31,19 @@ const route = useRoute();
     class="sncbt-mobile-bottom-nav lg:hidden"
     aria-label="Primary mobile navigation"
   >
-    <div class="sncbt-mobile-bottom-nav__inner">
+    <div class="sncbt-mobile-bottom-nav__inner"
+      :style="{ gridTemplateColumns: `repeat(${props.items.length + 1}, minmax(0, 1fr))` }">
       <NuxtLink
         v-for="item in props.items"
         :key="item.to"
         :to="item.to"
         class="sncbt-mobile-bottom-nav__item"
         :class="{ 'sncbt-mobile-bottom-nav__item--active': item.active }"
+        :aria-label="item.badge !== undefined && String(item.badge) !== '0' ? `${item.label}, ${item.badge}` : item.label"
         :aria-current="item.active ? (route.path === item.to ? 'page' : 'location') : undefined"
       >
         <span class="relative inline-flex">
-          <UIcon :name="item.icon" class="size-5" />
+          <UIcon :name="item.icon" class="size-5" aria-hidden="true" />
           <span
             v-if="item.badge !== undefined && String(item.badge) !== '0'"
             class="sncbt-mobile-bottom-nav__badge"

@@ -10,7 +10,7 @@ const pageKind = computed(() => {
 
 <template>
   <section class="sncbt-route-skeleton" role="status">
-    <span class="sr-only">Loading Library page. Please wait.</span>
+    <span class="sr-only">Loading Library page.</span>
     <div class="sncbt-skeleton-heading">
       <div class="space-y-3">
         <USkeleton aria-hidden="true" class="h-3 w-28 rounded" />
