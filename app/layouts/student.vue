@@ -7,6 +7,7 @@ import AppPageLoadingSkeleton from "~/components/shared/AppPageLoadingSkeleton.v
 import PortalBreadcrumbs from "~/components/shared/PortalBreadcrumbs.vue";
 import AppSkipLink from "~/components/shared/AppSkipLink.vue";
 import AppSignOutModal from "~/components/shared/AppSignOutModal.vue";
+import MemberProfilePhoto from "~/components/shared/MemberProfilePhoto.vue";
 import SystemMaintenanceBanner from "~/components/shared/SystemMaintenanceBanner.vue";
 import PortalMobileMenu from "~/components/shared/PortalMobileMenu.vue";
 import PortalMobileBottomNav from "~/components/shared/PortalMobileBottomNav.vue";
@@ -43,6 +44,11 @@ const userInitials = computed(() => {
   const parts = userName.value.trim().split(/\s+/).filter(Boolean);
   return parts.slice(0, 2).map(part => part[0]?.toUpperCase()).join("") || "S";
 });
+
+const profilePhotoReady = ref(false);
+watch(() => auth.user.value?.id, () => { profilePhotoReady.value = false; }, { flush: "sync" });
+watch(dashboard.data, () => { profilePhotoReady.value = Boolean(auth.user.value); }, { flush: "sync" });
+const accountPhoto = computed(() => profilePhotoReady.value ? (dashboard.student.value?.photoUrl ?? null) : null);
 
 function active(path: string, exact = false) {
   return exact
@@ -164,7 +170,7 @@ const accountItems = computed<DropdownMenuItem[][]>(() => [
       label: userName.value,
       description: studentNumber.value,
       type: "label",
-      avatar: { text: userInitials.value },
+      slot: "account-profile",
     },
   ],
   [
@@ -235,6 +241,10 @@ onMounted(async () => {
   await maintenance.refresh().catch(() => undefined);
   await auth.initialize();
   await initializeMonitoring();
+  // Pages other than Dashboard and Membership do not fetch the dashboard themselves.
+  if (!["/student/dashboard", "/student/library-card"].includes(route.path)) {
+    void dashboard.refresh().catch(() => undefined);
+  }
   notificationCenter.startPolling(120_000);
 });
 
@@ -334,7 +344,7 @@ onBeforeUnmount(() => {
             :aria-label="collapsed ? `Open account menu for ${userName}` : 'Open Student account menu'"
             :ui="{ base: collapsed ? 'justify-center' : 'justify-start' }"
           >
-            <UAvatar :alt="userName" :text="userInitials" size="sm" class="shrink-0" />
+            <MemberProfilePhoto :photo-url="accountPhoto" :name="userName" size="avatar" />
             <div
               class="min-w-0 overflow-hidden text-left transition-[max-width,opacity] duration-200"
               :class="collapsed ? 'pointer-events-none max-w-0 opacity-0' : 'max-w-44 flex-1 opacity-100'"
@@ -343,6 +353,11 @@ onBeforeUnmount(() => {
               <p class="truncate text-xs text-muted">{{ studentNumber }}</p>
             </div>
           </UButton>
+          <template #account-profile-leading>
+
+            <MemberProfilePhoto :photo-url="accountPhoto" :name="userName" size="avatar" />
+
+          </template>
         </UDropdownMenu>
       </template>
     </UDashboardSidebar>
@@ -398,13 +413,18 @@ onBeforeUnmount(() => {
               :ui="{ content: 'w-64' }"
             >
               <UButton color="neutral" variant="ghost" :aria-label="`${userInitials} · Student account menu`">
-                <UAvatar :alt="userName" :text="userInitials" size="sm" />
+                <MemberProfilePhoto :photo-url="accountPhoto" :name="userName" size="avatar" />
                 <span class="hidden min-w-0 text-left 2xl:block">
                   <span class="block max-w-36 truncate text-xs font-semibold text-highlighted">{{ userName }}</span>
                   <span class="block text-xs font-normal text-muted">Student</span>
                 </span>
                 <UIcon name="i-lucide-chevron-down" class="hidden size-3.5 text-muted 2xl:block" aria-hidden="true" />
               </UButton>
+              <template #account-profile-leading>
+
+                <MemberProfilePhoto :photo-url="accountPhoto" :name="userName" size="avatar" />
+
+              </template>
             </UDropdownMenu>
           </template>
         </UDashboardNavbar>
@@ -440,6 +460,7 @@ onBeforeUnmount(() => {
     description="Your Student Portal session will be closed. You will need to sign in again to access your Library records."
     :account-name="userName"
     :account-detail="studentNumber"
+    :account-photo="accountPhoto"
     @confirm="signOut"
   />
 </template>

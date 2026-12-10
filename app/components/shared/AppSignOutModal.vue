@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MemberProfilePhoto from "~/components/shared/MemberProfilePhoto.vue";
 const open = defineModel<boolean>("open", {
   default: false,
 });
@@ -10,6 +11,7 @@ const props = withDefaults(
     description: string;
     accountName?: string;
     accountDetail?: string;
+    accountPhoto?: string | null;
     confirmLabel?: string;
     cancelLabel?: string;
   }>(),
@@ -122,7 +124,8 @@ function confirmSignOut() {
             v-if="accountName"
             class="mt-5 flex min-w-0 items-center gap-3 rounded-lg border border-default bg-elevated/35 p-3.5"
           >
-            <UAvatar
+            <MemberProfilePhoto v-if="accountPhoto" :photo-url="accountPhoto" :name="accountName" size="avatar-md" class="ring-2 ring-primary/10" />
+            <UAvatar v-else
               :alt="accountName"
               :text="accountInitials"
               size="md"

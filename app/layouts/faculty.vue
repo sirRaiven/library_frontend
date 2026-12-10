@@ -7,6 +7,7 @@ import AppPageLoadingSkeleton from "~/components/shared/AppPageLoadingSkeleton.v
 import PortalBreadcrumbs from "~/components/shared/PortalBreadcrumbs.vue";
 import AppSkipLink from "~/components/shared/AppSkipLink.vue";
 import AppSignOutModal from "~/components/shared/AppSignOutModal.vue";
+import MemberProfilePhoto from "~/components/shared/MemberProfilePhoto.vue";
 import SystemMaintenanceBanner from "~/components/shared/SystemMaintenanceBanner.vue";
 import PortalMobileMenu from "~/components/shared/PortalMobileMenu.vue";
 import PortalMobileBottomNav from "~/components/shared/PortalMobileBottomNav.vue";
@@ -37,6 +38,11 @@ const initials = computed(() => {
   const parts = userName.value.trim().split(/\s+/).filter(Boolean);
   return parts.slice(0, 2).map(part => part[0]?.toUpperCase()).join("") || "F";
 });
+
+const profilePhotoReady = ref(false);
+watch(() => auth.user.value?.id, () => { profilePhotoReady.value = false; }, { flush: "sync" });
+watch(portal.dashboard, () => { profilePhotoReady.value = Boolean(auth.user.value); }, { flush: "sync" });
+const accountPhoto = computed(() => profilePhotoReady.value ? (faculty.value?.photoUrl ?? null) : null);
 
 function active(path: string, exact = false) {
   return exact
@@ -121,7 +127,7 @@ const accountItems = computed<DropdownMenuItem[][]>(() => [
       label: userName.value,
       description: employeeNo.value,
       type: "label",
-      avatar: { text: initials.value },
+      slot: "account-profile",
     },
   ],
   [
@@ -169,7 +175,7 @@ onMounted(async () => {
   await auth.initialize();
   // Dashboard and Profile already load this summary. Elsewhere it supplies the
   // sidebar account details without touching the active page's loading state.
-  if (!["/faculty/dashboard", "/faculty/profile"].includes(route.path) && !portal.dashboard.value.generatedAt) {
+  if (!["/faculty/dashboard", "/faculty/profile"].includes(route.path)) {
     void portal.loadDashboard({ background: true }).catch(() => undefined);
   }
 
@@ -271,7 +277,7 @@ onMounted(async () => {
             class="w-full rounded-lg snclibis-account-trigger"
             :ui="{ base: collapsed ? 'justify-center' : 'justify-start' }"
           >
-            <UAvatar :alt="userName" :text="initials" size="sm" class="shrink-0" />
+            <MemberProfilePhoto :photo-url="accountPhoto" :name="userName" size="avatar" />
             <div
               class="min-w-0 overflow-hidden text-left transition-all"
               :class="collapsed ? 'pointer-events-none max-w-0 opacity-0' : 'max-w-44 flex-1 opacity-100'"
@@ -280,6 +286,11 @@ onMounted(async () => {
               <p class="truncate text-xs text-muted">{{ employeeNo }}</p>
             </div>
           </UButton>
+          <template #account-profile-leading>
+
+            <MemberProfilePhoto :photo-url="accountPhoto" :name="userName" size="avatar" />
+
+          </template>
         </UDropdownMenu>
       </template>
     </UDashboardSidebar>
@@ -324,13 +335,18 @@ onMounted(async () => {
 
             <UDropdownMenu :items="accountItems" :content="{ align: 'end' }">
               <UButton color="neutral" variant="ghost" :aria-label="`${initials} · Faculty account menu`">
-                <UAvatar :text="initials" :alt="userName" size="sm" />
+                <MemberProfilePhoto :photo-url="accountPhoto" :name="userName" size="avatar" />
                 <span class="hidden min-w-0 text-left 2xl:block">
                   <span class="block max-w-36 truncate text-xs font-semibold text-highlighted">{{ userName }}</span>
                   <span class="block text-xs font-normal text-muted">Faculty</span>
                 </span>
                 <UIcon name="i-lucide-chevron-down" class="hidden size-3.5 text-muted 2xl:block" aria-hidden="true" />
               </UButton>
+              <template #account-profile-leading>
+
+                <MemberProfilePhoto :photo-url="accountPhoto" :name="userName" size="avatar" />
+
+              </template>
             </UDropdownMenu>
           </template>
         </UDashboardNavbar>
@@ -364,6 +380,7 @@ onMounted(async () => {
       description="Your Faculty Portal session will be closed. You will need to sign in again to view department Library records."
       :account-name="userName"
       :account-detail="employeeNo"
+    :account-photo="accountPhoto"
       @confirm="signOut"
     />
   </UDashboardGroup>
