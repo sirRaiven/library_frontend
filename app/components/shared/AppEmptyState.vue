@@ -14,7 +14,7 @@ withDefaults(
 </script>
 
 <template>
-  <div class="sncbt-empty-state" :class="compact ? '!py-6' : ''">
+  <div class="sncbt-empty-state libis-state-reveal" :class="compact ? '!py-6' : ''">
     <div class="sncbt-empty-icon mx-auto flex size-11 items-center justify-center rounded-xl" aria-hidden="true">
       <UIcon :name="icon" class="size-5" />
     </div>

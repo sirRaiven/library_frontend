@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import LibraryFooter from "~/components/shared/LibraryFooter.vue";
 import LibraryBrand from "~/components/shared/LibraryBrand.vue";
 import { mobileNavigation } from "~/utils/portal-task-navigation";
 import { mobileMenuGroups } from "~/utils/mobile-menu-groups";
-import LibraryInformationMenu from '~/components/shared/LibraryInformationMenu.vue';
 import AppPageLoadingSkeleton from "~/components/shared/AppPageLoadingSkeleton.vue";
 import PortalBreadcrumbs from "~/components/shared/PortalBreadcrumbs.vue";
 import AppSkipLink from "~/components/shared/AppSkipLink.vue";
@@ -391,7 +391,7 @@ onBeforeUnmount(() => {
             />
 
             <UColorModeButton class="hidden sm:inline-flex" color="neutral" variant="ghost" />
-            <LibraryInformationMenu />
+
             <UDropdownMenu
               :items="accountItems"
               :content="{ align: 'end', sideOffset: 8 }"
@@ -412,15 +412,16 @@ onBeforeUnmount(() => {
 
       <template #body>
         <main id="main-content" tabindex="-1" class="sncbt-mobile-bottom-nav-spacer min-h-[calc(100dvh-var(--ui-header-height))] text-default transition-colors">
-          <div class="sncbt-portal-frame">
+          <div class="sncbt-portal-frame libis-portal-frame">
             <SystemMaintenanceBanner />
             <PortalBreadcrumbs />
             <div class="sncbt-portal-view">
               <AppPageLoadingSkeleton v-if="pageLoading" />
-              <div :inert="pageLoading ? true : undefined" :aria-busy="pageLoading" class="min-w-0" :class="{ 'sncbt-route-content-pending': pageLoading }">
+              <div :inert="pageLoading ? true : undefined" :aria-busy="pageLoading" class="min-w-0 libis-route-content" :class="{ 'sncbt-route-content-pending': pageLoading }">
                 <slot />
               </div>
             </div>
+            <LibraryFooter variant="portal" />
           </div>
         </main>
       </template>

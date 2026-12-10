@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import LibraryBrand from "~/components/shared/LibraryBrand.vue";
-import LibraryInformationLinks from '~/components/shared/LibraryInformationLinks.vue';
+import LibraryFooter from "~/components/shared/LibraryFooter.vue";
 import { signInErrorMessage } from "~/utils/user-facing-error";
 import type {
   FormError,
@@ -145,86 +144,155 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="sncbt-signin min-h-dvh bg-[var(--sncbt-canvas)] text-default">
-    <div class="mx-auto flex min-h-dvh max-w-6xl flex-col px-5 py-5 sm:px-8 lg:px-10">
-      <header class="flex items-center justify-between gap-4 border-b border-default/80 pb-5">
-        <div class="flex min-w-0 items-center gap-3.5">
-          <LibraryBrand caption="St. Nicolas College of Business and Technology" />
-        </div>
+  <div class="sncbt-signin libis-login min-h-dvh text-default">
+    <div class="libis-login__shell">
+      <header class="libis-login__toolbar">
         <UColorModeButton color="neutral" variant="ghost" square size="lg" aria-label="Change color theme" />
       </header>
 
-      <main id="main-content" tabindex="-1" class="sncbt-centered-signin-v3 flex flex-1 items-center justify-center py-8 sm:py-12">
-        <section class="snclibis-signin-panel w-full max-w-[27rem] rounded-xl border border-default bg-default p-5 sm:p-8" aria-labelledby="signin-heading">
-          <div class="mb-5">
-            <h1 id="signin-heading" class="text-2xl font-semibold tracking-tight text-highlighted">Sign in to SNC-LIBIS</h1>
+      <main id="main-content" tabindex="-1" class="libis-login__main">
+        <div class="libis-login__content">
+          <div class="libis-login__identity">
+            <img src="/sncbt-library-logo.png" alt="" width="68" height="68" class="libis-login__logo" decoding="async" />
+            <p class="libis-login__name">SNC-LIBIS</p>
+            <p class="libis-login__expansion">Library Integrated Services and Information System</p>
           </div>
 
-          <div class="space-y-3">
-            <UAlert v-if="maintenance.enabled.value" color="warning" variant="soft"
-              icon="i-lucide-construction" title="Library maintenance"
-              description="Some Library features are temporarily limited. You can still sign in and view available information." />
-            <UAlert v-if="blockedDeviceNotice" color="error" variant="soft"
-              icon="i-lucide-shield-ban" title="Sign-in unavailable on this device"
-              :description="blockedDeviceNotice" />
-            <UAlert v-if="membershipAccessNotice" color="warning" variant="soft"
-              icon="i-lucide-calendar-x-2" title="Library access needs attention"
-              :description="membershipAccessNotice" />
-          </div>
+          <section class="libis-login__panel" aria-labelledby="signin-heading">
+            <h1 id="signin-heading" class="text-xl font-semibold tracking-tight text-highlighted">Sign in</h1>
 
-          <UForm :validate="validate" :state="form" :aria-busy="isLoggingIn"
-            class="mt-5 space-y-4" @submit="handleLogin">
-            <UFormField name="identifier" label="Email or username">
-              <UInput v-model="form.identifier" color="neutral" variant="outline"
-                placeholder="Enter email or username" autocomplete="username" autocapitalize="none" :spellcheck="false" size="xl"
-                :disabled="isLoggingIn" class="w-full"
-                :ui="{ base: 'h-12 rounded-lg' }" />
-            </UFormField>
+            <div v-if="maintenance.enabled.value || blockedDeviceNotice || membershipAccessNotice" class="mt-4 space-y-2">
+              <UAlert v-if="maintenance.enabled.value" color="warning" variant="soft"
+                icon="i-lucide-construction" title="Library maintenance"
+                description="Some Library features are temporarily limited. You can still sign in and view available information." />
+              <UAlert v-if="blockedDeviceNotice" color="error" variant="soft"
+                icon="i-lucide-shield-ban" title="Sign-in unavailable on this device"
+                :description="blockedDeviceNotice" />
+              <UAlert v-if="membershipAccessNotice" color="warning" variant="soft"
+                icon="i-lucide-calendar-x-2" title="Library access needs attention"
+                :description="membershipAccessNotice" />
+            </div>
 
-            <UFormField name="password" label="Password">
-              <UInput v-model="form.password" :type="showPassword ? 'text' : 'password'"
-                color="neutral" variant="outline"
-                placeholder="Enter password" autocomplete="current-password"
-                size="xl" :disabled="isLoggingIn" class="w-full" :ui="{ base: 'h-12 rounded-lg' }">
-                <template #trailing>
-                  <button type="button" class="sncbt-password-toggle"
-                    :disabled="isLoggingIn"
-                    :aria-label="showPassword ? 'Hide password' : 'Show password'"
-                    @click="showPassword = !showPassword">
-                    <UIcon :name="showPassword ? 'i-lucide-eye-off' : 'i-lucide-eye'" class="size-4" aria-hidden="true" />
-                  </button>
-                </template>
-              </UInput>
-            </UFormField>
+            <UForm :validate="validate" :state="form" :aria-busy="isLoggingIn"
+              class="mt-5 space-y-4" @submit="handleLogin">
+              <UFormField name="identifier" label="Email or username">
+                <UInput v-model="form.identifier" color="neutral" variant="outline"
+                  autocomplete="username" autocapitalize="none" :spellcheck="false" size="xl"
+                  :disabled="isLoggingIn" class="w-full"
+                  :ui="{ base: 'h-12 rounded-lg' }" />
+              </UFormField>
 
-            <UButton type="submit" color="primary" size="xl" block
-              :loading="isLoggingIn" :disabled="isLoggingIn"
-              class="sncbt-signin-submit h-12 rounded-lg font-semibold">
-              {{ isLoggingIn ? 'Signing in…' : 'Sign in' }}
-            </UButton>
-          </UForm>
+              <UFormField name="password" label="Password">
+                <UInput v-model="form.password" :type="showPassword ? 'text' : 'password'"
+                  color="neutral" variant="outline" autocomplete="current-password"
+                  size="xl" :disabled="isLoggingIn" class="w-full" :ui="{ base: 'h-12 rounded-lg' }">
+                  <template #trailing>
+                    <button type="button" class="sncbt-password-toggle libis-login__password-toggle"
+                      :disabled="isLoggingIn"
+                      :aria-label="showPassword ? 'Hide password' : 'Show password'"
+                      @click="showPassword = !showPassword">
+                      <UIcon :name="showPassword ? 'i-lucide-eye-off' : 'i-lucide-eye'" class="size-5" aria-hidden="true" />
+                    </button>
+                  </template>
+                </UInput>
+              </UFormField>
 
-          <div role="status" class="sr-only">{{ loginStatus }}</div>
-          <div v-if="isLoggingIn" class="sncbt-signin-progress mt-3" aria-hidden="true"><span /></div>
-          <UAlert v-if="loginError" class="mt-4" role="alert" color="error" variant="soft"
-            icon="i-lucide-circle-alert" title="Unable to sign in" :description="loginError" />
-
-          <div class="mt-5 border-t border-default/80 pt-4">
-            <p class="flex items-start gap-2 text-xs leading-5 text-muted">
-              <UIcon name="i-lucide-circle-help" class="mt-0.5 size-4 shrink-0" />
-              Need account help? Contact Library staff.
-            </p>
-          </div>
-        </section>
+              <UAlert v-if="loginError" role="alert" color="error" variant="soft"
+                icon="i-lucide-circle-alert" title="Unable to sign in" :description="loginError" />
+              <UButton type="submit" color="primary" size="xl" block
+                :loading="isLoggingIn" :disabled="isLoggingIn"
+                class="h-12 rounded-lg font-semibold">
+                {{ isLoggingIn ? 'Signing in…' : 'Sign in' }}
+              </UButton>
+            </UForm>
+            <div role="status" class="sr-only">{{ loginStatus }}</div>
+          </section>
+          <p class="libis-login__help">Need account help? Contact Library staff.</p>
+        </div>
       </main>
 
-      <footer class="border-t border-default/80 py-5 text-xs text-muted">
-        <!-- sncbt-information-footer-v3 -->
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <span>St. Nicolas College of Business and Technology · Library Office</span>
-          <LibraryInformationLinks class="shrink-0" />
-        </div>
-      </footer>
+      <LibraryFooter />
     </div>
   </div>
 </template>
+
+<style scoped>
+.libis-login__shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  max-width: 96rem;
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 3vw, 2.5rem);
+}
+.libis-login__toolbar {
+  display: flex;
+  justify-content: flex-end;
+  padding-block: .75rem;
+}
+.libis-login__toolbar :deep(button) { min-width: 44px; min-height: 44px; }
+.libis-login__main {
+  flex: 1 0 auto;
+  display: grid;
+  place-items: center;
+  padding-block: clamp(1rem, 4vh, 2.5rem);
+  min-width: 0;
+}
+.libis-login__content { width: 100%; max-width: 27rem; min-width: 0; }
+.libis-login__identity { text-align: center; margin-bottom: 1.5rem; }
+.libis-login__logo {
+  display: block;
+  width: 4.25rem;
+  height: 4.25rem;
+  object-fit: contain;
+  margin: 0 auto .75rem;
+  padding: 3px;
+  border-radius: .75rem;
+  background: #fff;
+}
+.libis-login__name {
+  font-size: 1.75rem;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -.025em;
+  color: var(--ui-text-highlighted);
+}
+.libis-login__expansion {
+  color: var(--ui-text-muted);
+  font-size: .875rem;
+  line-height: 1.5;
+  margin: .375rem auto 0;
+  max-width: 23rem;
+  text-wrap: balance;
+}
+.libis-login__panel {
+  background: var(--ui-bg);
+  border: 1px solid var(--ui-border);
+  border-radius: .875rem;
+  padding: clamp(1.125rem, 4vw, 2rem);
+  box-shadow: 0 2px 10px rgb(15 23 42 / .035);
+}
+.libis-login__password-toggle { width: 2.75rem; height: 2.75rem; }
+.libis-login__help {
+  color: var(--ui-text-muted);
+  text-align: center;
+  font-size: .8125rem;
+  line-height: 1.5;
+  margin-top: 1rem;
+}
+@media (max-width: 639px) {
+  .libis-login__identity { margin-bottom: 1.125rem; }
+  .libis-login__logo { width: 3.75rem; height: 3.75rem; }
+  .libis-login__name { font-size: 1.5rem; }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  .libis-login__identity { animation: libis-login-identity-in 220ms ease-out both; }
+  @keyframes libis-login-identity-in {
+    from { opacity: .7; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .libis-login__identity { animation: none; }
+}
+</style>

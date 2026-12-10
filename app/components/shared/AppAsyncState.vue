@@ -29,6 +29,7 @@ withDefaults(
 
   <UAlert
     v-else-if="error"
+    class="libis-state-reveal"
     role="alert"
     color="error"
     variant="soft"

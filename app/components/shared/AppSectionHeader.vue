@@ -16,7 +16,7 @@ withDefaults(
 
 <template>
   <div
-    class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"
+    class="libis-section-heading flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"
     :class="compact ? 'mb-3' : 'mb-4'"
   >
     <div class="min-w-0">

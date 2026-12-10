@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import LibraryInformationLinks from '~/components/shared/LibraryInformationLinks.vue';
+import LibraryFooter from "~/components/shared/LibraryFooter.vue";
 import StudentRestrictedInput from "~/components/shared/StudentRestrictedInput.vue";
 import { studentProfileInputErrors } from "~/utils/student-input-rules";
 import { sectionOptions, sectionFromSelection, validStudentSection, compactYearSection } from "~/utils/student-registration-format";
@@ -204,7 +204,7 @@ function registrationErrors(state: PublicStudentRegistrationInput): FormError[] 
     });
   }
   if (!state.privacyNoticeAccepted) {
-    errors.push({ name: "privacyNoticeAccepted", message: "Accept the privacy notice." });
+    errors.push({ name: "privacyNoticeAccepted", message: "Acknowledge how your information will be used." });
   }
   if (!state.termsAccepted) {
     errors.push({ name: "termsAccepted", message: "Confirm that the information is accurate." });
@@ -225,7 +225,7 @@ function helpErrors(state: CredentialHelpInput): FormError[] {
     errors.push({ name: "email", message: "Enter the registered email or contact number." });
   }
   if (!state.privacyNoticeAccepted) {
-    errors.push({ name: "privacyNoticeAccepted", message: "Accept the privacy notice." });
+    errors.push({ name: "privacyNoticeAccepted", message: "Acknowledge how your information will be used." });
   }
   return errors;
 }
@@ -376,7 +376,7 @@ onMounted(() => {
 
 <template>
   <AppSkipLink />
-  <div class="sncbt-public-registration-shell min-h-dvh bg-[var(--sncbt-canvas)] text-default">
+  <div class="sncbt-public-registration-shell flex min-h-dvh flex-col bg-[var(--sncbt-canvas)] text-default">
     <header class="sncbt-navbar-surface border-b border-default/70">
       <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
         <div class="flex min-w-0 items-center gap-3">
@@ -395,8 +395,7 @@ onMounted(() => {
       </div>
     </header>
 
-    <main id="main-content" tabindex="-1" class="sncbt-page-shell py-8 lg:py-10">
-      <LibraryInformationLinks new-tab class="mb-5" />
+    <main id="main-content" tabindex="-1" class="sncbt-page-shell flex-1 py-8 lg:py-10">
       <AppDataSkeleton v-if="accessLoading" variant="form" :rows="8" label="Checking student registration availability" />
 
       <UAlert
@@ -549,7 +548,8 @@ onMounted(() => {
           </section>
 
           <section v-show="registrationStep === 1" class="sncbt-form-section">
-            <LibraryInformationLinks new-tab class="mb-4" />
+            <h3 class="text-base font-semibold text-highlighted">Information use</h3>
+            <p class="mt-2 mb-4 text-sm leading-relaxed text-muted">Your school, contact and account details are used to verify your identity, manage library membership and cards, record library transactions, and protect account access. Authorized staff can access records for library duties. Contact Library staff to correct your records or request referral to the school's data protection officer.</p>
             <UFormField name="privacyNoticeAccepted"><UCheckbox v-model="registration.privacyNoticeAccepted" label="I understand that my information will be used for library membership, account verification, and library card processing." /></UFormField>
             <UFormField name="termsAccepted" class="mt-4"><UCheckbox v-model="registration.termsAccepted" label="I confirm that the submitted information is complete and matches my school records." /></UFormField>
           </section>
@@ -580,11 +580,13 @@ onMounted(() => {
             <UFormField name="lastName" label="Last Name" required><UInput v-model="credentialHelp.lastName" class="w-full" /></UFormField>
             <UFormField name="contactNo" label="Registered Contact Number" class="md:col-span-2"><UInput v-model="credentialHelp.contactNo" class="w-full" /></UFormField>
           </div>
-          <UFormField name="privacyNoticeAccepted" class="mt-5"><UCheckbox v-model="credentialHelp.privacyNoticeAccepted" label="I authorize the Library to use these details only to locate and validate my existing account." /></UFormField>
+          <p class="mt-5 text-sm leading-relaxed text-muted">Your submitted details are used to locate and verify your account. Contact Library staff if you need to correct your information or ask about its handling.</p>
+          <UFormField name="privacyNoticeAccepted" class="mt-3"><UCheckbox v-model="credentialHelp.privacyNoticeAccepted" label="I authorize the Library to use these details only to locate and validate my existing account." /></UFormField>
           <div class="mt-6 flex justify-end"><UButton type="submit" label="Submit Credential Help Request" icon="i-lucide-send" color="warning" :loading="submitting" /></div>
         </UForm>
       </template>
     </main>
+    <LibraryFooter variant="portal" />
 
     <UModal
       v-model:open="registrationSuccessOpen"
