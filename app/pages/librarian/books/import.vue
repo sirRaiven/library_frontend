@@ -247,7 +247,9 @@ async function importInventory(): Promise<void> {
   createdBooks.value = 0;
 
   try {
-    const chunks = chunkRows(parsedRows.value, 100);
+    const explicit = parsedRows.value.filter(row => row.accession_number);
+    const automatic = parsedRows.value.filter(row => !row.accession_number);
+    const chunks = [...chunkRows(explicit, 100), ...chunkRows(automatic, 100)];
 
     for (const rows of chunks) {
       const response = await auth.authFetch<ImportResponse>(

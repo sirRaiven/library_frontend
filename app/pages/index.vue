@@ -59,12 +59,15 @@ const blockedDeviceNotice = computed(() => {
 const membershipAccessNotice = computed(() => {
   if (
     route.query.access !== "membership-required" &&
+    route.query.access !== "account-restricted" &&
     !auth.membershipAccessMessage.value
   ) {
     return "";
   }
 
-  return "Your library membership needs to be renewed before you can sign in. Please visit the Library for assistance.";
+  return auth.membershipAccessMessage.value || (route.query.access === "account-restricted"
+    ? "Your account or Library profile needs attention. Contact the Library for assistance."
+    : "Your library membership needs attention. Please visit the Library for assistance.");
 });
 
 function validate(
@@ -169,7 +172,7 @@ onMounted(() => {
               icon="i-lucide-shield-ban" title="Sign-in unavailable on this device"
               :description="blockedDeviceNotice" />
             <UAlert v-if="membershipAccessNotice" color="warning" variant="soft"
-              icon="i-lucide-calendar-x-2" title="Membership renewal needed"
+              icon="i-lucide-calendar-x-2" title="Library access needs attention"
               :description="membershipAccessNotice" />
           </div>
 

@@ -197,7 +197,7 @@ function normalizeBook(
 
   const availableCopies = copies.filter(
     (copy) =>
-      copy.copy_status === "Available",
+      copy.copy_status === "Available" && ["New", "Good", "Fair"].includes(copy.condition ?? ""),
   ).length;
 
   const attentionCopies = copies.filter(
@@ -274,6 +274,7 @@ function buildQuery(
 ): Record<string, unknown> {
   const query: Record<string, unknown> = {
     "sort[0]": "createdAt:desc",
+    "sort[1]": "id:desc",
     "pagination[page]": page.value,
     "pagination[pageSize]": pageSize,
     "populate[book_copies][fields][0]":
@@ -294,12 +295,9 @@ function buildQuery(
   const keyword = search.value.trim();
 
   if (barcode) {
-    query[
-      "filters[$or][0][book_copies][control_number][$eqi]"
-    ] = barcode;
-    query[
-      "filters[$or][1][book_copies][accession_number][$eqi]"
-    ] = barcode;
+    query["filters[book_copies][copy_status][$ne]"] = "Archived";
+    query["filters[book_copies][$or][0][control_number][$eqi]"] = barcode;
+    query["filters[book_copies][$or][1][accession_number][$eqi]"] = barcode;
   } else if (activeClassificationRange.value) {
     query["filters[classification_number][$gte]"] =
       activeClassificationRange.value.from;
@@ -603,7 +601,7 @@ function findMatchingCopy(
 
   return book.copies.find((copy) =>
     [
-      copy.accession_number || copy.control_number,
+      copy.control_number,
       copy.accession_number,
     ].some(
       (value) =>
@@ -640,10 +638,14 @@ async function handlePhysicalBookBarcodeDetected(
   try {
     await nextTick();
     await loadBooks(barcode);
+    if (loadError.value) return;
 
-    const matchingBook = books.value.find((book) =>
-      findMatchingCopy(book, barcode),
-    );
+    const matches = books.value.flatMap(book => book.copies.filter(copy => [copy.accession_number, copy.control_number].some(value => normalizeBarcode(value) === normalizeBarcode(barcode))).map(copy => ({ book, copy })));
+    if (matches.length > 1 || totalBooks.value > books.value.length) {
+      toast.add({ title: "Barcode matches multiple records", description: "Review the physical copy records before using this barcode.", color: "warning" });
+      return;
+    }
+    const matchingBook = matches[0]?.book;
     const matchingCopy = matchingBook
       ? findMatchingCopy(matchingBook, barcode)
       : undefined;

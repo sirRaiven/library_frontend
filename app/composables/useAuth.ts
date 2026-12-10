@@ -158,7 +158,6 @@ function normalizeUser(user: RawAuthUser): AuthUser {
 function normalizeRole(role?: StrapiRole | null): ApplicationRole {
   const roleCandidates = [
     role?.type,
-    role?.name,
   ]
     .filter((value): value is string => Boolean(value?.trim()))
     .map(value =>
@@ -187,7 +186,6 @@ function normalizeRole(role?: StrapiRole | null): ApplicationRole {
     "librarian",
     "student",
     "faculty",
-    "authenticated",
   ] as const) {
     if (roleCandidates.includes(supportedRole)) {
       return supportedRole;
@@ -338,10 +336,10 @@ export function useAuth() {
       deviceAccessMessage.value = message;
       membershipAccessMessage.value = "";
       accessQuery = "device-blocked";
-    } else if (code.startsWith("STUDENT_")) {
+    } else if (code.startsWith("STUDENT_") || code.startsWith("PORTAL_")) {
       membershipAccessMessage.value = message;
       deviceAccessMessage.value = "";
-      accessQuery = "membership-required";
+      accessQuery = code.startsWith("PORTAL_") ? "account-restricted" : "membership-required";
     } else {
       return false;
     }
@@ -369,7 +367,7 @@ export function useAuth() {
 
     const currentUser = normalizeUser(response);
 
-    if (!currentUser.role) {
+    if (!normalizeRole(currentUser.role)) {
       throw createError({
         statusCode: 403,
         statusMessage:

@@ -1,3 +1,4 @@
+import { resolveStudentRecordPhotoUrl } from "~/utils/student-record-photo";
 export type FacultyUsageStatus =
   | "In Use - Good"
   | "In Use - Needs Attention"
@@ -317,7 +318,7 @@ export function useFacultyPortal() {
         faculty: response.data.faculty
           ? {
               ...response.data.faculty,
-              photoUrl: absoluteUrl(response.data.faculty.photoUrl),
+              photoUrl: resolveStudentRecordPhotoUrl(response.data.faculty.photoUrl, String(config.public.strapiUrl)),
             }
           : null,
         currentLoans: response.data.currentLoans.map(normalizeBorrowing),
@@ -497,7 +498,7 @@ export function useFacultyPortal() {
     );
     dashboard.value.faculty = {
       ...response.data,
-      photoUrl: absoluteUrl(response.data.photoUrl),
+      photoUrl: resolveStudentRecordPhotoUrl(response.data.photoUrl, String(config.public.strapiUrl)),
     };
     return dashboard.value.faculty;
   }

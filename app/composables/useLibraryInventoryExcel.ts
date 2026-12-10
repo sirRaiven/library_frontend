@@ -96,7 +96,9 @@ function normalizeAccessionNumber(
     );
   }
 
-  return normalized.padStart(4, "0");
+  const sequence = Number(normalized);
+  if (!Number.isSafeInteger(sequence) || sequence < 1 || sequence > 999999999999) throw new Error("Accession number must be a positive number of up to 12 digits.");
+  return String(sequence).padStart(4, "0");
 }
 
 function parseYear(
@@ -127,7 +129,7 @@ function parseYear(
 
   if (
     !Number.isInteger(year) ||
-    year < 1000 ||
+    year < (fieldName === "Inventory date" ? 1900 : 1000) ||
     year > currentYear + 1
   ) {
     throw new Error(`${fieldName} is not valid.`);
@@ -167,17 +169,11 @@ function parsePrice(value: unknown): number {
     return 0;
   }
 
-  const normalized = String(value).replace(
-    /[₱,\s]/g,
-    "",
-  );
-  const price = Number(normalized);
-
-  if (!Number.isFinite(price) || price < 0) {
-    throw new Error("Price must be zero or greater.");
-  }
-
-  return Number(price.toFixed(2));
+  const normalized = String(value).trim().replace(/^₱\s*/, "");
+  if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(normalized)) throw new Error("Price must be a non-negative amount with up to two decimal places.");
+  const price = Number(normalized.replace(/,/g, ""));
+  if (!Number.isFinite(price) || price > 99999999.99) throw new Error("Price must be at most 99,999,999.99.");
+  return price;
 }
 
 function requireText(
@@ -424,29 +420,15 @@ export function useLibraryInventoryExcel(libraryOptions = useLibraryOptions()) {
           shelfLocations,
         );
 
+        const range: string[] = [];
         if (accessionNumber) {
-          const startingSequence = Number.parseInt(
-            accessionNumber,
-            10,
-          );
-
-          for (
-            let offset = 0;
-            offset < numberOfCopies;
-            offset += 1
-          ) {
-            const reserved = String(
-              startingSequence + offset,
-            ).padStart(4, "0");
+          const start = Number(accessionNumber);
+          if (start + numberOfCopies - 1 > 999999999999) throw new Error("The accession range exceeds 12 digits.");
+          for (let offset = 0; offset < numberOfCopies; offset++) {
+            const reserved = String(start + offset).padStart(4, "0");
             const firstRow = reservedAccessions.get(reserved);
-
-            if (firstRow) {
-              throw new Error(
-                `Accession number ${reserved} is also included by row ${firstRow}.`,
-              );
-            }
-
-            reservedAccessions.set(reserved, rowNumber);
+            if (firstRow !== undefined) throw new Error(`Accession number ${reserved} is also included by row ${firstRow}.`);
+            range.push(reserved);
           }
         }
 
@@ -472,6 +454,7 @@ export function useLibraryInventoryExcel(libraryOptions = useLibraryOptions()) {
           subject: String(getValue("subject") ?? "").trim(),
           price: parsePrice(getValue("price")),
         });
+        for (const accession of range) reservedAccessions.set(accession, rowNumber);
       } catch (error) {
         issues.push({
           rowNumber,

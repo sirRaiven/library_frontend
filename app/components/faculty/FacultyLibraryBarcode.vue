@@ -8,7 +8,7 @@ async function render() {
   image.value = "";
   error.value = false;
   const value = props.barcode;
-  if (!import.meta.client || !value || value === "Not provided") return;
+  if (!import.meta.client || props.status !== "Active" || !value || value === "Not provided") return;
   try {
     const { default: JsBarcode } = await import("jsbarcode");
     if (current !== revision) return;
@@ -18,7 +18,7 @@ async function render() {
   } catch { if (current === revision) error.value = true; }
 }
 onMounted(render);
-watch(() => props.barcode, render);
+watch(() => [props.barcode, props.status], render);
 onBeforeUnmount(() => { revision++; });
 </script>
 <template>
@@ -28,11 +28,13 @@ onBeforeUnmount(() => { revision++; });
       <UBadge :label="status" :color="status === 'Active' ? 'success' : 'warning'" variant="soft" />
     </div>
     <p class="mt-1 text-sm text-muted">Show this barcode to the librarian when borrowing or returning books, or signing in at the library.</p>
-    <div v-if="image" class="mt-4 rounded-lg border border-default bg-white p-3 text-center text-gray-900">
+    <UAlert v-if="status !== 'Active'" class="mt-4" color="warning" variant="soft" title="Library barcode unavailable" description="Contact the Library about your Faculty status." />
+    <div v-else-if="image" class="mt-4 rounded-lg border border-default bg-white p-3 text-center text-gray-900">
       <p class="mb-2 text-sm font-semibold">{{ name }}</p>
       <img :src="image" :alt="`Library barcode ${barcode}`" class="mx-auto block h-auto max-w-full" />
     </div>
-    <UAlert v-else-if="error || !barcode || barcode === 'Not provided'" class="mt-4" color="warning" variant="soft" title="Barcode unavailable" description="Ask the librarian to check your library barcode." />
+    <div v-else-if="error && barcode && barcode !== 'Not provided'" class="mt-4 rounded-lg border border-default p-3"><p class="text-sm text-muted">Show this code to the librarian for manual entry.</p><p class="mt-2 break-all select-all font-mono text-lg font-semibold">{{ barcode }}</p></div>
+    <UAlert v-else-if="!barcode || barcode === 'Not provided'" class="mt-4" color="warning" variant="soft" title="Barcode unavailable" description="Ask the librarian to check your library barcode." />
     <USkeleton v-else class="mt-4 h-24" />
   </UCard>
 </template>

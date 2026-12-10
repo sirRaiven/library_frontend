@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CopyConditionDialog from "~/components/librarian/CopyConditionDialog.vue";
 import CatalogArchiveDialog from "~/components/librarian/CatalogArchiveDialog.vue";
 import BarcodeCard from "~/components/librarian/BarcodeCard.vue";
 
@@ -84,6 +85,13 @@ const pageSize = 12;
 const selectedByKey = ref<Record<string, PhysicalCopy>>({});
 const isOpeningPrint = ref(false);
 let requestId = 0;
+const conditionOpen = ref(false);
+const conditionTarget = ref<{ documentId: string; label: string; copy_status: string; condition?: string | null } | null>(null);
+function openCondition(copy: PhysicalCopy) {
+  if (!copy.documentId) return;
+  conditionTarget.value = { documentId: copy.documentId, label: copy.accession_number || copy.control_number, copy_status: copy.copy_status, condition: copy.condition };
+  conditionOpen.value = true;
+}
 const archiveOpen = ref(false);
 const archiveTarget = ref<{ domain: "book-copies"; documentId: string; title: string; subtitle?: string } | null>(null);
 function openArchive(copy: PhysicalCopy) {
@@ -152,7 +160,7 @@ const availableShown = computed(
   () =>
     copies.value.filter(
       (copy) =>
-        copy.copy_status === "Available",
+        copy.copy_status === "Available" && ["New", "Good", "Fair"].includes(copy.condition ?? ""),
     ).length,
 );
 
@@ -218,6 +226,7 @@ function normalizeCopy(
 function buildQuery(): Record<string, unknown> {
   const query: Record<string, unknown> = {
     "sort[0]": "createdAt:desc",
+    "sort[1]": "id:desc",
     "pagination[page]": page.value,
     "pagination[pageSize]": pageSize,
     "populate[book][fields][0]":
@@ -246,7 +255,7 @@ function buildQuery(): Record<string, unknown> {
   }
 
   if (
-    statusFilter.value !== "All Statuses" && statusFilter.value !== "Archived"
+    statusItems.includes(statusFilter.value) && statusFilter.value !== "All Statuses"
   ) {
     query["filters[copy_status][$eq]"] =
       statusFilter.value;
@@ -540,6 +549,7 @@ onBeforeUnmount(() => {
             </div>
             <div class="flex flex-wrap justify-end gap-1">
               <UButton v-if="copy.relatedBook?.documentId || copy.relatedBook?.id" :to="bookRoute(copy)" label="Open book" icon="i-lucide-external-link" color="neutral" variant="ghost" size="sm" />
+              <UButton v-if="copy.documentId && ['Available', 'Damaged', 'Lost'].includes(copy.copy_status)" label="Condition" icon="i-lucide-clipboard-pen" color="neutral" variant="ghost" size="sm" @click="openCondition(copy)" />
               <UButton v-if="copy.documentId" @click="openArchive(copy)" label="Archive" icon="i-lucide-archive" color="neutral" variant="ghost" size="sm" />
               <UButton label="Print" :aria-label="`Print accession ${barcodeValue(copy) || 'unavailable'}`" icon="i-lucide-printer" color="neutral" variant="soft" size="sm" :disabled="!barcodeValue(copy) || isOpeningPrint" @click="printCopies([copy])" />
             </div>
@@ -639,6 +649,7 @@ onBeforeUnmount(() => {
         />
       </div>
     </div>
+    <CopyConditionDialog v-model:open="conditionOpen" :target="conditionTarget" @saved="loadCopies" />
     <CatalogArchiveDialog v-model:open="archiveOpen" :target="archiveTarget" @archived="afterArchive" />
   </UContainer>
 </template>

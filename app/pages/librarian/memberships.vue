@@ -104,7 +104,8 @@ function syncRenewalTerm() {
   });
 }
 
-const statusItems = ["All", "Active", "Expired", "Suspended", "Cancelled"];
+const needsCurrentVerification = computed(() => Boolean(alreadyCurrent.value && needsEnrollment.value && !scannedStudent.value?.membership?.enrollmentVerified));
+const statusItems = ["All", "Active", "Pending Approval", "Not Yet Active", "Expired", "Suspended", "Cancelled"];
 const semesterItems = computed(() => [
   { label: "All Semesters", value: ALL_SEMESTERS },
   ...libraryOptions.semesters.value,
@@ -174,7 +175,7 @@ async function handleCameraBarcodeDetected(
 }
 
 async function renewMembership() {
-  if (!scannedStudent.value || operationBusy.value || !canRenew.value || alreadyCurrent.value) return;
+  if (!scannedStudent.value || operationBusy.value || !canRenew.value || (alreadyCurrent.value && !needsCurrentVerification.value)) return;
   if (!termReady.value || !termIsOpen.value) {
     toast.add({
       title: "Membership renewal is closed",
@@ -198,16 +199,18 @@ async function renewMembership() {
     return;
   }
 
+  const verifyOnly = needsCurrentVerification.value;
   const focusTicket = scannerFocus.capture();
   renewing.value = true;
   try {
     const response = await members.renewMembership({
       barcode: scannedStudent.value.barcode,
       ...renewal,
+      ...(verifyOnly ? { verifyEnrollmentOnly: true, studentDocumentId: scannedStudent.value.documentId, membershipDocumentId: scannedStudent.value.membership?.documentId } : {}),
     });
     scannedStudent.value = response.data.student;
     toast.add({
-      title: "Membership renewed",
+      title: verifyOnly ? "Enrollment verified" : "Membership renewed",
       description: `${response.data.student.fullName} is active for ${response.data.membership.semester}, ${response.data.membership.academicYear}.`,
       color: "success",
       icon: "i-lucide-circle-check",
@@ -469,7 +472,11 @@ onMounted(async () => {
                   <UAlert v-else-if="!termIsOpen" color="warning" variant="soft" icon="i-lucide-calendar-x-2" title="Renewal is closed" description="Open the academic term to renew memberships." />
                   <div v-else-if="alreadyCurrent" class="space-y-2 border-t border-default pt-3" role="status">
                     <p class="flex items-center gap-2 text-sm font-medium text-success"><UIcon name="i-lucide-check-circle" class="size-4" /> Already active for this term</p>
-                    <p v-if="needsEnrollment && !scannedStudent.membership?.enrollmentVerified" class="text-sm text-muted">Enrollment still needs verification in the student details.</p>
+                    <form v-if="needsCurrentVerification" class="space-y-3" @submit.prevent="renewMembership">
+                      <UCheckbox v-model="renewal.enrollmentVerified" :disabled="operationBusy" label="I verified the student's current enrollment document." />
+                      <UFormField label="Enrollment reference" hint="Optional"><UInput v-model="renewal.enrollmentReference" :disabled="operationBusy" class="w-full" /></UFormField>
+                      <UButton type="submit" label="Verify enrollment" icon="i-lucide-check-circle" :loading="renewing" :disabled="operationBusy || !renewal.enrollmentVerified" />
+                    </form>
                     <UButton :to="{ path: '/librarian/students', query: { studentNo: scannedStudent.studentNo } }" label="View student" color="neutral" variant="outline" size="sm" />
                   </div>
                   <form v-else class="space-y-3 border-t border-default pt-3" @submit.prevent="renewMembership">

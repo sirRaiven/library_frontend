@@ -858,6 +858,13 @@ async function loadStudents() {
       refreshedSelection;
 
     Object.assign(pagination, response.meta.pagination);
+    const editId = typeof route.query.edit === "string" ? route.query.edit : "";
+    const target = editId ? response.data.find(student => student.documentId === editId) : undefined;
+    if (target && !editOpen.value) {
+      openEdit(target);
+      const { edit: _edit, ...query } = route.query;
+      await navigateTo({ path: route.path, query }, { replace: true });
+    }
   } catch (error) {
     if (request !== latestStudentRequest) return;
     toast.add({

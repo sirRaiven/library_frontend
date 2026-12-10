@@ -335,9 +335,7 @@ export function useLibraryMembers() {
   ): FacultyMember {
     return {
       ...faculty,
-      photoUrl: resolveMediaUrl(
-        faculty.photoUrl,
-      ),
+      photoUrl: resolveStudentRecordPhotoUrl(faculty.photoUrl, strapiBaseUrl()),
     };
   }
 

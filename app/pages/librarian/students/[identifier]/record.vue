@@ -311,7 +311,6 @@ const reportChoices: LibrarianExportChoice[] = [{
               <figure v-if="portraitUrl" class="w-32 max-w-full shrink-0 overflow-hidden rounded-md border border-default bg-elevated sm:w-36">
                 <img
                   :key="portraitUrl"
-                  crossorigin="anonymous"
                   :src="portraitUrl"
                   :alt="`Photo of ${student.fullName}`"
                   width="144"
@@ -335,6 +334,8 @@ const reportChoices: LibrarianExportChoice[] = [{
                   {{ student.studentNo }} · {{ student.course }}
                 </p>
                 <p v-if="student.photoUrl && !portraitUrl" class="mt-1 text-xs text-muted">Photo could not be loaded.</p>
+                <p v-else-if="!student.photoUrl" class="mt-1 text-xs text-muted">No library card photo yet.</p>
+                <UButton class="mt-2" size="sm" color="neutral" variant="outline" icon="i-lucide-pencil" label="Edit profile / photo" :to="{ path: '/librarian/students', query: { studentNo: student.studentNo, edit: student.documentId } }" />
                 <dl class="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
                   <div>
                     <dt class="text-xs font-semibold uppercase tracking-wide text-dimmed">Level</dt>

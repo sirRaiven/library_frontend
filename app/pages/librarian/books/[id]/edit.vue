@@ -29,6 +29,7 @@ interface EditBookForm {
 interface BookCopy {
   documentId?: string;
   shelf_location?: string | null;
+  copy_status?: string | null;
 }
 
 interface BookRecord {
@@ -97,6 +98,20 @@ const form = reactive<EditBookForm>({
   description: "",
   recordStatus: "Active",
 });
+function matchingShelfForCategory(category: string): string {
+  const selected = libraryOptions.bookCategories.value.find(option => option.value === category);
+  if (!selected) return "";
+  const key = (value: string) => value.trim().replace(/\s+/g, " ").toLowerCase();
+  const shelves = libraryOptions.shelfLocations.value.filter(option => option.active !== false);
+  const exact = shelves.find(option => key(option.value) === key(selected.value));
+  const sameLabel = shelves.filter(option => key(option.label) === key(selected.label));
+  return exact?.value ?? (sameLabel.length === 1 ? sameLabel[0]?.value ?? "" : "");
+}
+function changeCategory(category: string) {
+  if (category !== form.category) form.shelfLocation = matchingShelfForCategory(category);
+  form.category = category;
+}
+
 
 const isLoading = ref(true);
 const isSaving = ref(false);
@@ -245,13 +260,14 @@ async function loadBook(): Promise<void> {
         query: {
           "populate[book_copies][fields][0]": "documentId",
           "populate[book_copies][fields][1]": "shelf_location",
+          "populate[book_copies][fields][2]": "copy_status",
         },
       },
     );
 
     const book = response.data;
     savedBook.value = book;
-    const copies = normalizeCopies(book.book_copies);
+    const copies = normalizeCopies(book.book_copies).filter(copy => copy.copy_status !== "Archived");
 
     form.title = book.title ?? "";
     form.author = book.author ?? "";
@@ -472,7 +488,8 @@ const reportChoices: LibrarianExportChoice[] = [{
 
             <UFormField name="category" label="Book category" required>
               <USelect
-                v-model="form.category"
+                :model-value="form.category"
+                @update:model-value="changeCategory($event)"
                 :items="bookCategories"
                 value-key="value"
                 label-key="label"

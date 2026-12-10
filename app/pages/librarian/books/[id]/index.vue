@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import AddBookCopiesDialog from "~/components/librarian/AddBookCopiesDialog.vue";
+import CopyConditionDialog from "~/components/librarian/CopyConditionDialog.vue";
 import CatalogArchiveDialog from "~/components/librarian/CatalogArchiveDialog.vue";
 import { localLibraryReport, type LibrarianExportChoice } from "~/utils/librarian-export-choices";
 import BarcodeCard from "~/components/librarian/BarcodeCard.vue";
@@ -69,6 +71,14 @@ const book = ref<BookRecord | null>(null);
 const copies = ref<BookCopy[]>([]);
 const copySearch = ref("");
 const statusFilter = ref("All Statuses");
+const addCopiesOpen = ref(false);
+const conditionOpen = ref(false);
+const conditionTarget = ref<{ documentId: string; label: string; copy_status: string; condition?: string | null } | null>(null);
+function openCondition(copy: BookCopy) {
+  if (!copy.documentId) return;
+  conditionTarget.value = { documentId: copy.documentId, label: copy.accession_number || copy.control_number, copy_status: copy.copy_status, condition: copy.condition };
+  conditionOpen.value = true;
+}
 const archiveOpen = ref(false);
 const archiveTarget = ref<{ domain: "books" | "book-copies"; documentId: string; title: string; subtitle?: string } | null>(null);
 function openBookArchive() {
@@ -139,7 +149,7 @@ const filteredCopies = computed(() => {
 const totalCopies = computed(() => copies.value.length);
 const availableCopies = computed(
   () =>
-    copies.value.filter((copy) => copy.copy_status === "Available")
+    copies.value.filter((copy) => copy.copy_status === "Available" && ["New", "Good", "Fair"].includes(copy.condition ?? ""))
       .length,
 );
 const borrowedCopies = computed(
@@ -203,6 +213,12 @@ const recordActionItems = computed(() => [
       onSelect() {
         void navigateTo(editRoute.value);
       },
+    },
+    {
+      label: "Add physical copies",
+      icon: "i-lucide-plus",
+      disabled: !book.value?.documentId || book.value.record_status !== "Active",
+      onSelect() { addCopiesOpen.value = true; },
     },
     {
       label: "Print all labels",
@@ -830,7 +846,8 @@ const reportChoices: LibrarianExportChoice[] = [{
                   </UBadge>
                 </div>
 
-                <UButton v-if="copy.documentId && copy.copy_status !== 'Archived' && book?.record_status !== 'Archived'" label="Archive copy" icon="i-lucide-archive" color="neutral" variant="ghost" size="sm" class="mb-2" @click="openCopyArchive(copy)" />
+                <UButton v-if="copy.documentId && ['Available', 'Damaged', 'Lost'].includes(copy.copy_status)" label="Condition" icon="i-lucide-clipboard-pen" color="neutral" variant="ghost" size="sm" @click="openCondition(copy)" />
+              <UButton v-if="copy.documentId && copy.copy_status !== 'Archived' && book?.record_status !== 'Archived'" label="Archive copy" icon="i-lucide-archive" color="neutral" variant="ghost" size="sm" class="mb-2" @click="openCopyArchive(copy)" />
                 <BarcodeCard
                   :control-number="copy.accession_number || copy.control_number"
                   :title="book.title"
@@ -894,6 +911,8 @@ const reportChoices: LibrarianExportChoice[] = [{
         </div>
       </template>
     </div>
+    <AddBookCopiesDialog v-model:open="addCopiesOpen" :document-id="book?.documentId ?? ''" :title="book?.title ?? ''" :initial-shelf="copies[0]?.shelf_location ?? ''" @saved="loadBook" />
+    <CopyConditionDialog v-model:open="conditionOpen" :target="conditionTarget" @saved="loadBook" />
     <CatalogArchiveDialog v-model:open="archiveOpen" :target="archiveTarget" @archived="afterArchive" />
   </UContainer>
 </template>

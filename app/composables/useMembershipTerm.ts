@@ -38,7 +38,7 @@ export interface UpdateMembershipTermInput {
 }
 
 function fallbackTerm(): MembershipTerm {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
   const expiry = new Date();
   expiry.setMonth(expiry.getMonth() + 5);
   return {
@@ -46,8 +46,8 @@ function fallbackTerm(): MembershipTerm {
     academicYear: "",
     semester: "",
     academicTerm: null,
-    status: "Open",
-    registrationOpen: true,
+    status: "Closed",
+    registrationOpen: false,
     validFrom: today,
     validUntil: expiry.toISOString().slice(0, 10),
     openedAt: null,
