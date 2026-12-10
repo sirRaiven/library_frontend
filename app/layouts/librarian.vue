@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import LibraryFooter from "~/components/shared/LibraryFooter.vue";
+import MemberProfilePhoto from "~/components/shared/MemberProfilePhoto.vue";
 import LibraryBrand from "~/components/shared/LibraryBrand.vue";
 import PortalMobileBottomNav from "~/components/shared/PortalMobileBottomNav.vue";
 import PortalRelatedTasks from "~/components/shared/PortalRelatedTasks.vue";
@@ -22,6 +23,7 @@ const mobileMoreActive = computed(() => !mobileNavigationItems.value.some(item =
 const moreMenuGroups = computed(() => mobileMenuGroups("librarian", navigationItems.value, route.path));
 const { isNavigating: pageLoading } = usePageExperience();
 const auth = useAuth();
+const librarianAccount = useLibrarianAccount();
 const maintenance = useSystemMaintenance();
 const toast = useToast();
 const notificationCenter = useLibraryNotifications();
@@ -35,7 +37,8 @@ const isLoggingOut = ref(false);
 const globalSearch = ref("");
 const collectionSearch = useState<string>("sncbt-librarian-collection-search", () => "");
 
-const userName = computed(() => auth.user.value?.username || "Librarian");
+const userName = computed(() => librarianAccount.profile.value?.fullName || auth.user.value?.username || "Librarian");
+const accountPhoto = computed(() => librarianAccount.profile.value?.photoUrl ?? null);
 
 const userEmail = computed(
   () => auth.user.value?.email || "Library staff account",
@@ -63,6 +66,8 @@ function getPageInformation(): {
   icon: string;
 } {
   const path = route.path;
+
+  if (path === "/librarian/profile") return { title: "My Account", icon: "i-lucide-user-round-cog" };
 
   if (path === "/librarian/dashboard" || path === "/librarian") {
     return {
@@ -350,6 +355,7 @@ const navigationSections = computed<NavigationMenuItem[]>(() => [
       },
     ],
   },
+  { label: "My Account", icon: "i-lucide-user-round-cog", to: "/librarian/profile" },
 ]);
 
 const currentNavigationPath = computed(() => route.path.replace(/\/$/, ""));
@@ -405,6 +411,11 @@ const accountMenuItems = computed<DropdownMenuItem[][]>(() => [
     {
       label: userName.value,
       type: "label",
+    },
+    {
+      label: "My Account",
+      icon: "i-lucide-user-round-cog",
+      to: "/librarian/profile",
     },
     {
       label: "Library Overview",
@@ -493,6 +504,7 @@ async function handleLogout() {
 onMounted(async () => {
   await maintenance.refresh().catch(() => undefined);
   await auth.initialize();
+  void librarianAccount.refresh();
   notificationCenter.startPolling(120_000);
 
   try {
@@ -503,7 +515,14 @@ onMounted(async () => {
 
 });
 
+watch(() => auth.user.value?.id, (next, previous) => {
+  if (next === previous) return;
+  librarianAccount.reset();
+  if (next && auth.isLibrarian.value) void librarianAccount.refresh();
+});
+
 onBeforeUnmount(() => {
+  librarianAccount.reset();
   notificationCenter.stopPolling();
 });
 
@@ -690,12 +709,7 @@ onBeforeUnmount(() => {
               base: collapsed ? 'justify-center' : 'justify-start',
             }"
           >
-            <UAvatar
-              :alt="userName"
-              :text="userInitials"
-              size="sm"
-              class="shrink-0"
-            />
+            <MemberProfilePhoto :photo-url="accountPhoto" :name="userName" size="avatar" />
 
             <div
               class="min-w-0 overflow-hidden text-left transition-[max-width,opacity,transform] duration-200 ease-out motion-reduce:transition-none"
@@ -840,7 +854,7 @@ onBeforeUnmount(() => {
                 variant="ghost"
                 :aria-label="`${userInitials} · Librarian account menu`"
               >
-                <UAvatar :alt="userName" :text="userInitials" size="sm" />
+                <MemberProfilePhoto :photo-url="accountPhoto" :name="userName" size="avatar" />
                 <span class="hidden min-w-0 text-left 2xl:block">
                   <span class="block max-w-36 truncate text-xs font-semibold text-highlighted">{{ userName }}</span>
                   <span class="block text-xs font-normal text-muted">Librarian</span>
@@ -883,6 +897,7 @@ onBeforeUnmount(() => {
     description="Your Librarian session will be closed. You will need to sign in again before accessing protected Library records."
     :account-name="userName"
     :account-detail="userEmail"
+    :account-photo="accountPhoto"
     @confirm="handleLogout"
   />
 </template>
