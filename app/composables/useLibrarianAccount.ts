@@ -47,22 +47,29 @@ export function useLibrarianAccount() {
     }
   }
 
-  async function uploadPhoto(file: File) {
-    const payload = new FormData();
-    payload.append("files", file);
-    await auth.authFetch<{ data: LibrarianAccountProfile }>("/api/librarian-account/photo", {
-      method: "POST",
-      body: payload,
-    });
-    await refresh();
+  async function changePhoto(method: "POST" | "DELETE", body?: FormData) {
+    const owner = auth.user.value?.id;
+    if (!owner || !auth.isLibrarian.value) throw new Error("Sign in again to update your photo.");
+    const response = await auth.authFetch<{ data: LibrarianAccountProfile }>("/api/librarian-account/photo", { method, body });
+    if (auth.user.value?.id !== owner || !auth.isLibrarian.value || response.data?.accountId !== owner) {
+      throw new Error("Your sign-in changed. Please try again.");
+    }
+    if (method === "POST" && !response.data.photoUrl) throw new Error("The saved photo is unavailable.");
+    if (method === "DELETE" && response.data.photoUrl) throw new Error("The photo could not be removed.");
+    // Invalidate an older profile read and publish the server-confirmed record to all account avatars.
+    generation.value++;
+    record.value = response.data;
+    loading.value = false;
+    error.value = "";
   }
 
-  async function removePhoto() {
-    await auth.authFetch<{ data: LibrarianAccountProfile }>("/api/librarian-account/photo", {
-      method: "DELETE",
-    });
-    await refresh();
+  async function uploadPhoto(file: File) {
+    const payload = new FormData();
+    payload.append("files", file, file.name);
+    await changePhoto("POST", payload);
   }
+
+  async function removePhoto() { await changePhoto("DELETE"); }
 
   return { profile, loading, error, refresh, reset, uploadPhoto, removePhoto };
 }

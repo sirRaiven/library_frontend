@@ -16,16 +16,13 @@ const profile = account.profile;
 const section = ref("profile");
 const sections = [
   { label: "Profile", value: "profile", icon: "i-lucide-user-round" },
-  { label: "Photo", value: "photo", icon: "i-lucide-image" },
   { label: "Password", value: "password", icon: "i-lucide-key-round" },
   { label: "Current sign-in", value: "session", icon: "i-lucide-monitor-smartphone" },
 ];
 const fields = computed(() => [
-  { label: "Employee number", value: profile.value?.employeeNo },
-  { label: "Position", value: profile.value?.position },
   { label: "Username", value: profile.value?.username },
   { label: "Sign-in email", value: profile.value?.accountEmail },
-  { label: "Staff email", value: profile.value?.email },
+  ...(profile.value?.email && profile.value.email !== profile.value.accountEmail ? [{ label: "Staff email", value: profile.value.email }] : []),
   { label: "Contact number", value: profile.value?.contactNo },
 ]);
 const form = reactive({ currentPassword: "", password: "", passwordConfirmation: "" });
@@ -38,10 +35,16 @@ const passwordFields = [
 const passwordValid = computed(() => meetsPasswordPolicy(form.password));
 const busy = ref(false);
 const photoBusy = ref(false);
+const photoOpen = ref(false);
+const photoError = ref("");
 const passwordError = ref("");
 const photoForm = ref<CroppedStudentPhoto | null>(null);
 const removePhotoRequested = ref(false);
 const canSave = computed(() => !!profile.value && !!form.currentPassword && passwordValid.value && form.password !== form.currentPassword && form.password === form.passwordConfirmation && !maintenance.enabled.value && !busy.value);
+watch(photoForm, (next, previous) => {
+  if (previous?.previewUrl && previous.previewUrl !== next?.previewUrl) URL.revokeObjectURL(previous.previewUrl);
+});
+onBeforeUnmount(() => { if (photoForm.value?.previewUrl) URL.revokeObjectURL(photoForm.value.previewUrl); });
 const photoDirty = computed(() => Boolean(photoForm.value) || removePhotoRequested.value);
 
 function clearPassword() {
@@ -53,9 +56,12 @@ function clearPassword() {
 function resetPhotoEditor() {
   photoForm.value = null;
   removePhotoRequested.value = false;
+  photoError.value = "";
+  photoOpen.value = false;
 }
 
 watch(section, () => {
+  if (section.value !== "profile" && !photoBusy.value) resetPhotoEditor();
   if (!busy.value) {
     clearPassword();
     passwordError.value = "";
@@ -86,22 +92,19 @@ async function savePhoto() {
   }
 
   photoBusy.value = true;
+  photoError.value = "";
   try {
     if (removePhotoRequested.value) {
       await account.removePhoto();
-      toast.add({ title: "Profile photo removed", description: "Your account photo has been removed.", color: "success" });
+      toast.add({ title: "Profile photo removed", color: "success" });
     } else if (photoForm.value) {
       await account.uploadPhoto(photoForm.value.file);
-      toast.add({ title: "Profile photo updated", description: "Your new photo is now shown across the Librarian Portal.", color: "success" });
+      toast.add({ title: "Profile photo updated", color: "success" });
     }
 
     resetPhotoEditor();
   } catch (caught) {
-    toast.add({
-      title: "Unable to update photo",
-      description: auth.getErrorMessage(caught),
-      color: "error",
-    });
+    photoError.value = auth.getErrorMessage(caught);
   } finally {
     photoBusy.value = false;
   }
@@ -122,7 +125,9 @@ onMounted(() => {
 
 <template>
   <div class="sncbt-page-shell space-y-5 sm:space-y-6">
-    <AppPageHeader title="My Account" description="Manage your profile, photo, and password." />
+    <AppPageHeader title="My Account">
+      <template #actions><UButton label="Refresh" icon="i-lucide-refresh-cw" color="neutral" variant="outline" :loading="account.loading.value" :disabled="busy || photoBusy" @click="account.refresh" /></template>
+    </AppPageHeader>
 
     <div v-if="account.loading.value && !profile" class="space-y-4" role="status" aria-label="Loading account">
       <USkeleton class="h-32 w-full rounded-lg" />
@@ -143,22 +148,28 @@ onMounted(() => {
     </UAlert>
 
     <template v-else>
-      <UCard class="libis-account-shell" :ui="{ body: 'p-4 sm:p-6' }">
-        <div class="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
+      <UCard class="sncbt-account-identity-card" :ui="{ body: 'p-5 sm:p-6' }">
+        <div class="relative z-[1] libis-account-overview">
+          <div class="flex min-w-0 flex-1 flex-wrap items-center gap-4 sm:gap-5">
           <MemberProfilePhoto :photo-url="profile.photoUrl" :name="profile.fullName || profile.username" size="profile" />
 
           <div class="min-w-0 flex-1 basis-44">
             <div class="flex flex-wrap items-center gap-2">
-              <h2 class="break-words text-xl font-semibold text-highlighted sm:text-2xl">{{ profile.fullName || profile.username }}</h2>
+              <h2 class="break-words text-xl font-bold text-highlighted sm:text-2xl">{{ profile.fullName || profile.username }}</h2>
               <UBadge :label="profile.status" :color="profile.status === 'Active' ? 'success' : 'warning'" variant="soft" />
             </div>
             <p class="mt-1 break-words text-sm text-muted">{{ profile.position || 'Librarian' }}</p>
-            <p v-if="profile.employeeNo" class="mt-1 text-sm text-toned">Employee no. {{ profile.employeeNo }}</p>
+            <p v-if="profile.employeeNo" class="mt-1 text-sm font-semibold text-primary">{{ profile.employeeNo }}</p>
           </div>
+          </div>
+          <UButton :label="profile.photoUrl ? 'Change photo' : 'Add photo'" icon="i-lucide-camera" color="neutral" variant="outline" :disabled="busy || photoBusy || maintenance.enabled.value" :aria-expanded="photoOpen" @click="section = 'profile'; photoOpen = true" />
         </div>
       </UCard>
 
-      <div class="flex flex-wrap gap-2 border-b border-default pb-3" role="group" aria-label="Account sections">
+      <div class="libis-account-layout">
+        <aside>
+          <UCard class="sncbt-account-settings-nav" :ui="{ body: 'p-2.5 sm:p-3' }">
+            <div class="libis-account-tabs" role="group" aria-label="Account settings sections">
         <UButton
           v-for="item in sections"
           :key="item.value"
@@ -166,44 +177,45 @@ onMounted(() => {
           :icon="item.icon"
           :color="section === item.value ? 'primary' : 'neutral'"
           :variant="section === item.value ? 'soft' : 'ghost'"
+          class="justify-start"
           :aria-pressed="section === item.value"
           :disabled="busy || photoBusy"
           @click="section = item.value"
         />
-      </div>
-
-      <UCard v-if="section === 'profile'" :ui="{ body: 'p-4 sm:p-6' }">
-        <div class="space-y-1">
-          <h2 class="text-base font-semibold text-highlighted">Staff information</h2>
-          <p class="text-sm text-muted">Your official details are shown below.</p>
+            </div>
+          </UCard>
+        </aside>
+        <div class="min-w-0 space-y-5">
+      <template v-if="section === 'profile'">
+      <UCard :ui="{ body: 'p-4 sm:p-6' }">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-lg font-semibold text-highlighted">Staff information</h2>
         </div>
 
-        <dl class="mt-5 grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 xl:grid-cols-3">
-          <div v-for="field in fields" :key="field.label" class="min-w-0">
+        <dl class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div v-for="field in fields" :key="field.label" class="libis-profile-field">
             <dt class="text-xs text-muted">{{ field.label }}</dt>
             <dd class="mt-1 break-words text-sm font-medium text-highlighted">{{ field.value || 'Not provided' }}</dd>
           </div>
         </dl>
       </UCard>
 
-      <UCard v-else-if="section === 'photo'" :ui="{ body: 'p-4 sm:p-6' }">
-        <div class="space-y-1">
-          <h2 class="text-base font-semibold text-highlighted">Profile photo</h2>
-          <p class="text-sm text-muted">Upload a clear square photo to show your account more clearly across the system.</p>
-        </div>
-
-        <div class="mt-5 space-y-4">
+      <UCard v-if="photoOpen" :ui="{ body: 'p-4 sm:p-6' }">
+        <div class="space-y-4">
           <StudentPhotoEditor
-            v-model="photoForm"
-            :existing-url="profile.photoUrl"
+            :model-value="photoForm"
+            :existing-url="removePhotoRequested ? null : profile.photoUrl"
+            purpose="profile"
             :allow-remove="Boolean(profile.photoUrl)"
             :disabled="photoBusy || maintenance.enabled.value"
-            title="Account photo"
-            description="Choose a clear photo, adjust the 1:1 crop, then save your changes."
+            title="Profile photo"
+            description="Choose a photo and adjust the crop."
             @remove="removePhotoRequested = true"
-            @update:model-value="(value) => { photoForm = value; if (value) removePhotoRequested = false; }"
+            @update:model-value="(value) => { photoForm = value; photoError = ''; if (value) removePhotoRequested = false; }"
           />
 
+          <UAlert v-if="removePhotoRequested" color="warning" variant="soft" description="Your photo will be removed when you save." />
+          <UAlert v-if="photoError" color="error" variant="soft" :description="photoError" />
           <div class="flex flex-wrap gap-2">
             <UButton
               label="Save photo"
@@ -216,7 +228,7 @@ onMounted(() => {
               label="Cancel"
               color="neutral"
               variant="outline"
-              :disabled="photoBusy || !photoDirty"
+              :disabled="photoBusy"
               @click="resetPhotoEditor"
             />
           </div>
@@ -225,10 +237,11 @@ onMounted(() => {
         </div>
       </UCard>
 
+      </template>
       <UCard v-else-if="section === 'password'" :ui="{ body: 'p-4 sm:p-6' }">
         <div class="space-y-1">
-          <h2 class="text-base font-semibold text-highlighted">Change password</h2>
-          <p class="text-sm text-muted">Updating your password will sign you out of your current session.</p>
+          <h2 class="text-lg font-semibold text-highlighted">Change password</h2>
+          <p class="text-sm text-muted">Changing your password signs you out.</p>
         </div>
 
         <form class="mt-5 max-w-lg space-y-4" @submit.prevent="changePassword">
@@ -248,10 +261,7 @@ onMounted(() => {
       </UCard>
 
       <UCard v-else :ui="{ body: 'p-4 sm:p-6' }">
-        <div class="space-y-1">
-          <h2 class="text-base font-semibold text-highlighted">Current sign-in</h2>
-          <p class="text-sm text-muted">This shows the device you are currently using.</p>
-        </div>
+        <h2 class="text-lg font-semibold text-highlighted">Current sign-in</h2>
 
         <dl v-if="monitoring.data.value" class="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2">
           <div><dt class="text-xs text-muted">Device</dt><dd class="mt-1 break-words text-sm font-medium">{{ monitoring.device.value?.displayName || 'Not available' }}</dd></div>
@@ -261,6 +271,8 @@ onMounted(() => {
         </dl>
         <p v-else class="mt-3 text-sm text-muted">{{ monitoring.starting.value ? 'Loading current sign-in…' : 'Current device information is unavailable.' }}</p>
       </UCard>
+        </div>
+      </div>
     </template>
   </div>
 </template>

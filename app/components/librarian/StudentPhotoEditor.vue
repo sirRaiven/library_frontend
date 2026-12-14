@@ -15,6 +15,7 @@ const props = withDefaults(
     allowRemove?: boolean;
     disabled?: boolean;
     title?: string;
+    purpose?: "card" | "profile";
     description?: string;
   }>(),
   {
@@ -24,6 +25,7 @@ const props = withDefaults(
     allowRemove: false,
     disabled: false,
     title: "Student Photo",
+    purpose: "card",
     description:
       "Upload a clear front-facing photo, then drag and zoom to fit the 1:1 crop.",
   },
@@ -696,7 +698,7 @@ onBeforeUnmount(() => {
           </div>
 
           <div
-            v-if="effectivePreview && !previewFailed"
+            v-if="effectivePreview && !previewFailed && purpose === 'card'"
             class="absolute inset-x-0 bottom-0 bg-slate-950/75 px-2 py-1.5 text-center text-[11px] font-medium text-white"
           >
             1:1 Card Photo
@@ -779,7 +781,7 @@ onBeforeUnmount(() => {
             name="i-lucide-circle-check"
             class="mt-0.5 size-4 shrink-0"
           />
-          <span>The cropped photo is ready to upload.</span>
+          <span>{{ purpose === "profile" ? "Ready to save." : "The cropped photo is ready to upload." }}</span>
         </p>
 
         <p
@@ -822,7 +824,7 @@ onBeforeUnmount(() => {
               <h2
                 class="text-xl font-bold text-highlighted"
               >
-                Adjust Student Photo
+                {{ purpose === "profile" ? "Adjust profile photo" : "Adjust Student Photo" }}
               </h2>
 
               <p
