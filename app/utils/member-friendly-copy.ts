@@ -1,16 +1,17 @@
+import { displayText } from "./display-text";
 // Presentation only. Never use these labels for API filters or business rules.
 const labels: Record<string, string> = {
   "Circulation": "Borrowing & returns",
   "Critical": "Urgent", "Info": "Information", "Success": "Good news",
   "On process": "Being prepared", "Printed": "Card printed",
   "Acknowledged": "Received by Library", "Replacement Verified": "Replacement accepted",
-  "In Use - Good": "In use · Good condition", "In Use - Needs Attention": "In use · Needs attention",
-  "Lost - Will Replace": "Lost · Will replace", "Replacement Submitted": "Replacement submitted",
+  "In Use - Good": "In use (good condition)", "In Use - Needs Attention": "In use (needs attention)",
+  "Lost - Will Replace": "Lost (will replace)", "Replacement Submitted": "Replacement submitted",
   "Ready for Library Return": "Ready to return",
 };
 export function memberLabel(value: string | null | undefined): string {
   if (!value) return "Not available";
-  return Object.prototype.hasOwnProperty.call(labels, value) ? labels[value]! : value;
+  return Object.prototype.hasOwnProperty.call(labels, value) ? labels[value]! : displayText(value);
 }
 const messages: Record<string, string> = {
   "Your Student record is archived.": "Your library account is no longer active. Ask the Library for help.",
@@ -48,5 +49,5 @@ export function memberMessage(value: string | null | undefined): string {
   if (loan) return `You may normally borrow for ${loan[1]} day${loan[1] === "1" ? "" : "s"}. The Library may ask for the book earlier.`;
   const lost = /^(\d+) books? awaiting replacement completion$/.exec(value);
   if (lost) return `${lost[1]} book${lost[1] === "1" ? "" : "s"} to replace`;
-  return value;
+  return displayText(value);
 }

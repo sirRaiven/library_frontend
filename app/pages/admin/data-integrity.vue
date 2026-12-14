@@ -158,8 +158,7 @@ function interpretation(c: Check) {
 }
 function referenceHeading(c: Check) {
   if (c.group === "Schema") return "Database object";
-  if (c.id.startsWith("account_")) return "Account ID";
-  if (c.id === "archive_targets") return "Archive entry ID";
+  if (c.id.startsWith("account_") || c.id === "archive_targets") return "Example";
   if (c.id === "counter_seed" || c.id === "counter_live") return "Counter";
   if (c.id === "receipt") return "Receipt number";
   if (c.group === "Inventory") return "Accession number";
@@ -168,11 +167,14 @@ function referenceHeading(c: Check) {
 function detailHeading(c: Check) {
   if (c.group === "Schema") return "Finding";
   if (c.id === "counter_seed" || c.id === "counter_live") return "Required value";
-  if (c.id === "archive_targets") return "Target document ID";
-  return "Document ID";
+  return "Details";
 }
 function hasSecondColumn(c: Check) {
-  return !c.id.startsWith("duplicate_") && !["receipt", "accession", "student_no", "student_card", "student_barcode", "faculty_barcode", "faculty_employee", "term_duplicate"].includes(c.id);
+  return c.group === "Schema" || c.id === "counter_seed" || c.id === "counter_live";
+}
+function sampleReference(c: Check, sample: Check["samples"][number], i: number) {
+  if (c.id.startsWith("account_") || c.id === "archive_targets" || !sample.reference || sample.reference === sample.document_id) return `Example ${i + 1}`;
+  return sample.reference;
 }
 function formatChecked(value: string) {
   return new Date(value).toLocaleString('en-PH', { timeZone: 'Asia/Manila' });
@@ -236,9 +238,9 @@ function exportReport() {
             <section class="space-y-1"><h3 class="text-sm font-semibold text-highlighted">Result</h3><p class="text-sm text-highlighted">{{ interpretation(selectedCheck) }}</p><p class="text-sm text-muted">{{ selectedCheck.detail }}</p></section>
             <section v-if="selectedCheck.samples.length" class="space-y-2">
               <h3 class="text-sm font-semibold text-highlighted">Record details</h3>
-              <p class="text-xs text-muted">Showing {{ selectedCheck.samples.length }} example(s) from the last scan (limit {{ report.sampleLimit }}). Counts may refer to documents, rows or groups.</p>
+              <p class="text-xs text-muted">{{ selectedCheck.samples.length }} examples from the last check. Internal identifiers are available in the technical report.</p>
               <div class="overflow-x-auto rounded-md border border-default">
-                <table class="w-full text-left text-sm"><thead class="bg-elevated/50"><tr><th scope="col" class="p-2 font-medium">{{ referenceHeading(selectedCheck) }}</th><th v-if="hasSecondColumn(selectedCheck)" scope="col" class="p-2 font-medium">{{ detailHeading(selectedCheck) }}</th></tr></thead><tbody><tr v-for="(sample,i) in selectedCheck.samples" :key="i" class="border-t border-default"><td class="p-2 break-all">{{ sample.reference ?? '—' }}</td><td v-if="hasSecondColumn(selectedCheck)" class="p-2 break-all">{{ sample.document_id ?? '—' }}</td></tr></tbody></table>
+                <table class="w-full text-left text-sm"><thead class="bg-elevated/50"><tr><th scope="col" class="p-2 font-medium">{{ referenceHeading(selectedCheck) }}</th><th v-if="hasSecondColumn(selectedCheck)" scope="col" class="p-2 font-medium">{{ detailHeading(selectedCheck) }}</th></tr></thead><tbody><tr v-for="(sample,i) in selectedCheck.samples" :key="i" class="border-t border-default"><td class="p-2 break-all">{{ sampleReference(selectedCheck, sample, i) }}</td><td v-if="hasSecondColumn(selectedCheck)" class="p-2 break-all">{{ sample.document_id ?? '—' }}</td></tr></tbody></table>
               </div>
             </section>
             <section v-else class="rounded-md border border-default p-3 text-sm text-muted">

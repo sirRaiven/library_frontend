@@ -114,7 +114,7 @@ const semesterItems = computed(() => [
 const columns: TableColumn<MembershipListItem>[] = [
   { id: "student", header: "Student" },
   { id: "term", header: "Academic Term" },
-  { id: "validity", header: "Validity" },
+  { id: "validity", header: "Valid until" },
   { accessorKey: "status", header: "Status" },
   { id: "verified", header: "Verified By" },
   { id: "actions", header: "Actions" },
@@ -242,7 +242,7 @@ async function createReplacementCharge() {
     replacementOpen.value = false;
     toast.add({
       title: "Replacement charge created",
-      description: `${response.data.fineNo} — ${new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" }).format(response.data.amount)}. Verify the cashier OR under Fines & Payments before processing the replacement card.`,
+      description: `Replacement card fee: ${new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" }).format(response.data.amount)}. Verify the cashier OR under Fines & Payments before processing the replacement card.`,
       color: "success",
       icon: "i-lucide-receipt-text",
     });
@@ -460,7 +460,7 @@ onMounted(async () => {
                 </template>
                 <div class="space-y-4">
                   <dl v-if="termReady" class="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
-                    <div class="min-w-0"><dt class="text-muted">Academic term</dt><dd class="mt-1 font-medium text-highlighted">{{ activeTerm.semester }} · {{ activeTerm.academicYear }}</dd></div>
+                    <div class="min-w-0"><dt class="text-muted">Academic term</dt><dd class="mt-1 font-medium text-highlighted">{{ activeTerm.semester }}, {{ activeTerm.academicYear }}</dd></div>
                     <div><dt class="text-muted">Renewal validity</dt><dd class="mt-1 font-medium text-highlighted">{{ activeTerm.validFrom }} to {{ activeTerm.validUntil }}</dd></div>
                     <div v-if="scannedStudent.membership"><dt class="text-muted">Current membership expires</dt><dd class="mt-1 font-medium text-highlighted">{{ scannedStudent.membership.expiryDate }}</dd></div>
                   </dl>
@@ -509,9 +509,9 @@ onMounted(async () => {
 
           <UCard>
             <template #header>
-              <AppFilterBar title="Membership History" description="One record is retained for every Student and academic term.">
+              <AppFilterBar>
                 <template #search>
-                  <UInput v-model="search" icon="i-lucide-search" placeholder="Search Student or membership number" aria-label="Search membership records" class="w-full" />
+                  <UInput v-model="search" icon="i-lucide-search" placeholder="Search student name or number" aria-label="Search membership records" class="w-full" />
                 </template>
                 <template #filters>
                   <div class="grid gap-2 sm:grid-cols-3">
@@ -547,18 +547,18 @@ onMounted(async () => {
                     v-for="membership in memberships"
                     :key="membership.documentId"
                     :title="membership.student.fullName"
-                    :subtitle="`${membership.student.studentNo} · ${membership.membershipNo}`"
+                    :subtitle="membership.student.studentNo"
                   >
                     <template #status>
                       <AppStatusBadge :label="membership.status ?? membership.storedStatus" :tone="(membership.status ?? membership.storedStatus) === 'Active' ? 'success' : (membership.status ?? membership.storedStatus) === 'Suspended' ? 'warning' : 'error'" />
                     </template>
                     <template #meta>
-                      <span>{{ membership.semester }} · {{ membership.academicYear }}</span>
-                      <span>{{ membership.issuedDate }} to {{ membership.expiryDate }}</span>
+                      <span>{{ membership.semester }}, {{ membership.academicYear }}</span>
+                      <span>Valid until {{ membership.expiryDate }}</span>
                       <span>{{ membership.enrollmentVerified ? 'Enrollment verified' : 'Enrollment not verified' }}</span>
                     </template>
                     <template #actions>
-<RecordArchiveAction domain="memberships" :document-id="membership.documentId" :title="membership.membershipNo" :eligible="['Expired', 'Cancelled'].includes(membership.storedStatus)" @archived="page !== 1 ? page = 1 : loadMemberships()" />
+<RecordArchiveAction domain="memberships" :document-id="membership.documentId" :title="membership.student.fullName" :subtitle="`${membership.semester}, ${membership.academicYear}`" :eligible="['Expired', 'Cancelled'].includes(membership.storedStatus)" @archived="page !== 1 ? page = 1 : loadMemberships()" />
                       <UButton
                         :to="`/librarian/students/${encodeURIComponent(membership.student.documentId)}/record`"
                         label="Student Record"
@@ -576,15 +576,14 @@ onMounted(async () => {
                 <UTable :data="memberships" :columns="columns">
                           <template #student-cell="{ row }">
                             <p class="font-semibold text-highlighted">{{ row.original.student.fullName }}</p>
-                            <p class="text-xs text-muted">{{ row.original.student.studentNo }} • {{ row.original.membershipNo }}</p>
+                            <p class="text-xs text-muted">{{ row.original.student.studentNo }}</p>
                           </template>
                           <template #term-cell="{ row }">
                             <p class="font-medium text-highlighted">{{ row.original.semester }}</p>
-                            <p class="text-xs text-muted">{{ row.original.academicYear }} • {{ row.original.renewalType }}</p>
+                            <p class="text-xs text-muted">{{ row.original.academicYear }}</p>
                           </template>
                           <template #validity-cell="{ row }">
-                            <p class="text-sm">{{ row.original.issuedDate }}</p>
-                            <p class="text-xs text-muted">to {{ row.original.expiryDate }}</p>
+                            <p class="text-sm">{{ row.original.expiryDate }}</p>
                           </template>
                           <template #status-cell="{ row }">
                             <UBadge :color="statusColor(row.original.status)" variant="soft">{{ row.original.status }}</UBadge>
@@ -594,7 +593,7 @@ onMounted(async () => {
                             <p class="text-xs text-muted">{{ row.original.enrollmentVerified ? "Enrollment verified" : "Not verified" }}</p>
                           </template>
                           <template #actions-cell="{ row }">
-<RecordArchiveAction domain="memberships" :document-id="row.original.documentId" :title="row.original.membershipNo" :eligible="['Expired', 'Cancelled'].includes(row.original.storedStatus)" @archived="page !== 1 ? page = 1 : loadMemberships()" />
+<RecordArchiveAction domain="memberships" :document-id="row.original.documentId" :title="row.original.student.fullName" :subtitle="`${row.original.semester}, ${row.original.academicYear}`" :eligible="['Expired', 'Cancelled'].includes(row.original.storedStatus)" @archived="page !== 1 ? page = 1 : loadMemberships()" />
                             <UButton
                               :to="`/librarian/students/${encodeURIComponent(row.original.student.documentId)}/record`"
                               label="Student Record"

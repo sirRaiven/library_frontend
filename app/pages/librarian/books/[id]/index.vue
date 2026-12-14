@@ -270,16 +270,6 @@ function formatPrice(value?: number | null): string {
   }).format(Number(value ?? 0));
 }
 
-function formatDate(value?: string): string {
-  if (!value) {
-    return "Not available";
-  }
-
-  return new Intl.DateTimeFormat("en-PH", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value));
-}
 
 async function loadBook(): Promise<void> {
   if (!bookIdentifier.value) {
@@ -398,7 +388,7 @@ const reportChoices: LibrarianExportChoice[] = [{
       "Book Record and Copies",
       ["Accession Number", "Shelf Location", "Status", "Condition"],
       filteredCopies.value.map(row => [row.accession_number ?? row.control_number, row.shelf_location, row.copy_status, row.condition]),
-      [saved.title, saved.author, saved.call_number].filter(Boolean).join(" · "),
+      [saved.title, saved.author, saved.call_number].filter(Boolean).join(", "),
     );
   },
 }];
@@ -465,7 +455,6 @@ const reportChoices: LibrarianExportChoice[] = [{
                 </dl>
               </section>
               <section v-if="book.description"><h3>Description</h3><p class="whitespace-pre-line break-words text-sm leading-6 text-muted">{{ book.description }}</p></section>
-              <p class="text-xs text-muted">Updated {{ formatDate(book.updatedAt) }}</p>
             </div>
           </section>
 
@@ -488,7 +477,7 @@ const reportChoices: LibrarianExportChoice[] = [{
             <div v-if="filteredCopies.length || selectedCopies.length" class="libis-record-selection">
               <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <UCheckbox v-if="filteredCopies.length" :model-value="allFilteredSelected" label="Select shown" @update:model-value="toggleFilteredSelection(Boolean($event))" />
-                <span class="text-xs text-muted" aria-live="polite">{{ filteredCopies.length }} shown · {{ selectedCopies.length }} selected</span>
+                <span class="text-xs text-muted" aria-live="polite">{{ filteredCopies.length }} shown, {{ selectedCopies.length }} selected</span>
                 <UButton v-if="selectedCopies.length" color="neutral" variant="ghost" size="xs" label="Clear selection" @click="copies.forEach(copy => copy.selected = false)" />
               </div>
               <UButton label="Print selected" icon="i-lucide-printer" color="primary" size="sm" :disabled="!selectedCopies.length || book.record_status === 'Archived'" @click="queueLabels(selectedCopies)" />

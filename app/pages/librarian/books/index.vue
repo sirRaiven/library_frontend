@@ -620,11 +620,11 @@ async function handlePhysicalBookBarcodeDetected(
     if (matchingBook && matchingCopy) {
       toast.add({
         title: "Physical book found",
-        description: `${matchingBook.title} • ${
+        description: `${matchingBook.title}  /  ${
           matchingCopy.accession_number ||
           matchingCopy.control_number ||
           barcode
-        } • ${matchingCopy.copy_status}`,
+        }  /  ${matchingCopy.copy_status}`,
         color: "success",
         icon: "i-lucide-book-check",
       });
@@ -1005,9 +1005,9 @@ onBeforeUnmount(() => {
                   <p class="mt-1 text-xs text-muted">
                     Accession:
                     {{ findMatchingCopy(book)?.accession_number || "Not provided" }}
-                    · Status:
+, Status:
                     {{ findMatchingCopy(book)?.copy_status }}
-                    · Shelf:
+, Shelf:
                     {{ findMatchingCopy(book)?.shelf_location || "Not assigned" }}
                   </p>
                 </div>

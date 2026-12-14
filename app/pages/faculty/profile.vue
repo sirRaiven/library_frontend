@@ -96,7 +96,7 @@ onMounted(load);
                 <UBadge :label="faculty.status" :color="faculty.status === 'Active' ? 'success' : 'warning'" variant="soft" />
               </div>
               <p class="mt-1 text-sm font-semibold text-primary">{{ faculty.employeeNo }}</p>
-              <p class="mt-1 text-sm text-muted">{{ faculty.designation || 'Faculty member' }} · {{ faculty.department }}</p>
+              <p class="mt-1 text-sm text-muted">{{ faculty.designation || 'Faculty member' }}, {{ faculty.department }}</p>
             </div>
           </div>
 

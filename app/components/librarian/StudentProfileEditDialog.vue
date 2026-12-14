@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { displayProgram } from "~/utils/display-text";
 import StudentRestrictedInput from "~/components/shared/StudentRestrictedInput.vue";
 import StudentPhotoEditor from "~/components/librarian/StudentPhotoEditor.vue";
 import { studentProfileInputErrors } from "~/utils/student-input-rules";
@@ -63,9 +64,9 @@ const editProgramItems = computed(() => {
   const preserveHistorical =
     editForm.educationalLevelCode === editOriginalEducationCodes.value.educationalLevelCode &&
     editForm.programCode === editOriginalEducationCodes.value.programCode;
-  return preserveHistorical
+  return (preserveHistorical
     ? libraryOptions.withHistoricalValue(active, editForm.programCode)
-    : active;
+    : active).map(item => ({ ...item, label: displayProgram(item.label) }));
 });
 
 const editYearItems = computed(() => {
@@ -273,7 +274,7 @@ async function saveStudent() {
 }
 </script>
 <template>
-  <UModal :open="true" title="Edit Student Profile" :description="`${student.fullName} · ${student.studentNo}`" :dismissible="false" :close="!submitting" :ui="{ content: 'sm:max-w-2xl', body: 'min-h-0 overflow-y-auto', footer: 'justify-end' }" @update:open="value => { if (!value) cancelEdit() }">
+  <UModal :open="true" title="Edit Student Profile" :description="`${student.fullName}, ${student.studentNo}`" :dismissible="false" :close="!submitting" :ui="{ content: 'sm:max-w-2xl', body: 'min-h-0 overflow-y-auto', footer: 'justify-end' }" @update:open="value => { if (!value) cancelEdit() }">
     <template #body>
       <fieldset :disabled="submitting" class="min-w-0 space-y-5">
         <p class="text-xs text-muted">Student number, card number and barcode remain unchanged.</p>

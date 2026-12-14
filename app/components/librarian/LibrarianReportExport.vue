@@ -49,7 +49,7 @@ const selected = computed(() => choices.value[selectedIndex.value]);
 const termItems = computed(() => [
   { label: "Current term", value: "current" },
   ...libraryOptions.academicTerms.value.map(term => ({
-    label: `${term.semesterName} · ${term.academicYear}`,
+    label: `${term.semesterName}, ${term.academicYear}`,
     value: term.code,
   })),
 ]);

@@ -75,8 +75,6 @@ const acting =
   ref<string | null>(null);
 const markingAll =
   ref(false);
-const lastUpdatedAt =
-  ref<string | null>(null);
 
 let refreshTimer: number | null = null;
 
@@ -162,23 +160,6 @@ const metrics = computed(
   ],
 );
 
-const lastUpdatedLabel = computed(
-  () => {
-    if (!lastUpdatedAt.value) {
-      return "Waiting for the first update";
-    }
-
-    return new Intl.DateTimeFormat(
-      "en-PH",
-      {
-        timeStyle: "short",
-        timeZone: "Asia/Manila",
-      },
-    ).format(
-      new Date(lastUpdatedAt.value),
-    );
-  },
-);
 
 const resultAnnouncement = computed(() => {
   if (center.loading.value) return "Loading notifications.";
@@ -211,8 +192,6 @@ async function load(
       ]);
     }
 
-    lastUpdatedAt.value =
-      new Date().toISOString();
   } catch (error) {
     toast.add({
       title:
@@ -447,7 +426,6 @@ onBeforeUnmount(() => {
 
     <AppFilterBar
       title="Your notifications"
-      :description="`Updates automatically while this page is open. Last updated: ${lastUpdatedLabel}.`"
       :active-count="(filters.view !== 'unread' ? 1 : 0) + (filters.category !== 'all' ? 1 : 0) + (filters.severity !== 'all' ? 1 : 0) + (filters.search ? 1 : 0)"
     >
       <template #quick>

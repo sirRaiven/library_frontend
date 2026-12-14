@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { displayProgram } from "~/utils/display-text";
 import { memberLabel, memberMessage } from "~/utils/member-friendly-copy";
 
 import MemberProfilePhoto from "~/components/shared/MemberProfilePhoto.vue";
@@ -218,10 +219,10 @@ const programLine = computed(() => {
   if (!student) return "Student information is loading";
 
   return [
-    student.course,
+    displayProgram(student.course),
     student.yearLevel ? `Year ${student.yearLevel}` : null,
-    student.section,
-  ].filter(Boolean).join(" · ");
+    student.section ? `Section ${student.section}` : null,
+  ].filter(Boolean).join(", ");
 });
 
 
@@ -234,15 +235,6 @@ function formatDate(value: string | null | undefined) {
   }).format(new Date(`${value.slice(0, 10)}T00:00:00+08:00`));
 }
 
-function formatDateTime(value: string | null | undefined) {
-  if (!value) return "Not available";
-
-  return new Intl.DateTimeFormat("en-PH", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "Asia/Manila",
-  }).format(new Date(value));
-}
 
 function dueLabel(days: number | null, overdue: boolean) {
   if (days === null) return "Due date unavailable";
@@ -296,23 +288,17 @@ onMounted(refresh);
   <div class="sncbt-page-shell sncbt-member-page space-y-5 sm:space-y-6">
     <section class="snclibis-member-overview">
       <div class="libis-member-dashboard-grid">
-        <div class="snclibis-dashboard-intro snclibis-member-intro min-w-0 rounded-xl p-4 sm:p-6">
-          <div class="snclibis-intro-eyebrow flex flex-wrap items-center gap-2">
-            <span class="font-medium">Student Portal</span>
-            <span v-if="dashboard.data.value.generatedAt" class="text-xs text-muted">
-              Updated {{ formatDateTime(dashboard.data.value.generatedAt) }}
-            </span>
-          </div>
+        <div class="libis-member-welcome min-w-0 rounded-xl p-4 sm:p-6">
 
           <h1 class="mt-2 text-2xl font-semibold tracking-tight text-highlighted sm:text-[1.75rem]">
-            Your Library overview
+            My library
           </h1>
           <p class="mt-2 max-w-2xl text-sm leading-6 text-muted sm:text-base">
             Find books, check due dates and see your reservations.
           </p>
 
-          <div class="snclibis-dashboard-intro__actions mt-5 flex flex-wrap gap-2">
-            <UButton to="/student/books" label="Find books" icon="i-lucide-search" color="primary" class="snclibis-intro-primary" />
+          <div class="mt-4 flex flex-wrap gap-2">
+            <UButton to="/student/books" label="Find books" icon="i-lucide-search" color="primary" />
             <UButton to="/student/borrowings" label="My Borrowed Books" icon="i-lucide-book-open-check" color="neutral" variant="outline" class="inline-flex" />
             <UButton
               label="Refresh"

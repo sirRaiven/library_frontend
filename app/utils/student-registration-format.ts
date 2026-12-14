@@ -21,5 +21,5 @@ export function compactYearSection(year: number | null | undefined, section: str
   if (/^[A-Z]$/.test(letter)) return `${year}${letter}`;
   // Historical combined sections are already formatted; avoid duplicating the year.
   if (new RegExp(`^${year}[A-Z]$`).test(letter)) return letter;
-  return [fallback || String(year), letter].filter(Boolean).join(" • ");
+  return [fallback || String(year), letter].filter(Boolean).join(", ");
 }

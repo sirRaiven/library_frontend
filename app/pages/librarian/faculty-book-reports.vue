@@ -397,9 +397,6 @@ const reportChoices: LibrarianExportChoice[] = [
                 :color="statusColor(record.reportStatus)"
                 variant="outline"
               />
-              <span class="font-mono text-xs text-muted">{{
-                record.reportNo
-              }}</span>
             </div>
             <h2 class="mt-3 text-lg font-semibold text-highlighted">
               {{ record.book?.title || "Borrowed book" }}
@@ -463,7 +460,7 @@ const reportChoices: LibrarianExportChoice[] = [
             <RecordArchiveAction
               domain="faculty-reports"
               :document-id="record.documentId"
-              :title="record.reportNo || 'Faculty book report'"
+              :title="record.book?.title || 'Faculty book report'"
               :eligible="
                 ['Resolved', 'Cancelled'].includes(record.reportStatus)
               "
@@ -521,10 +518,10 @@ const reportChoices: LibrarianExportChoice[] = [
                   variant="soft"
                 />
                 <h2 class="mt-3 text-xl font-bold text-highlighted">
-                  Review {{ selected.reportNo }}
+                  Review book update
                 </h2>
                 <p class="mt-1 text-sm text-muted">
-                  {{ selected.faculty?.fullName }} · {{ selected.book?.title }}
+                  {{ selected.faculty?.fullName }}, {{ selected.book?.title }}
                 </p>
               </div>
               <UButton

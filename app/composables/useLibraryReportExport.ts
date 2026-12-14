@@ -2297,7 +2297,7 @@ async function exportXlsx(
     sheet.getCell("B2").value =
       addressLines(
         branding.address,
-      ).join(" · ");
+      ).join(", ");
     sheet.getCell("B3").value =
       branding.officeName;
     sheet.getCell("A5").value =

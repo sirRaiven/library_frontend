@@ -105,7 +105,7 @@ async function loadUsers() {
       item => item.value === selectedUserId.value && item.value !== 0,
     );
     const options = response.data.map(user => ({
-      label: `${user.username} · ${user.role?.name || "No role"}`,
+      label: `${user.username}, ${user.role?.name || "No role"}`,
       value: user.id,
     }));
     if (

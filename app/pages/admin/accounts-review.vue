@@ -368,7 +368,7 @@ onMounted(loadReview);
                     <template #linked-cell="{ row }">
                       <div v-if="row.original.profileGovernance?.profile">
                         <p class="font-medium text-default">{{ row.original.profileGovernance?.profile?.fullName || 'Unnamed profile' }}</p>
-                        <p class="text-xs text-muted">{{ row.original.profileGovernance?.profile?.type || 'Profile' }} · {{ row.original.profileGovernance?.profile?.code || 'No code' }}</p>
+                        <p class="text-xs text-muted">{{ row.original.profileGovernance?.profile?.type || 'Profile' }}, {{ row.original.profileGovernance?.profile?.code || 'No code' }}</p>
                       </div>
                       <span v-else class="text-sm text-muted">No profile connected</span>
                     </template>
@@ -463,7 +463,7 @@ onMounted(loadReview);
 
         <div v-if="selectedProfile" class="rounded-xl border border-default bg-elevated/50 p-4">
           <p class="font-semibold text-highlighted">{{ selectedProfile.fullName }}</p>
-          <p class="mt-1 text-sm text-muted">{{ selectedProfile.code }} · {{ selectedProfile.type }}</p>
+          <p class="mt-1 text-sm text-muted">{{ selectedProfile.code }}, {{ selectedProfile.type }}</p>
         </div>
 
         <div class="grid gap-4 sm:grid-cols-2">

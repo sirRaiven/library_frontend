@@ -63,7 +63,7 @@ const calendarForm = reactive({
 });
 
 const fineColumns: TableColumn<LibraryFineRecord>[] = [
-  { id: "fine", header: "Fine / Reference" },
+  { id: "fine", header: "Fine" },
   { id: "member", header: "Library Member" },
   { id: "amount", header: "Amount" },
   { id: "payment", header: "Payment" },
@@ -600,16 +600,16 @@ const calendarReport: LibrarianExportChoice = {
               <AppRecordCard
                 v-for="fine in records"
                 :key="fine.documentId"
-                :title="`${fine.fineNo} · ${money(fine.amount)}`"
-                :subtitle="`${fine.member.fullName} · ${fine.member.identifier}`"
+                :title="`${fine.type}, ${money(fine.amount)}`"
+                :subtitle="`${fine.member.fullName}, ${fine.member.identifier}`"
               >
                 <template #status>
                   <AppStatusBadge :label="fine.status" :tone="fine.status === 'Paid' ? 'success' : fine.status === 'Unpaid' ? 'warning' : fine.status === 'Waived' ? 'info' : 'neutral'" />
                 </template>
                 <template #meta>
-                  <span>{{ fine.type }} · {{ fine.referenceNo || 'No reference' }}</span>
+                  
                   <span v-if="fine.bookTitle">{{ fine.bookTitle }}</span>
-                  <span v-if="fine.orNumber">OR {{ fine.orNumber }} · {{ dateLabel(fine.paymentDate) }}</span>
+                  <span v-if="fine.orNumber">OR {{ fine.orNumber }}, {{ dateLabel(fine.paymentDate) }}</span>
                   <span v-else>Assessed {{ dateLabel(fine.assessedAt) }}</span>
                 </template>
                 <template #actions>
@@ -622,7 +622,7 @@ const calendarReport: LibrarianExportChoice = {
                     square
                     :aria-label="`View Student Record for ${fine.member.fullName}`"
                   />
-                  <RecordArchiveAction domain="fines" :document-id="fine.documentId" :title="fine.fineNo" :eligible="['Paid', 'Waived', 'Cancelled'].includes(fine.status)" @archived="page !== 1 ? page = 1 : loadFines()" />
+                  <RecordArchiveAction domain="fines" :document-id="fine.documentId" :title="fine.member.fullName" :subtitle="`${fine.type}, ${money(fine.amount)}, ${dateLabel(fine.assessedAt)}`" :eligible="['Paid', 'Waived', 'Cancelled'].includes(fine.status)" @archived="page !== 1 ? page = 1 : loadFines()" />
                   <UButton v-if="fine.status === 'Unpaid'" icon="i-lucide-badge-check" color="primary" variant="ghost" square aria-label="Verify payment" @click="openPayment(fine)" />
                   <UButton v-if="fine.status === 'Unpaid'" icon="i-lucide-scale" color="neutral" variant="ghost" square aria-label="Waive fine" @click="openWaiver(fine)" />
                 </template>
@@ -632,13 +632,13 @@ const calendarReport: LibrarianExportChoice = {
           <template #desktop>
             <UTable :data="records" :columns="fineColumns">
                         <template #fine-cell="{ row }">
-                          <p class="font-semibold text-highlighted">{{ row.original.fineNo }}</p>
-                          <p class="text-xs text-muted">{{ row.original.type }} • {{ row.original.referenceNo || 'No reference' }}</p>
+                          <p class="font-semibold text-highlighted">{{ row.original.type }}</p>
                           <p v-if="row.original.bookTitle" class="mt-1 text-xs text-muted">{{ row.original.bookTitle }}</p>
                         </template>
                         <template #member-cell="{ row }">
                           <p class="font-medium text-highlighted">{{ row.original.member.fullName }}</p>
-                          <p class="text-xs text-muted">{{ row.original.member.type }} • {{ row.original.member.identifier }}</p>
+                          <p class="text-xs text-muted">{{ row.original.member.type }}</p>
+                          <p class="text-xs text-muted">{{ row.original.member.identifier }}</p>
                         </template>
                         <template #amount-cell="{ row }">
                           <p class="font-bold text-highlighted">{{ money(row.original.amount) }}</p>
@@ -646,7 +646,8 @@ const calendarReport: LibrarianExportChoice = {
                         </template>
                         <template #payment-cell="{ row }">
                           <UBadge :color="statusColor(row.original.status)" variant="soft">{{ row.original.status }}</UBadge>
-                          <p v-if="row.original.orNumber" class="mt-1 text-xs text-muted">OR {{ row.original.orNumber }} • {{ dateLabel(row.original.paymentDate) }}</p>
+                          <p v-if="row.original.orNumber" class="mt-1 text-xs text-muted">OR {{ row.original.orNumber }}</p>
+                          <p v-if="row.original.paymentDate" class="text-xs text-muted">{{ dateLabel(row.original.paymentDate) }}</p>
                           <p v-else class="mt-1 text-xs text-muted">Assessed {{ dateLabel(row.original.assessedAt) }}</p>
                         </template>
                         <template #actions-cell="{ row }">
@@ -661,7 +662,7 @@ const calendarReport: LibrarianExportChoice = {
                               variant="ghost"
                               :aria-label="`View Student Record for ${row.original.member.fullName}`"
                             />
-                            <RecordArchiveAction domain="fines" :document-id="row.original.documentId" :title="row.original.fineNo" :eligible="['Paid', 'Waived', 'Cancelled'].includes(row.original.status)" @archived="page !== 1 ? page = 1 : loadFines()" />
+                            <RecordArchiveAction domain="fines" :document-id="row.original.documentId" :title="row.original.member.fullName" :subtitle="`${row.original.type}, ${money(row.original.amount)}, ${dateLabel(row.original.assessedAt)}`" :eligible="['Paid', 'Waived', 'Cancelled'].includes(row.original.status)" @archived="page !== 1 ? page = 1 : loadFines()" />
                             <UButton v-if="row.original.status === 'Unpaid'" label="Verify payment" icon="i-lucide-badge-check" size="sm" color="primary" @click="openPayment(row.original)" />
                             <UButton v-if="row.original.status === 'Unpaid'" label="Waive" icon="i-lucide-scale" size="sm" color="neutral" variant="outline" @click="openWaiver(row.original)" />
                           </div>
@@ -700,7 +701,7 @@ const calendarReport: LibrarianExportChoice = {
                 <USelect v-model="calendarStatus" :items="calendarStatusItems" aria-label="Entry status" />
               </div>
               <details class="text-sm">
-                <summary class="cursor-pointer text-muted">More filters<span v-if="hasCalendarFilters"> · applied</span></summary>
+                <summary class="cursor-pointer text-muted">More filters<span v-if="hasCalendarFilters">, applied</span></summary>
                 <div class="mt-2 grid gap-2 sm:grid-cols-3">
                   <UFormField label="Source"><USelect v-model="calendarSource" :items="calendarSourceItems" class="w-full" /></UFormField>
                   <UFormField label="Type"><USelect v-model="calendarClassification" :items="calendarClassificationItems" class="w-full" /></UFormField>
@@ -744,7 +745,7 @@ const calendarReport: LibrarianExportChoice = {
               <div v-for="entry in visibleEntries" :key="entry.documentId" class="flex flex-wrap items-start justify-between gap-3 border-b border-default px-4 py-3 last:border-b-0 sm:items-center">
                 <div class="min-w-0 flex-1 basis-40">
                   <p class="break-words font-medium text-highlighted">{{ entry.title }}</p>
-                  <p class="mt-1 text-xs text-muted">{{ dateLabel(entry.startDate) }}<span v-if="entry.endDate !== entry.startDate"> – {{ dateLabel(entry.endDate) }}</span> · {{ entry.type }}</p>
+                  <p class="mt-1 text-xs text-muted">{{ dateLabel(entry.startDate) }}<span v-if="entry.endDate !== entry.startDate"> – {{ dateLabel(entry.endDate) }}</span>, {{ entry.type }}</p>
                   <p v-if="entry.reason && (!entry.automatic || entry.status === 'Removed')" class="mt-1 break-words text-xs text-muted">{{ entry.reason }}</p>
                 </div>
                 <div class="min-w-28 text-sm">
@@ -759,7 +760,7 @@ const calendarReport: LibrarianExportChoice = {
       </template>
     </div>
 
-    <UModal v-model:open="paymentOpen" :ui="{ content: 'sm:max-w-lg' }"><template #content><div class="space-y-5 bg-default p-6"><div><h2 class="text-xl font-bold">Verify payment</h2><p class="mt-1 text-sm text-muted">Check the receipt for {{ selectedFine?.fineNo }}.</p></div><UAlert color="warning" variant="soft" icon="i-lucide-receipt-text" :title="selectedFine ? money(selectedFine.amount) : ''" description="Compare the OR with the Student or Faculty record before confirming." /><UFormField label="Official Receipt (OR) Number" required><UInput v-model="payment.orNumber" maxlength="120" autocomplete="off" spellcheck="false" placeholder="Enter receipt number" @update:model-value="resetPaymentOrValidation" @blur="checkPaymentOrNumber" /><p v-if="paymentOrChecking" class="mt-1 text-xs text-muted">Checking OR number…</p><p v-else-if="paymentOrMessage" class="mt-1 text-xs" :class="paymentOrAvailable === false ? 'text-error' : paymentOrAvailable === true ? 'text-success' : 'text-muted'">{{ paymentOrMessage }}</p></UFormField><UFormField label="Payment Date" required><UInput v-model="payment.paymentDate" type="date" /></UFormField><UFormField label="Note" hint="Optional"><UTextarea v-model="payment.notes" :rows="3" /></UFormField><div class="flex justify-end gap-2"><UButton label="Cancel" color="neutral" variant="ghost" @click="() => { paymentOpen = false; }" /><UButton label="Verify Payment" icon="i-lucide-badge-check" color="primary" :loading="saving || paymentOrChecking" :disabled="!payment.orNumber.trim() || paymentOrAvailable === false" @click="verifyPayment" /></div></div></template></UModal>
+    <UModal v-model:open="paymentOpen" :ui="{ content: 'sm:max-w-lg' }"><template #content><div class="space-y-5 bg-default p-6"><div><h2 class="text-xl font-bold">Verify payment</h2><p class="mt-1 text-sm text-muted">Check the receipt for {{ selectedFine?.member.fullName }}.</p></div><UAlert color="warning" variant="soft" icon="i-lucide-receipt-text" :title="selectedFine ? money(selectedFine.amount) : ''" description="Compare the OR with the Student or Faculty record before confirming." /><UFormField label="Official Receipt (OR) Number" required><UInput v-model="payment.orNumber" maxlength="120" autocomplete="off" spellcheck="false" placeholder="Enter receipt number" @update:model-value="resetPaymentOrValidation" @blur="checkPaymentOrNumber" /><p v-if="paymentOrChecking" class="mt-1 text-xs text-muted">Checking OR number…</p><p v-else-if="paymentOrMessage" class="mt-1 text-xs" :class="paymentOrAvailable === false ? 'text-error' : paymentOrAvailable === true ? 'text-success' : 'text-muted'">{{ paymentOrMessage }}</p></UFormField><UFormField label="Payment Date" required><UInput v-model="payment.paymentDate" type="date" /></UFormField><UFormField label="Note" hint="Optional"><UTextarea v-model="payment.notes" :rows="3" /></UFormField><div class="flex justify-end gap-2"><UButton label="Cancel" color="neutral" variant="ghost" @click="() => { paymentOpen = false; }" /><UButton label="Verify Payment" icon="i-lucide-badge-check" color="primary" :loading="saving || paymentOrChecking" :disabled="!payment.orNumber.trim() || paymentOrAvailable === false" @click="verifyPayment" /></div></div></template></UModal>
 
     <UModal v-model:open="waiverOpen" :ui="{ content: 'sm:max-w-lg' }"><template #content><div class="space-y-5 bg-default p-6"><div><h2 class="text-xl font-bold">Waive Fine</h2><p class="mt-1 text-sm text-muted">Enter a reason for waiving this fine.</p></div><UFormField label="Waiver Reason" required><UTextarea v-model="waiverReason" :rows="4" /></UFormField><div class="flex justify-end gap-2"><UButton label="Cancel" color="neutral" variant="ghost" @click="() => { waiverOpen = false; }" /><UButton label="Confirm Waiver" icon="i-lucide-scale" color="warning" :loading="saving" :disabled="!waiverReason.trim()" @click="waiveFine" /></div></div></template></UModal>
 

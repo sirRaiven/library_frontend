@@ -678,7 +678,7 @@ onBeforeUnmount(() => {
             crossorigin="anonymous"
             :src="effectivePreview"
             @error="markPreviewFailed"
-            alt="Student photo preview"
+            alt="Photo preview"
             class="h-full w-full object-cover"
           />
 
@@ -765,7 +765,7 @@ onBeforeUnmount(() => {
           />
         </div>
 
-        <p class="text-xs text-muted">JPG, PNG or WebP · Up to 10 MB · Square crop</p>
+        <p class="text-xs text-muted">JPG, PNG or WebP, up to 10 MB</p>
         <div v-if="previewFailed || (hasPhoto && !effectivePreview)" class="flex flex-wrap items-center gap-2 text-sm text-muted" role="status">
           <span>The saved photo could not be displayed. It has not been removed.</span>
           <UButton v-if="effectivePreview" label="Retry photo" color="neutral" variant="outline" size="xs" :disabled="disabled" @click="retryPreview" />
@@ -849,7 +849,7 @@ onBeforeUnmount(() => {
             ref="cropStage"
             tabindex="0"
             role="application"
-            aria-label="Student photo crop area. Drag the image or use the arrow keys to reposition it."
+            aria-label="Photo crop area. Drag the image or use the arrow keys to reposition it."
             class="crop-stage mt-5"
             :class="{
               'cursor-grabbing':

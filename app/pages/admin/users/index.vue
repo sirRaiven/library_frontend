@@ -442,7 +442,7 @@ onMounted(async () => {
 
     <UCard :ui="{ body: 'p-0 sm:p-0' }">
       <template #header>
-        <AppFilterBar :title="`Users · ${total} account${total === 1 ? '' : 's'}`">
+        <AppFilterBar :title="`Users, ${total} account${total === 1 ? '' : 's'}`">
           <template #search>
             <UInput v-model="search" icon="i-lucide-search" placeholder="Search username or email" autocomplete="off" class="w-full" aria-label="Search user accounts" />
           </template>

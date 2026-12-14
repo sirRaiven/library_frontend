@@ -471,7 +471,7 @@ onBeforeUnmount(() => {
               @update:model-value="toggleShown"
             />
             <p role="status" aria-live="polite" aria-atomic="true" class="text-xs text-muted">
-              {{ selectedCopies.length }} selected<span v-if="selectedElsewhere > 0"> · {{ selectedElsewhere }} outside this page</span>
+              {{ selectedCopies.length }} selected<span v-if="selectedElsewhere > 0">, {{ selectedElsewhere }} outside this page</span>
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-2 max-sm:w-full">

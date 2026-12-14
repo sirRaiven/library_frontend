@@ -173,7 +173,7 @@ const statusConfirmationDescription = computed(() => {
     action.nextStatus === "Cancelled"
       ? "cancel"
       : `change the status to ${action.nextStatus}`;
-  return `Confirm that you want to ${actionText} for ${reservation.reservationNo}.`;
+  return `Confirm that you want to ${actionText} for ${reservation.book?.title || "this book"}.`;
 });
 
 const selectedBookCount = computed(
@@ -696,7 +696,7 @@ async function createReservation() {
             : `${created.length} reservations created`,
         description:
           created.length === 1
-            ? `${created[0]?.reservationNo} was added to the queue.`
+            ? "The reservation was added to the queue."
             : `${created.length} selected book titles were added to the reservation queue.`,
         color: "success",
         icon: "i-lucide-calendar-check-2",
@@ -732,7 +732,7 @@ async function createReservation() {
             (item) =>
               `${item.book.title}: ${item.message}`,
           )
-          .join(" • ")}`,
+          .join(" / ")}`,
       color: "warning",
       icon: "i-lucide-triangle-alert",
     });
@@ -800,7 +800,7 @@ async function confirmReservedCheckout() {
 
     toast.add({
       title: "Reserved book checked out",
-      description: `${result.transaction.title} was issued under ${result.transaction.borrowNo}. The reservation is now Completed.`,
+      description: `${result.transaction.title} was issued. The reservation is complete.`,
       color: "success",
       icon: "i-lucide-book-check",
     });
@@ -922,7 +922,7 @@ async function confirmStatusUpdate() {
 
     toast.add({
       title: "Reservation updated",
-      description: `${reservation.reservationNo} is now ${updated.status}.`,
+      description: `Reservation status: ${updated.status}.`,
       color: "success",
       icon: "i-lucide-circle-check",
     });
@@ -1015,7 +1015,7 @@ onMounted(() => {
             <div class="flex flex-col gap-3 lg:flex-row lg:items-end">
               <form class="flex min-w-0 flex-1 items-end gap-2" @submit.prevent="submitSearch">
                 <UFormField label="Search reservations" class="min-w-0 flex-1">
-                  <UInput v-model="search" icon="i-lucide-search" placeholder="Book, member or reservation number" maxlength="120" class="w-full" />
+                  <UInput v-model="search" icon="i-lucide-search" placeholder="Book or member" maxlength="120" class="w-full" />
                 </UFormField>
                 <UButton type="submit" label="Search" color="neutral" variant="outline" :loading="isLoading" />
               </form>
@@ -1046,26 +1046,25 @@ onMounted(() => {
 
         <div v-else class="divide-y divide-default" aria-label="Reservations list">
           <div class="reservation-row hidden gap-x-4 bg-elevated/50 px-4 py-3 text-xs font-medium text-muted xl:grid" aria-hidden="true">
-            <span>Book / Reservation</span><span>Member</span><span>Pickup deadline</span><span>Status</span><span>Actions</span>
+            <span>Book</span><span>Member</span><span>Pickup deadline</span><span>Status</span><span>Actions</span>
           </div>
           <article v-for="reservation in reservations" :key="reservation.documentId" class="reservation-row grid gap-x-4 gap-y-3 px-4 py-4 sm:grid-cols-2 xl:items-start">
             <div class="min-w-0">
               <p class="break-words font-semibold text-highlighted">{{ hasBook(reservation) ? reservation.book.title : 'Book record unavailable' }}</p>
               <p v-if="hasBook(reservation) && reservation.book.author && reservation.book.author !== 'Unknown author'" class="mt-0.5 break-words text-xs text-muted">{{ reservation.book.author }}</p>
-              <p class="mt-1 break-words text-xs text-muted">{{ reservation.reservationNo }} · {{ formatDate(reservation.reservationDate) }}</p>
+              <p class="mt-1 break-words text-xs text-muted">Reserved {{ formatDate(reservation.reservationDate) }}</p>
             </div>
             <div class="min-w-0">
               <p class="text-xs text-muted xl:hidden">Member</p>
               <p class="break-words text-sm font-medium text-highlighted">{{ hasMember(reservation) ? reservation.member.fullName : 'Member record unavailable' }}</p>
-              <p v-if="hasMember(reservation)" class="mt-0.5 break-words text-xs text-muted">{{ reservation.member.type }} · {{ reservation.member.identifier }}</p>
+              <p v-if="hasMember(reservation)" class="mt-0.5 break-words text-xs text-muted">{{ reservation.member.type }}, {{ reservation.member.identifier }}</p>
             </div>
             <div>
               <p class="text-xs text-muted xl:hidden">Pickup deadline</p>
-              <p class="text-sm text-highlighted">{{ formatDate(reservation.expirationDate) }}</p>
+              <p class="text-sm text-highlighted">{{ ['Completed', 'Cancelled', 'Expired'].includes(reservation.status) ? '—' : formatDate(reservation.expirationDate) }}</p>
             </div>
             <div class="min-w-0">
               <UBadge :color="statusColor(reservation.status)" variant="soft">{{ reservation.status }}</UBadge>
-              <p v-if="reservation.checkout?.borrowTransaction" class="mt-1 break-words text-xs text-muted">Loan {{ reservation.checkout.borrowTransaction.borrowNo }}</p>
               <p v-if="(!hasBook(reservation) || !hasMember(reservation)) && reservation.checkout?.required" class="mt-1 text-xs text-warning">Cannot issue book</p>
               <p v-else-if="reservation.checkout?.legacyMissingBorrow" class="mt-1 text-xs text-warning">Loan not recorded</p>
             </div>
@@ -1094,7 +1093,7 @@ onMounted(() => {
                 label="Student record" icon="i-lucide-notebook-tabs" color="neutral" variant="ghost" size="sm"
                 :aria-label="`View student record for ${reservation.member.fullName}`"
               />
-              <RecordArchiveAction domain="reservations" :document-id="reservation.documentId" :title="reservation.reservationNo" :eligible="['Completed', 'Cancelled', 'Expired'].includes(reservation.status)" @archived="loadReservations()" />
+              <RecordArchiveAction domain="reservations" :document-id="reservation.documentId" :title="hasBook(reservation) ? reservation.book.title : 'Reservation'" :subtitle="[reservation.member?.fullName, formatDate(reservation.reservationDate)].filter(Boolean).join(', ')" :eligible="['Completed', 'Cancelled', 'Expired'].includes(reservation.status)" @archived="loadReservations()" />
               <span v-if="!['Completed', 'Cancelled', 'Expired'].includes(reservation.status) && !canCheckout(reservation) && !availableActions(reservation.status).some(action => canUpdateReservation(reservation, action.status)) && !(hasMember(reservation) && reservation.member.type === 'Student')" class="text-sm text-muted">—</span>
             </div>
           </article>
@@ -1136,8 +1135,7 @@ onMounted(() => {
             {{ selectedCheckoutReservation.book.title }}
           </p>
           <p class="mt-1 text-sm text-muted">
-            {{ selectedCheckoutReservation.member.fullName }} ·
-            {{ selectedCheckoutReservation.reservationNo }}
+            {{ selectedCheckoutReservation.member.fullName }}
           </p>
         </div>
 
@@ -1443,13 +1441,7 @@ onMounted(() => {
                 <p
                   class="mt-1 text-sm text-muted"
                 >
-                  {{
-                    reservationMember.type
-                  }}
-                  ·
-                  {{
-                    reservationMember.identifier
-                  }}
+                  {{ reservationMember.type }} no. {{ reservationMember.identifier }}
                 </p>
               </div>
             </div>

@@ -97,7 +97,7 @@ watch(documentId, load, { immediate: true });
                 <UIcon name="i-lucide-building-2" class="size-4" />
                 <dt class="text-xs font-semibold uppercase tracking-wide">Publisher / Edition</dt>
               </div>
-              <dd class="mt-2 font-semibold text-highlighted">{{ [book.publisher, book.edition].filter(Boolean).join(' · ') || 'Not listed' }}</dd>
+              <dd class="mt-2 font-semibold text-highlighted">{{ [book.publisher, book.edition].filter(Boolean).join(', ') || 'Not listed' }}</dd>
             </div>
           </dl>
 

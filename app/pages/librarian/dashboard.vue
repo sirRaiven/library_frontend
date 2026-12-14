@@ -209,16 +209,6 @@ const currentDate = computed(() =>
   }).format(new Date()),
 );
 
-const lastUpdated = computed(() => {
-  if (!dashboard.value.loadedAt) {
-    return "Not updated yet";
-  }
-
-  return new Intl.DateTimeFormat("en-PH", {
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(new Date(dashboard.value.loadedAt));
-});
 
 const needsAttention = computed(
   () =>
@@ -323,26 +313,15 @@ async function refreshDashboard() {
 
 <template>
   <div class="sncbt-page-shell sncbt-staff-page space-y-5">
-    <section class="snclibis-dashboard-intro rounded-xl px-4 py-4 sm:px-6 sm:py-5">
+    <section class="libis-clean-dashboard-header">
       <div class="relative z-[1] flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div class="snclibis-dashboard-intro__copy min-w-0">
-          <p class="text-xs font-medium">
-            Library Operations
-          </p>
-          <h1 class="mt-1.5 text-2xl font-semibold tracking-tight text-highlighted sm:text-[1.75rem]">
-            {{ greeting }}, {{ displayName }}
-          </h1>
-          <p class="mt-1.5 max-w-2xl text-sm leading-6 text-muted">
-            Today’s circulation and library tasks.
-          </p>
+          <h1 class="text-2xl font-semibold tracking-tight text-highlighted sm:text-[1.75rem]">{{ greeting }}, {{ displayName }}</h1>
+          <p class="mt-1 text-sm text-muted">{{ currentDate }}</p>
         </div>
 
         <div class="snclibis-dashboard-intro__actions flex flex-col gap-2 sm:flex-row sm:items-center lg:justify-end">
           <LibrarianReportExport />
-          <div class="rounded-lg border border-default bg-default px-3.5 py-2.5 text-xs text-muted">
-            <p class="font-semibold text-highlighted">{{ currentDate }}</p>
-            <p class="mt-0.5">Updated {{ lastUpdated }}</p>
-          </div>
           <UButton
             icon="i-lucide-refresh-cw"
             label="Refresh"
@@ -378,14 +357,11 @@ async function refreshDashboard() {
       <div class="mb-3 flex flex-wrap items-end justify-between gap-2">
         <div>
           <h2 id="library-summary-heading" class="text-base font-semibold text-highlighted sm:text-lg">
-            Today&apos;s Library Summary
+            Library summary
           </h2>
-          <p class="mt-0.5 text-xs text-muted sm:text-sm">
-            Current collection availability and Library activity at a glance.
-          </p>
         </div>
         <NuxtLink to="/librarian/books" class="text-xs font-semibold text-primary hover:underline">
-          {{ formatNumber(dashboard.totalTitles) }} titles · {{ formatNumber(dashboard.totalCopies) }} copies
+          {{ formatNumber(dashboard.totalTitles) }} titles, {{ formatNumber(dashboard.totalCopies) }} copies
         </NuxtLink>
       </div>
 

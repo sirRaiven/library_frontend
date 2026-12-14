@@ -94,9 +94,6 @@ const timingLabel = computed(() => {
         <div class="min-w-0 flex-1">
           <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
             <div class="min-w-0">
-              <p class="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
-                {{ borrowing.borrowNo || 'Borrowed book' }}
-              </p>
               <NuxtLink
                 v-if="borrowing.book.documentId"
                 :to="`/student/books/${encodeURIComponent(borrowing.book.documentId)}`"
@@ -118,7 +115,7 @@ const timingLabel = computed(() => {
                 variant="soft"
               />
               <UBadge
-                v-if="active"
+                v-if="active && timingLabel !== borrowing.status"
                 :label="timingLabel"
                 :color="statusColor"
                 variant="subtle"
@@ -126,36 +123,16 @@ const timingLabel = computed(() => {
             </div>
           </div>
 
-          <dl class="mt-4 libis-member-record-meta mt-4 text-sm">
+          <dl class="mt-4 libis-member-record-meta text-sm">
             <div>
               <dt class="text-xs text-muted">Borrowed on</dt>
               <dd class="mt-1 font-medium text-highlighted">{{ formatDateTime(borrowing.borrowDate) }}</dd>
             </div>
-            <div>
+            <div v-if="active">
               <dt class="text-xs text-muted">Due date</dt>
               <dd class="mt-1 font-medium" :class="borrowing.isOverdue ? 'text-error' : 'text-highlighted'">
                 {{ formatDate(borrowing.dueDate) }}
               </dd>
-            </div>
-            <div>
-              <dt class="text-xs text-muted">ISBN</dt>
-              <dd class="mt-1 font-medium text-highlighted">{{ borrowing.book.isbn || 'Not available' }}</dd>
-            </div>
-            <div class="min-w-0">
-              <dt class="text-xs text-muted">Book barcode</dt>
-              <dd class="mt-1 font-mono text-xs font-semibold text-highlighted">
-                {{ borrowing.copy.controlNumber || 'Not available' }}
-              </dd>
-            </div>
-            <div class="min-w-0">
-              <dt class="text-xs text-muted">Library copy number</dt>
-              <dd class="mt-1 font-mono text-xs font-semibold text-highlighted">
-                {{ borrowing.copy.accessionNumber || 'Not available' }}
-              </dd>
-            </div>
-            <div class="min-w-0">
-              <dt class="text-xs text-muted">Shelf location</dt>
-              <dd class="mt-1 font-medium text-highlighted">{{ borrowing.copy.shelfLocation || 'Not available' }}</dd>
             </div>
           </dl>
 
@@ -169,10 +146,6 @@ const timingLabel = computed(() => {
             </div>
 
             <dl class="mt-3 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2 xl:grid-cols-4">
-              <div>
-                <dt class="text-xs text-muted">Return number</dt>
-                <dd class="mt-1 font-medium text-highlighted">{{ borrowing.return.returnNo || 'Not available' }}</dd>
-              </div>
               <div>
                 <dt class="text-xs text-muted">Returned on</dt>
                 <dd class="mt-1 font-medium text-highlighted">{{ formatDateTime(borrowing.return.returnDate) }}</dd>

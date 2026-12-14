@@ -264,7 +264,7 @@ onMounted(refresh);
       <AppResponsiveDataView v-else mobile-label="Account sessions" desktop-label="Account sessions table">
         <template #mobile>
           <div class="sncbt-mobile-record-list p-3">
-            <AppRecordCard v-for="record in records" :key="record.id" :title="record.deviceName" :subtitle="`${record.browser} · ${record.operatingSystem}`">
+            <AppRecordCard v-for="record in records" :key="record.id" :title="record.deviceName" :subtitle="`${record.browser}, ${record.operatingSystem}`">
               <template #status><AppStatusBadge :label="record.status" :tone="record.status === 'Active' ? 'success' : ['Blocked', 'Suspicious'].includes(record.status) ? 'error' : ['Expired', 'Revoked', 'Invalidated'].includes(record.status) ? 'warning' : 'neutral'" /></template>
               <template #meta><span>{{ record.source }}</span><span>Login {{ formatDate(record.loginAt) }}</span><span>Last activity {{ formatDate(record.lastActivityAt) }}</span></template>
               <template #actions><UButton icon="i-lucide-eye" color="neutral" variant="ghost" square aria-label="View session" @click="view(record)" /><UButton v-if="record.status === 'Active'" icon="i-lucide-log-out" color="error" variant="ghost" square aria-label="Revoke session" @click="beginRevoke(record)" /></template>
@@ -276,7 +276,7 @@ onMounted(refresh);
                   <template #device-cell="{ row }">
                     <p class="font-semibold text-highlighted">{{ row.original.deviceName }}</p>
                     <p class="text-xs text-muted">
-                      {{ row.original.browser }} · {{ row.original.operatingSystem }}
+                      {{ row.original.browser }}, {{ row.original.operatingSystem }}
                     </p>
                   </template>
                   <template #source-cell="{ row }">
@@ -348,7 +348,7 @@ onMounted(refresh);
           <div><dt class="text-xs font-semibold uppercase text-muted">Browser</dt><dd class="mt-1 text-highlighted">{{ selected.browser }}</dd></div>
           <div><dt class="text-xs font-semibold uppercase text-muted">Operating System</dt><dd class="mt-1 text-highlighted">{{ selected.operatingSystem }}</dd></div>
           <div><dt class="text-xs font-semibold uppercase text-muted">Masked Network</dt><dd class="mt-1 font-mono text-xs text-highlighted">{{ selected.maskedIpAddress || "Not recorded" }}</dd></div>
-          <div><dt class="text-xs font-semibold uppercase text-muted">Session Reference</dt><dd class="mt-1 font-mono text-xs text-highlighted">{{ selected.sessionReference }}</dd></div>
+          
           <div v-if="selected.logoutReason" class="sm:col-span-2"><dt class="text-xs font-semibold uppercase text-muted">Logout or Revocation Reason</dt><dd class="mt-1 text-highlighted">{{ selected.logoutReason }}</dd></div>
         </dl>
         <div class="flex justify-end gap-2">

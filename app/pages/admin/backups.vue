@@ -61,7 +61,7 @@ onUnmounted(()=>{if(timer)clearInterval(timer);});
         <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <div class="min-w-0"><p class="text-xs text-muted">Latest verified backup</p><p class="mt-1 text-sm font-semibold break-words">{{ date(latest?.createdAt) }}</p></div>
           <div class="min-w-0"><p class="text-xs text-muted">Worker last reported</p><p class="mt-1 text-sm font-semibold break-words">{{ date(status.heartbeat) }}</p></div>
-          <div><p class="text-xs text-muted">Schedule</p><p class="mt-1 text-sm font-semibold">{{ status.settings.enabled ? `Daily · ${status.settings.time} PHT` : 'Disabled' }}</p></div>
+          <div><p class="text-xs text-muted">Schedule</p><p class="mt-1 text-sm font-semibold">{{ status.settings.enabled ? `Daily at ${status.settings.time} PHT` : 'Disabled' }}</p></div>
           <div><p class="text-xs text-muted">Off-site copy</p><p class="mt-1 text-sm font-semibold">{{ !status.offsiteConfigured ? 'Not configured' : latest?.offsite === 'verified' ? 'Verified' : 'Not verified' }}</p></div>
         </div>
         <UAlert v-if="workerStale && !status.running" color="warning" variant="soft" title="Worker has not reported recently" description="Check the external scheduler or ask MIS to run the worker."/>
@@ -83,7 +83,7 @@ onUnmounted(()=>{if(timer)clearInterval(timer);});
         <div v-if="!status.history.length" class="p-6 text-center text-sm text-muted">No completed backup has been recorded by the worker.</div>
         <div v-else class="divide-y divide-default">
           <div v-for="b in status.history" :key="b.id" class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div class="min-w-0 flex-1"><p class="font-medium text-sm">{{ date(b.createdAt) }}</p><p class="text-xs text-muted break-all">{{ b.id }}</p><p class="mt-1 text-xs text-muted">{{ size(b.bytes) }} · {{ b.files }} files · Checked {{ date(b.verifiedAt) }}</p></div>
+            <div class="min-w-0 flex-1"><p class="font-medium text-sm">{{ date(b.createdAt) }}</p><p class="mt-1 text-xs text-muted">{{ size(b.bytes) }}, {{ b.files }} files</p><p class="mt-1 text-xs text-muted">Verified {{ date(b.verifiedAt) }}</p></div>
             <div class="flex flex-wrap items-center gap-2"><UBadge :color="b.verification === 'verified' ? 'success' : 'error'" variant="soft">{{ b.verification }}</UBadge><UBadge v-if="b.offsite !== 'not-configured'" :color="b.offsite === 'verified' ? 'success' : 'warning'" variant="soft">Off-site {{ b.offsite }}</UBadge><UBadge v-if="pastRetention(b)" color="warning" variant="outline">Retention review</UBadge><UButton label="Verify" icon="i-lucide-shield-check" color="neutral" variant="outline" size="sm" :disabled="active || requesting || !!error" @click="request('verify',b.id)"/></div>
           </div>
         </div>

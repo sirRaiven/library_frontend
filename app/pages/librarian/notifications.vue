@@ -1,5 +1,6 @@
 
 <script setup lang="ts">
+import { displayText } from "~/utils/display-text";
 import AppSummaryItem from "~/components/shared/AppSummaryItem.vue";
 import RecordArchiveAction from "~/components/librarian/RecordArchiveAction.vue";
 import { localLibraryReport, type LibrarianExportChoice } from "~/utils/librarian-export-choices";
@@ -39,8 +40,6 @@ const selectedNotification =
 const isDetailsOpen = ref(false);
 const isMarkingAll = ref(false);
 const actingDocumentId =
-  ref<string | null>(null);
-const lastLiveRefreshAt =
   ref<string | null>(null);
 
 let liveRefreshTimer: number | null = null;
@@ -241,25 +240,6 @@ const activeViewLabel = computed(
     "Notifications",
 );
 
-const lastLiveRefreshLabel =
-  computed(() => {
-    if (!lastLiveRefreshAt.value) {
-      return "Waiting for the first update";
-    }
-
-    return new Intl.DateTimeFormat(
-      "en-PH",
-      {
-        timeStyle: "short",
-        timeZone:
-          "Asia/Manila",
-      },
-    ).format(
-      new Date(
-        lastLiveRefreshAt.value,
-      ),
-    );
-  });
 
 let searchTimer:
   ReturnType<typeof setTimeout> |
@@ -281,8 +261,6 @@ async function loadPage(
       ]);
     }
 
-    lastLiveRefreshAt.value =
-      new Date().toISOString();
   } catch (error) {
     toast.add({
       title:
@@ -810,13 +788,6 @@ const reportChoices: LibrarianExportChoice[] = [{
         </template>
       </LibrarianPageHeader>
 
-      <UAlert
-        color="info"
-        variant="soft"
-        icon="i-lucide-radio"
-        title="Live circulation notices"
-        :description="`New reservation, checkout, return, membership, and inventory events are checked every 2 minutes while this page is open. Last updated: ${lastLiveRefreshLabel}.`"
-      />
 
       <section
         class="snclibis-summary-strip"
@@ -1089,9 +1060,7 @@ const reportChoices: LibrarianExportChoice[] = [{
                       <h3
                         class="font-semibold text-highlighted"
                       >
-                        {{
-                          notification.title
-                        }}
+                        {{ displayText(notification.title) }}
                       </h3>
 
                       <span
@@ -1130,9 +1099,7 @@ const reportChoices: LibrarianExportChoice[] = [{
                     <p
                       class="mt-2 line-clamp-2 text-sm leading-relaxed text-muted"
                     >
-                      {{
-                        notification.message
-                      }}
+                      {{ displayText(notification.message) }}
                     </p>
                   </button>
 
@@ -1300,8 +1267,7 @@ const reportChoices: LibrarianExportChoice[] = [{
                   pagination.pageCount,
                   1,
                 )
-              }}
-              ·
+              }},
               {{
                 pagination.total
               }}
@@ -1413,10 +1379,7 @@ const reportChoices: LibrarianExportChoice[] = [{
             <h2
               class="mt-3 text-xl font-bold text-highlighted"
             >
-              {{
-                selectedNotification
-                  .title
-              }}
+              {{ displayText(selectedNotification.title) }}
             </h2>
           </div>
         </div>
@@ -1424,10 +1387,7 @@ const reportChoices: LibrarianExportChoice[] = [{
         <p
           class="mt-5 whitespace-pre-line text-sm leading-7 text-muted"
         >
-          {{
-            selectedNotification
-              .message
-          }}
+          {{ displayText(selectedNotification.message) }}
         </p>
 
         <dl
@@ -1488,26 +1448,6 @@ const reportChoices: LibrarianExportChoice[] = [{
             </dd>
           </div>
 
-          <div
-            v-if="
-              selectedNotification
-                .sourceDocumentId
-            "
-          >
-            <dt
-              class="text-xs text-muted"
-            >
-              Record ID
-            </dt>
-            <dd
-              class="mt-1 break-all font-mono text-xs text-highlighted"
-            >
-              {{
-                selectedNotification
-                  .sourceDocumentId
-              }}
-            </dd>
-          </div>
         </dl>
 
         <div

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { displayText } from "~/utils/display-text";
 withDefaults(
   defineProps<{
     title: string;
@@ -24,10 +25,10 @@ withDefaults(
         <div class="flex min-w-0 items-start gap-2">
           <div class="min-w-0 flex-1">
             <NuxtLink v-if="to" :to="to" class="sncbt-record-card__title-link">
-              {{ title }}
+              {{ displayText(title) }}
             </NuxtLink>
-            <h3 v-else class="truncate text-sm font-semibold text-highlighted">{{ title }}</h3>
-            <p v-if="subtitle" class="mt-0.5 line-clamp-2 text-xs leading-5 text-muted">{{ subtitle }}</p>
+            <h3 v-else class="truncate text-sm font-semibold text-highlighted">{{ displayText(title) }}</h3>
+            <p v-if="subtitle" class="mt-0.5 line-clamp-2 text-xs leading-5 text-muted">{{ displayText(subtitle) }}</p>
           </div>
           <div v-if="$slots.status" class="shrink-0">
             <slot name="status" />

@@ -334,7 +334,7 @@ onMounted(async () => {
             </UTooltip>
 
             <UDropdownMenu :items="accountItems" :content="{ align: 'end' }">
-              <UButton color="neutral" variant="ghost" :aria-label="`${initials} · Faculty account menu`">
+              <UButton color="neutral" variant="ghost" :aria-label="`${initials}, Faculty account menu`">
                 <MemberProfilePhoto :photo-url="accountPhoto" :name="userName" size="avatar" />
                 <span class="hidden min-w-0 text-left 2xl:block">
                   <span class="block max-w-36 truncate text-xs font-semibold text-highlighted">{{ userName }}</span>

@@ -195,7 +195,7 @@ onMounted(async () => {
 
     <UCard :ui="{ body: 'p-0 sm:p-0' }">
       <template #header>
-        <AppFilterBar :title="`Library Staff · ${total} profile${total === 1 ? '' : 's'}`">
+        <AppFilterBar :title="`Library Staff, ${total} profile${total === 1 ? '' : 's'}`">
           <template #search>
             <UInput v-model="search" icon="i-lucide-search" placeholder="Search employee number, name, or email" class="w-full" aria-label="Search Librarian profiles" />
           </template>
@@ -223,7 +223,7 @@ onMounted(async () => {
               v-for="record in records"
               :key="record.employeeNo"
               :title="record.fullName"
-              :subtitle="`${record.employeeNo} · ${record.email}`"
+              :subtitle="`${record.employeeNo}, ${record.email}`"
             >
               <template #status>
                 <AdminStatusBadge :label="record.status" />
@@ -255,7 +255,7 @@ onMounted(async () => {
                       <UAvatar :text="`${row.original.firstName?.[0] || ''}${row.original.lastName?.[0] || ''}`" size="sm" />
                       <div class="min-w-0">
                         <p class="truncate font-semibold text-highlighted">{{ row.original.fullName }}</p>
-                        <p class="truncate text-xs text-muted">{{ row.original.employeeNo }} · {{ row.original.email }}</p>
+                        <p class="truncate text-xs text-muted">{{ row.original.employeeNo }}, {{ row.original.email }}</p>
                       </div>
                     </div>
                   </template>
@@ -306,7 +306,7 @@ onMounted(async () => {
   <UModal v-model:open="editOpen" :ui="{ content: 'sm:max-w-2xl' }">
     <template #content>
       <div v-if="selected" class="space-y-5 bg-default p-6">
-        <div><h2 class="text-xl font-bold text-highlighted">Edit Librarian</h2><p class="mt-1 text-sm text-muted">{{ selected.employeeNo }} · Update staff details without changing the employee identifier.</p></div>
+        <div><h2 class="text-xl font-bold text-highlighted">Edit Librarian</h2><p class="mt-1 text-sm text-muted">{{ selected.employeeNo }}, Update staff details without changing the employee identifier.</p></div>
         <div class="grid gap-4 sm:grid-cols-2">
           <UFormField label="First Name" required><UInput v-model="editForm.firstName" /></UFormField>
           <UFormField label="Middle Name"><UInput v-model="editForm.middleName" /></UFormField>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 
+import { displayText } from "~/utils/display-text";
 import type {
   CirculationBookCopy,
   CirculationMember,
@@ -327,14 +328,13 @@ async function confirmBorrowing() {
       class="sncbt-staff-content w-full space-y-6 mb-12"
     >
       <LibrarianPageHeader
-        eyebrow="Circulation"
         title="Borrow Books"
-        description="Scan the member once, add the physical books they are borrowing, then review and confirm the checkout."
+        :description="workspace === 'work' ? 'Scan the member and the books to check out.' : undefined"
         icon="i-lucide-book-up"
       >
         <template #actions>
-          <UButton :to="{ path: '/librarian/archive', query: { domain: 'borrowings', scope: 'archived' } }" label="View Archive" icon="i-lucide-archive" color="neutral" variant="outline" />
-          <UButton to="/librarian/reservations" label="View Reservations" icon="i-lucide-calendar-check-2" color="neutral" variant="outline" />
+          <UButton :to="{ path: '/librarian/archive', query: { domain: 'borrowings', scope: 'archived' } }" label="Archive" icon="i-lucide-archive" color="neutral" variant="outline" />
+          <UButton to="/librarian/reservations" label="Reservations" icon="i-lucide-calendar-check-2" color="neutral" variant="outline" />
         </template>
       </LibrarianPageHeader>
       <LibrarianWorkspaceTabs v-model="workspace" work-label="Checkout" records-label="Borrowing Records">
@@ -524,10 +524,9 @@ async function confirmBorrowing() {
                     </div>
 
                     <p
-                      class="mt-1 font-mono text-sm text-muted"
+                      class="mt-1 text-sm text-muted"
                     >
-                      {{ member.identifier }} ·
-                      {{ member.type }}
+                      {{ member.type }} no. {{ member.identifier }}
                     </p>
 
                     <p
@@ -536,9 +535,7 @@ async function confirmBorrowing() {
                       "
                       class="mt-2 text-sm text-muted"
                     >
-                      {{
-                        member.programOrDepartment
-                      }}
+                      {{ displayText(member.programOrDepartment) }}
                     </p>
                   </div>
 
@@ -635,7 +632,7 @@ async function confirmBorrowing() {
                       <p
                         class="text-sm text-muted"
                       >
-                        {{ copies.length }} scanned ·
+                        {{ copies.length }} scanned,
                         {{ remainingAfterSelection }}
                         remaining after confirmation
                       </p>

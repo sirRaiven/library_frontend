@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { displayText } from "~/utils/display-text";
+import { recordListTitle, showRecordReference, recordListMetadata } from "~/utils/record-list-presentation";
 import AppDialogFrame from "~/components/shared/AppDialogFrame.vue";
 import AppFilterBar from "~/components/shared/AppFilterBar.vue";
 import AppRecordCard from "~/components/shared/AppRecordCard.vue";
@@ -90,15 +92,6 @@ function statusTone(status: string) {
   return "info" as const;
 }
 
-function formatDate(value: string | null | undefined) {
-  if (!value) return "Not recorded";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat("en-PH", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date);
-}
 
 function routeForRecord(domain: AdminManagedDataDomain, record: AdminManagedRecord) {
   const template = domain.editor.routeTemplate;
@@ -609,15 +602,15 @@ onBeforeUnmount(() => { clearTimeout(searchTimer); listRequest++; });
               <AppRecordCard
                 v-for="record in records"
                 :key="record.documentId"
-                :title="record.title"
-                :subtitle="record.subtitle"
+                :title="recordListTitle(selectedDomainKey, record.title, record.documentId)"
+                :subtitle="displayText(record.subtitle)"
               >
                 <template #status>
                   <AppStatusBadge :label="record.status" :tone="statusTone(record.status)" />
                 </template>
                 <template #meta>
-                  <span v-for="item in record.meta" :key="item">{{ item }}</span>
-                  <span>Updated {{ formatDate(record.updatedAt) }}</span>
+                  <details v-if="showRecordReference(selectedDomainKey, record.title, record.documentId)" class="mt-1 text-xs text-muted"><summary class="cursor-pointer w-fit">Record reference</summary><span class="break-all select-text">{{ record.title }}</span></details>
+                  <span v-for="item in recordListMetadata(record.meta, record.subtitle, record.status)" :key="item">{{ displayText(item) }}</span>
                 </template>
                 <template #actions>
                   <UDropdownMenu :items="recordActionItems(record)" :content="{ align: 'end' }">
@@ -636,25 +629,23 @@ onBeforeUnmount(() => { clearTimeout(searchTimer); listRequest++; });
                     <th class="px-4 py-3">Record</th>
                     <th class="px-4 py-3">Details</th>
                     <th class="px-4 py-3">Status</th>
-                    <th class="px-4 py-3">Updated</th>
                     <th class="w-16 px-4 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-default">
                   <tr v-for="record in records" :key="record.documentId" class="bg-default/70 hover:bg-elevated/30">
                     <td class="px-4 py-3">
-                      <p class="font-semibold text-highlighted">{{ record.title }}</p>
-                      <p class="mt-0.5 text-xs text-muted">{{ record.subtitle }}</p>
+                      <p class="font-semibold text-highlighted">{{ recordListTitle(selectedDomainKey, record.title, record.documentId) }}</p>
+                      <p v-if="record.subtitle" class="mt-0.5 text-xs text-muted">{{ displayText(record.subtitle) }}</p><details v-if="showRecordReference(selectedDomainKey, record.title, record.documentId)" class="mt-1 text-xs text-muted"><summary class="cursor-pointer w-fit">Record reference</summary><span class="break-all select-text">{{ record.title }}</span></details>
                     </td>
                     <td class="px-4 py-3">
                       <div class="flex max-w-xl flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
-                        <span v-for="item in record.meta" :key="item">{{ item }}</span>
+                        <span v-for="item in recordListMetadata(record.meta, record.subtitle, record.status)" :key="item">{{ displayText(item) }}</span>
                       </div>
                     </td>
                     <td class="px-4 py-3">
                       <AppStatusBadge :label="record.status" :tone="statusTone(record.status)" />
                     </td>
-                    <td class="px-4 py-3 text-sm text-muted">{{ formatDate(record.updatedAt) }}</td>
                     <td class="px-4 py-3 text-right">
                       <UDropdownMenu :items="recordActionItems(record)" :content="{ align: 'end' }">
                         <UButton icon="i-lucide-ellipsis-vertical" color="neutral" variant="ghost" square :aria-label="`Actions for ${record.title}`" />
@@ -733,15 +724,13 @@ onBeforeUnmount(() => { clearTimeout(searchTimer); listRequest++; });
         <AppDialogFrame
           v-if="selectedRecord && selectedDomain"
           :title="selectedRecord.title"
-          :description="selectedRecord.subtitle"
+          :description="displayText(selectedRecord.subtitle)"
           icon="i-lucide-eye"
           tone="primary"
         >
           <dl class="grid gap-4 sm:grid-cols-2">
             <div><dt class="text-xs font-semibold uppercase tracking-wide text-muted">Status</dt><dd class="mt-1"><AppStatusBadge :label="selectedRecord.status" :tone="statusTone(selectedRecord.status)" /></dd></div>
-            <div><dt class="text-xs font-semibold uppercase tracking-wide text-muted">Document ID</dt><dd class="mt-1 break-all font-mono text-xs text-highlighted">{{ selectedRecord.documentId }}</dd></div>
-            <div><dt class="text-xs font-semibold uppercase tracking-wide text-muted">Updated</dt><dd class="mt-1 text-sm text-highlighted">{{ formatDate(selectedRecord.updatedAt) }}</dd></div>
-            <div v-for="item in selectedRecord.meta" :key="item" class="sm:col-span-2"><dt class="text-xs font-semibold uppercase tracking-wide text-muted">Detail</dt><dd class="mt-1 text-sm text-highlighted">{{ item }}</dd></div>
+            <div v-for="item in selectedRecord.meta" :key="item" class="sm:col-span-2"><dt class="text-xs font-semibold uppercase tracking-wide text-muted">Detail</dt><dd class="mt-1 text-sm text-highlighted">{{ displayText(item) }}</dd></div>
             <div v-for="field in selectedDomain.editableFields" :key="field.key"><dt class="text-xs font-semibold uppercase tracking-wide text-muted">{{ field.label }}</dt><dd class="mt-1 whitespace-pre-wrap text-sm text-highlighted">{{ selectedRecord.editValues[field.key] ?? 'Not recorded' }}</dd></div>
           </dl>
           <template #actions><UButton label="Close" color="neutral" variant="outline" @click="() => { viewOpen = false; }" /></template>

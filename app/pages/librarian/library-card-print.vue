@@ -116,7 +116,7 @@ const pages = computed(() => paginateCardPrintQueue(students.value, cardPrintLay
 const printedSheetCount = computed(() => pages.value.length * (printMode.value === "both" ? 2 : 1));
 const sheetOptions = computed(() => pages.value.flatMap((_, index) =>
   (printMode.value === "both" ? ["Front", "Back"] : [printMode.value === "front" ? "Front" : "Back"])
-    .map(side => `${side} · Sheet ${index + 1}`),
+    .map(side => `${side}, Sheet ${index + 1}`),
 ));
 function sheetIndex(pageIndex: number, side: "front" | "back") {
   return printMode.value === "both" ? pageIndex * 2 + (side === "back" ? 1 : 0) : pageIndex;
@@ -443,7 +443,7 @@ const reportChoices: LibrarianExportChoice[] = [{
                 <output for="library-card-print-size" class="font-semibold tabular-nums">{{ cardPrintDimensions }}</output>
                 <span class="tabular-nums text-muted">{{ cardPrintPercent }}%</span>
               </div>
-              <input id="library-card-print-size" v-model.number="cardPrintPercent" type="range" :min="MIN_CARD_PRINT_PERCENT" :max="MAX_CARD_PRINT_PERCENT" step="1" :disabled="statusUpdating || preparing" :aria-valuetext="`${cardPrintPercent}% · ${cardPrintDimensions}`" aria-describedby="library-card-size-help" class="card-size-slider block w-full" />
+              <input id="library-card-print-size" v-model.number="cardPrintPercent" type="range" :min="MIN_CARD_PRINT_PERCENT" :max="MAX_CARD_PRINT_PERCENT" step="1" :disabled="statusUpdating || preparing" :aria-valuetext="`${cardPrintPercent}%, ${cardPrintDimensions}`" aria-describedby="library-card-size-help" class="card-size-slider block w-full" />
               <div class="flex justify-between text-xs text-muted" aria-hidden="true"><span>90%</span><span>150%</span></div>
               <p id="library-card-size-help" class="text-xs text-muted">Standard: 85.60 × 53.98 mm. Print at 100% scale to keep the selected dimensions.</p>
               <p v-if="cardPrintPercent < STANDARD_CARD_PRINT_PERCENT" class="text-xs text-muted">Test a smaller card with the scanner before printing the batch.</p>
@@ -458,7 +458,7 @@ const reportChoices: LibrarianExportChoice[] = [{
             </div>
             <details class="border-t border-default pt-2 text-sm">
               <summary class="cursor-pointer py-2 font-medium">Printer settings</summary>
-              <p class="pb-2 text-xs leading-relaxed text-muted">A4 · Portrait · Actual size (100%). Turn off headers and footers, enable background graphics. For duplex, flip on the long edge.</p>
+              <p class="pb-2 text-xs leading-relaxed text-muted">A4, portrait, actual size (100%). Turn off headers and footers, enable background graphics. For duplex, flip on the long edge.</p>
             </details>
           </div>
         </section>
@@ -475,7 +475,7 @@ const reportChoices: LibrarianExportChoice[] = [{
                 <UButton icon="i-lucide-chevron-left" aria-label="Previous preview page" color="neutral" variant="outline" :disabled="activeSheet === 0" @click="activeSheet--" />
                 <label for="preview-sheet" class="sr-only">Preview page</label>
                 <select id="preview-sheet" v-model.number="activeSheet" class="preview-select" :disabled="!printedSheetCount">
-                  <option v-for="(label, index) in sheetOptions" :key="index" :value="index">{{ index + 1 }} / {{ printedSheetCount }} · {{ label }}</option>
+                  <option v-for="(label, index) in sheetOptions" :key="index" :value="index">{{ index + 1 }} / {{ printedSheetCount }}, {{ label }}</option>
                 </select>
                 <UButton icon="i-lucide-chevron-right" aria-label="Next preview page" color="neutral" variant="outline" :disabled="activeSheet >= printedSheetCount - 1" @click="activeSheet++" />
               </div>
@@ -550,7 +550,7 @@ const reportChoices: LibrarianExportChoice[] = [{
             <p class="mt-1 text-xs font-normal text-muted">Selection affects status updates only. All queued cards are printed.</p>
           </div>
           <div class="space-y-3 p-3">
-            <p class="text-xs text-muted">{{ onProcessCount }} on process · {{ printedCount }} printed · {{ releasedCount }} released</p>
+            <p class="text-xs text-muted">{{ onProcessCount }} on process, {{ printedCount }} printed, {{ releasedCount }} released</p>
             <div class="flex flex-wrap items-center justify-between gap-1">
               <span class="text-sm font-medium" aria-live="polite">{{ selectedStudents.length }} selected</span>
               <div class="flex flex-wrap gap-1">

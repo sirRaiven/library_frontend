@@ -267,9 +267,9 @@ onMounted(refresh);
       <AppResponsiveDataView v-else mobile-label="Account devices" desktop-label="Account devices table">
         <template #mobile>
           <div class="sncbt-mobile-record-list p-3">
-            <AppRecordCard v-for="record in records" :key="record.id" :title="record.displayName" :subtitle="`${record.deviceType} · ${record.applicationMode}`">
+            <AppRecordCard v-for="record in records" :key="record.id" :title="record.displayName" :subtitle="`${record.deviceType}, ${record.applicationMode}`">
               <template #status><AppStatusBadge :label="record.blocked ? 'Blocked' : record.trusted ? 'Trusted' : 'Allowed'" :tone="record.blocked ? 'error' : record.trusted ? 'success' : 'neutral'" /></template>
-              <template #meta><span>{{ record.browser }} · {{ record.operatingSystem }}</span><span>{{ record.activeSessionCount }} active session{{ record.activeSessionCount === 1 ? '' : 's' }}</span><span>Last seen {{ formatDate(record.lastSeenAt) }}</span></template>
+              <template #meta><span>{{ record.browser }}, {{ record.operatingSystem }}</span><span>{{ record.activeSessionCount }} active session{{ record.activeSessionCount === 1 ? '' : 's' }}</span><span>Last seen {{ formatDate(record.lastSeenAt) }}</span></template>
               <template #actions><UButton icon="i-lucide-eye" color="neutral" variant="ghost" square aria-label="View device" @click="view(record)" /></template>
             </AppRecordCard>
           </div>
@@ -286,7 +286,7 @@ onMounted(refresh);
                       </div>
                       <div>
                         <p class="font-semibold text-highlighted">{{ row.original.displayName }}</p>
-                        <p class="text-xs text-muted">{{ row.original.deviceType }} · {{ row.original.applicationMode }}</p>
+                        <p class="text-xs text-muted">{{ row.original.deviceType }}, {{ row.original.applicationMode }}</p>
                       </div>
                     </div>
                   </template>
@@ -343,7 +343,7 @@ onMounted(refresh);
         <div class="flex items-start justify-between gap-4">
           <div>
             <h2 class="text-xl font-bold text-highlighted">{{ selected.displayName }}</h2>
-            <p class="mt-1 text-sm text-muted">{{ account?.username }} · {{ selected.profileType }}</p>
+            <p class="mt-1 text-sm text-muted">{{ account?.username }}, {{ selected.profileType }}</p>
           </div>
           <UBadge
             :label="selected.blocked ? 'Blocked' : 'Allowed'"

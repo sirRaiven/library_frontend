@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { displayProgram } from "~/utils/display-text";
 import { meetsPasswordPolicy, PASSWORD_REQUIREMENTS } from "~/utils/password-policy";
 
 import RecordArchiveAction from "~/components/librarian/RecordArchiveAction.vue";
@@ -645,7 +646,7 @@ const reportChoices: LibrarianExportChoice[] = [{
                 </div>
 
                 <div class="mt-3 grid gap-1 text-xs text-muted">
-                  <span>{{ request.educationalLevel || 'Level not provided' }} · {{ request.course || 'Program not provided' }}</span>
+                  <span>{{ request.educationalLevel || 'Level not provided' }}, {{ displayProgram(request.course) || 'Program not provided' }}</span>
                   <span>{{ request.email || 'No email provided' }}</span>
                   <span>{{ formatDate(request.submittedAt) }}</span>
                 </div>
@@ -653,7 +654,7 @@ const reportChoices: LibrarianExportChoice[] = [{
             </div>
 
             <div class="mt-4 flex flex-wrap gap-2 border-t border-default pt-3">
-              <RecordArchiveAction domain="registration-requests" :document-id="request.documentId" :title="request.requestNo" :eligible="['Completed', 'Rejected', 'Cancelled'].includes(request.status)" @archived="page !== 1 ? page = 1 : loadRequests()" />
+              <RecordArchiveAction domain="registration-requests" :document-id="request.documentId" :title="request.fullName" :eligible="['Completed', 'Rejected', 'Cancelled'].includes(request.status)" @archived="page !== 1 ? page = 1 : loadRequests()" />
 <UButton label="View" icon="i-lucide-eye" color="neutral" variant="soft" size="sm" @click="openDetails(request)" />
               <UButton
                 v-if="request.type === 'Registration' && request.status === 'Verified' && nextCardStatus(request)"
@@ -745,7 +746,6 @@ const reportChoices: LibrarianExportChoice[] = [{
                   <div class="min-w-0">
                     <p class="truncate font-semibold text-highlighted">{{ request.fullName }}</p>
                     <p class="truncate text-xs text-muted">{{ request.email || 'No email provided' }}</p>
-                    <p class="mt-1 text-xs font-mono text-muted">{{ request.requestNo }}</p>
                   </div>
                 </div>
               </td>
@@ -755,8 +755,8 @@ const reportChoices: LibrarianExportChoice[] = [{
               <td class="min-w-56 px-5 py-4">
                 <p class="font-medium text-highlighted">{{ request.educationalLevel || '—' }}</p>
                 <p class="mt-1 text-xs text-muted">
-                  {{ request.course || 'No program provided' }}
-                  <span v-if="request.yearLevel"> • Year {{ request.yearLevel }}</span>
+                  {{ displayProgram(request.course) || 'No program provided' }}
+                  <span v-if="request.yearLevel">, Year {{ request.yearLevel }}</span>
                 </p>
               </td>
               <td class="whitespace-nowrap px-5 py-4">
@@ -790,7 +790,7 @@ const reportChoices: LibrarianExportChoice[] = [{
               </td>
               <td class="whitespace-nowrap px-5 py-4">
                 <div class="flex justify-end gap-1.5">
-                  <RecordArchiveAction domain="registration-requests" :document-id="request.documentId" :title="request.requestNo" :eligible="['Completed', 'Rejected', 'Cancelled'].includes(request.status)" @archived="page !== 1 ? page = 1 : loadRequests()" />
+                  <RecordArchiveAction domain="registration-requests" :document-id="request.documentId" :title="request.fullName" :eligible="['Completed', 'Rejected', 'Cancelled'].includes(request.status)" @archived="page !== 1 ? page = 1 : loadRequests()" />
 <UButton
                     label="View"
                     icon="i-lucide-eye"
@@ -885,7 +885,7 @@ const reportChoices: LibrarianExportChoice[] = [{
                   />
                 </div>
                 <p class="mt-1 truncate text-sm text-muted">
-                  {{ selectedRequest.requestNo }} · {{ selectedRequest.type }}
+                  {{ selectedRequest.type }}
                 </p>
               </div>
             </div>
@@ -925,9 +925,9 @@ const reportChoices: LibrarianExportChoice[] = [{
                       {{ selectedRequest.studentNo }}
                     </p>
                     <p class="mt-2 text-sm leading-5 text-muted">
-                      {{ selectedRequest.course || selectedRequest.educationalLevel || 'Student' }}
-                      <span v-if="selectedRequest.yearLevel"> · Year {{ selectedRequest.yearLevel }}</span>
-                      <span v-if="selectedRequest.section"> · Section {{ selectedRequest.section }}</span>
+                      {{ displayProgram(selectedRequest.course) || selectedRequest.educationalLevel || 'Student' }}
+                      <span v-if="selectedRequest.yearLevel">, Year {{ selectedRequest.yearLevel }}</span>
+                      <span v-if="selectedRequest.section">, Section {{ selectedRequest.section }}</span>
                     </p>
                   </div>
                 </section>
@@ -987,7 +987,7 @@ const reportChoices: LibrarianExportChoice[] = [{
                     </div>
                     <div class="sm:col-span-2 xl:col-span-1">
                       <dt class="text-xs font-semibold uppercase tracking-wide text-muted">Course / Program</dt>
-                      <dd class="mt-1.5 text-highlighted">{{ selectedRequest.course || '—' }}</dd>
+                      <dd class="mt-1.5 text-highlighted">{{ displayProgram(selectedRequest.course) || '—' }}</dd>
                     </div>
                     <div>
                       <dt class="text-xs font-semibold uppercase tracking-wide text-muted">Year / Grade</dt>
@@ -1250,7 +1250,8 @@ const reportChoices: LibrarianExportChoice[] = [{
             <img :src="requestPhotoUrl(selectedRequest) || ''" :alt="selectedRequest?.fullName" class="size-24 rounded-xl object-cover">
             <div>
               <p class="font-semibold text-highlighted">{{ selectedRequest.fullName }}</p>
-              <p class="mt-1 text-sm text-muted">{{ selectedRequest.studentNo }} • {{ selectedRequest.course }}</p>
+              <p class="mt-1 text-sm text-muted">{{ selectedRequest.studentNo }}</p>
+              <p class="text-sm text-muted">{{ displayProgram(selectedRequest.course) }}</p>
               <p class="mt-1 text-xs text-muted">Confirm that the photo and submitted information match the Student's school records before approval.</p>
             </div>
           </div>
@@ -1278,7 +1279,7 @@ const reportChoices: LibrarianExportChoice[] = [{
               Start Library Card Preparation
             </h2>
             <p class="mt-2 text-sm text-muted">
-              {{ cardStatusRequest.fullName }} · {{ cardStatusRequest.studentNo }}
+              {{ cardStatusRequest.fullName }}, {{ cardStatusRequest.studentNo }}
             </p>
           </div>
 

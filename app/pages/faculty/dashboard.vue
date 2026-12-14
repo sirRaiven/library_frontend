@@ -98,23 +98,17 @@ onMounted(load);
   <div class="sncbt-page-shell sncbt-member-page space-y-5 sm:space-y-6">
     <section class="snclibis-member-overview">
       <div class="libis-member-dashboard-grid">
-        <div class="snclibis-dashboard-intro snclibis-member-intro min-w-0 rounded-xl p-4 sm:p-6">
-          <div class="snclibis-intro-eyebrow flex flex-wrap items-center gap-2">
-            <span class="font-medium">Faculty Portal</span>
-            <span v-if="portal.dashboard.value.faculty" class="text-xs text-muted">
-              {{ portal.dashboard.value.faculty.department }}
-            </span>
-          </div>
+        <div class="libis-member-welcome min-w-0 rounded-xl p-4 sm:p-6">
 
           <h1 class="mt-2 text-2xl font-semibold tracking-tight text-highlighted sm:text-[1.75rem]">
-            Good day, {{ firstName }}
+            Hello, {{ firstName }}
           </h1>
           <p class="mt-2 max-w-2xl text-sm leading-6 text-muted sm:text-base">
             Find books, check your borrowed books or report a problem.
           </p>
 
-          <div class="snclibis-dashboard-intro__actions mt-5 flex flex-wrap gap-2">
-            <UButton label="Borrowed books" icon="i-lucide-library-big" to="/faculty/borrowings" color="primary" class="inline-flex snclibis-intro-primary" />
+          <div class="mt-4 flex flex-wrap gap-2">
+            <UButton label="Borrowed books" icon="i-lucide-library-big" to="/faculty/borrowings" color="primary" class="inline-flex" />
             <UButton label="Find books" icon="i-lucide-search" to="/faculty/books" color="neutral" variant="outline" class="inline-flex" />
             <UButton label="Refresh" icon="i-lucide-refresh-cw" color="neutral" variant="ghost" :loading="portal.loading.value" @click="load" />
           </div>

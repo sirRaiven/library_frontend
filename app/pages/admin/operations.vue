@@ -15,7 +15,7 @@ const primaryMetrics = computed(() => [
   {
     label: "Book Copies",
     value: data.value.collection.copies,
-    description: `${data.value.collection.available} available · ${data.value.collection.borrowed} borrowed`,
+    description: `${data.value.collection.available} available, ${data.value.collection.borrowed} borrowed`,
     icon: "i-lucide-library",
     tone: "success" as const,
   },
@@ -39,7 +39,7 @@ const primaryMetrics = computed(() => [
   {
     label: "Visits Today",
     value: data.value.attendance.today,
-    description: `${data.value.attendance.studentsToday} Students · ${data.value.attendance.facultyToday} Faculty`,
+    description: `${data.value.attendance.studentsToday} Students, ${data.value.attendance.facultyToday} Faculty`,
     icon: "i-lucide-scan-line",
     tone: "primary" as const,
   },
@@ -216,9 +216,6 @@ onMounted(refresh);
               Operational conditions that may require Librarian review or follow-up.
             </p>
           </div>
-          <p v-if="data.generatedAt" class="text-xs text-muted">
-            Updated {{ formatDateTime(data.generatedAt) }}
-          </p>
         </div>
       </template>
 
@@ -313,7 +310,7 @@ onMounted(refresh);
           <div class="snclibis-summary-item">
             <p class="text-xs text-muted">Recorded Paid Amount</p>
             <p class="snclibis-summary-value text-highlighted">{{ formatMoney(data.fines.recordedPaidAmount) }}</p>
-            <p class="mt-1 text-xs text-muted">{{ data.fines.paid }} paid · {{ data.fines.waived }} waived</p>
+            <p class="mt-1 text-xs text-muted">{{ data.fines.paid }} paid, {{ data.fines.waived }} waived</p>
           </div>
         </div>
       </UCard>

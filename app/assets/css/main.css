@@ -2595,3 +2595,179 @@ body {
   .libis-member-photo img { animation:libis-state-in 160ms ease-out; }
   .libis-member-choice-group button, .libis-notification-record { transition:background-color 150ms ease,border-color 150ms ease,color 150ms ease; }
 }
+
+/* --------------------------------------------------------------------------
+ * December 2026 refinement pass — less decorative, more product-like.
+ * -------------------------------------------------------------------------- */
+@media screen {
+  .sncbt-page-shell {
+    row-gap: 1.25rem;
+  }
+
+  .sncbt-page-shell > :where(.sncbt-card, .sncbt-themed-card, .sncbt-page-header, .u-card) {
+    min-width: 0;
+  }
+
+  .snclibis-page-heading {
+    padding-block: 0.15rem 0.35rem;
+  }
+
+  .snclibis-dashboard-intro,
+  .snclibis-dashboard-intro.snclibis-page-heading {
+    border: 1px solid color-mix(in srgb, var(--ui-primary) 22%, var(--ui-border));
+    border-bottom-width: 1px;
+    border-radius: 1rem;
+    background:
+      linear-gradient(135deg, color-mix(in srgb, #242d69 96%, white 4%), color-mix(in srgb, #2e3b88 92%, white 8%));
+    box-shadow: 0 14px 32px -28px rgba(15, 23, 42, 0.5);
+    padding: 1.35rem 1.5rem;
+  }
+
+  .snclibis-dashboard-intro__actions,
+  .snclibis-page-heading__actions {
+    align-items: center;
+    gap: 0.625rem;
+  }
+
+  .sncbt-app-sidebar {
+    --ui-border: rgba(255, 255, 255, 0.08);
+  }
+
+  .sncbt-app-sidebar .sncbt-navigation,
+  .sncbt-sidebar-mobile-content .sncbt-navigation {
+    --libis-nav-icon-size: 1.1rem;
+  }
+
+  .sncbt-app-sidebar .sncbt-navigation :where([data-slot="linkLeadingIcon"], [data-slot="linkLeadingAvatar"]),
+  .sncbt-sidebar-mobile-content .sncbt-navigation :where([data-slot="linkLeadingIcon"], [data-slot="linkLeadingAvatar"]) {
+    display: inline-flex;
+    width: 1.25rem;
+    min-width: 1.25rem;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .sncbt-app-sidebar .sncbt-navigation :where([data-slot="linkLeadingIcon"] svg),
+  .sncbt-sidebar-mobile-content .sncbt-navigation :where([data-slot="linkLeadingIcon"] svg) {
+    width: var(--libis-nav-icon-size);
+    height: var(--libis-nav-icon-size);
+  }
+
+  .sncbt-app-sidebar .sncbt-navigation :where(a, button),
+  .sncbt-sidebar-mobile-content .sncbt-navigation :where(a, button) {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 2.75rem;
+    padding-inline: 0.875rem;
+    font-weight: 500;
+  }
+
+  .sncbt-app-sidebar .sncbt-navigation :where([data-slot="label"]),
+  .sncbt-sidebar-mobile-content .sncbt-navigation :where([data-slot="label"]) {
+    padding-inline: 0.875rem;
+    letter-spacing: 0.12em;
+  }
+
+  .sncbt-app-sidebar .snclibis-account-trigger {
+    min-height: 3.25rem;
+    padding-inline: 0.75rem;
+    border-radius: 0.875rem;
+    background: color-mix(in srgb, #ffffff 8%, transparent);
+  }
+
+  .sncbt-app-sidebar .snclibis-account-trigger:hover {
+    background: color-mix(in srgb, #ffffff 12%, transparent);
+  }
+
+  .sncbt-navbar-surface {
+    backdrop-filter: saturate(1.2) blur(10px);
+  }
+
+  .sncbt-navbar-surface :where(input[type="search"], input[type="text"]) {
+    min-height: 2.75rem;
+  }
+
+  .sncbt-portal-view :where(.u-card, .sncbt-card, [data-slot="body"]) {
+    border-radius: 1rem;
+  }
+
+  .sncbt-portal-view :where(table) th {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--ui-text-muted);
+  }
+
+  .sncbt-portal-view :where(table) td {
+    vertical-align: top;
+  }
+
+  .sncbt-portal-view :where(.u-button, button):not(:disabled) {
+    transition:
+      transform var(--sncbt-motion-fast) var(--sncbt-ease-standard),
+      box-shadow var(--sncbt-motion-fast) var(--sncbt-ease-standard),
+      background-color var(--sncbt-motion-fast) var(--sncbt-ease-standard),
+      border-color var(--sncbt-motion-fast) var(--sncbt-ease-standard);
+  }
+
+  .sncbt-portal-view :where(.u-button, button):not(:disabled):hover {
+    box-shadow: 0 6px 16px -12px rgba(15, 23, 42, 0.28);
+  }
+
+  .libis-account-shell {
+    border-color: var(--ui-border);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--ui-bg) 92%, white 8%), var(--ui-bg));
+  }
+
+  .libis-footer {
+    padding-block: 1.25rem 0.75rem;
+    color: var(--ui-text-muted);
+    text-align: center;
+  }
+
+  .libis-footer__copyright {
+    font-size: 0.8125rem;
+    line-height: 1.4;
+  }
+
+  @media (max-width: 767px) {
+    .snclibis-dashboard-intro,
+    .snclibis-dashboard-intro.snclibis-page-heading {
+      padding: 1.1rem 1rem;
+      border-radius: 0.9rem;
+    }
+
+    .sncbt-app-sidebar .sncbt-navigation :where(a, button),
+    .sncbt-sidebar-mobile-content .sncbt-navigation :where(a, button) {
+      min-height: 2.875rem;
+      padding-inline: 0.8rem;
+    }
+  }
+}
+
+/* Readability pass: screen-only, leaving printed cards and barcodes untouched. */
+@media screen {
+  .libis-clean-dashboard-header { padding: .25rem 0 1rem; border-bottom: 1px solid var(--ui-border); min-width: 0; }
+  .libis-clean-dashboard-header .snclibis-dashboard-intro__copy h1 { color: var(--ui-text-highlighted); }
+  .libis-clean-dashboard-header .snclibis-dashboard-intro__copy p { color: var(--ui-text-muted); }
+  .libis-clean-dashboard-header .snclibis-dashboard-intro__actions { min-width: 0; flex-wrap: wrap; }
+  .libis-clean-dashboard-header .snclibis-dashboard-intro__actions > :where(button,a) { background: var(--ui-bg); color: var(--ui-text-highlighted); }
+  .libis-clean-dashboard-header .snclibis-dashboard-intro__actions > :where(button,a):hover:not(:disabled) { background: var(--ui-bg-elevated); }
+  .libis-member-welcome { display: flex; flex-direction: column; justify-content: center; background: var(--ui-bg); border: 1px solid var(--ui-border); border-radius: .625rem; box-shadow: none; }
+  .libis-member-welcome > h1 { color: var(--ui-text-highlighted); }
+  .libis-member-welcome > p { color: var(--ui-text-muted); }
+  .sncbt-related-tasks { width: 100%; min-width: 0; }
+  .sncbt-related-tasks__links { justify-content: flex-start; }
+  .sncbt-portal-view :where(.sncbt-card,.sncbt-themed-card,.sncbt-metric-card) { box-shadow: none; border-radius: .625rem; }
+  .sncbt-portal-view :where(table) th { font-size: .8125rem; text-transform: none; letter-spacing: normal; }
+  .sncbt-portal-view :where(table) td { vertical-align: middle; }
+  .sncbt-portal-view :where(.sncbt-card-interactive):hover { box-shadow: none; }
+  .sncbt-portal-view :where(.u-button,button):not(:disabled):hover { box-shadow: none; }
+  .sncbt-portal-view :where(.sncbt-card,.sncbt-themed-card) { min-width: 0; }
+  .sncbt-navigation :where([data-slot="linkLeadingIcon"]) { flex: 0 0 1.25rem; width: 1.25rem; height: 1.25rem; }
+  .sncbt-librarian-compact-nav :where(a,button) { justify-content: center; padding-inline: 0; gap: 0; }
+  .sncbt-record-card__main { min-width: 0; }
+  .sncbt-record-card__meta { overflow-wrap: anywhere; }
+  .libis-account-shell { background: var(--ui-bg); box-shadow: none; }
+  .sncbt-navigation :where([data-slot="linkLeadingIcon"]) { align-self: center; }
+}

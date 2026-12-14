@@ -27,7 +27,7 @@ const metricCards = computed(() => [
   {
     label: "Access Review",
     value: accountAttention.value,
-    description: `${dashboard.metrics.value.blockedUsers} blocked · ${dashboard.metrics.value.unconfirmedUsers} unconfirmed`,
+    description: `${dashboard.metrics.value.blockedUsers} blocked, ${dashboard.metrics.value.unconfirmedUsers} unconfirmed`,
     icon: "i-lucide-user-round-search",
     tone: accountAttention.value ? "warning" as const : "success" as const,
     to: "/admin/accounts-review",
@@ -35,7 +35,7 @@ const metricCards = computed(() => [
   {
     label: "Library Attention",
     value: libraryAttention.value,
-    description: `${dashboard.metrics.value.overdueTransactions} overdue · ${dashboard.metrics.value.pendingReservations} pending reservations`,
+    description: `${dashboard.metrics.value.overdueTransactions} overdue, ${dashboard.metrics.value.pendingReservations} pending reservations`,
     icon: "i-lucide-triangle-alert",
     tone: libraryAttention.value ? "warning" as const : "success" as const,
     to: "/admin/operations",
@@ -92,15 +92,6 @@ const systemChecks = computed(() => [
   { label: "System Time Zone", value: dashboard.system.value.timezone },
 ]);
 
-function formatDateTime(value: string) {
-  if (!value) return "Not available";
-
-  return new Intl.DateTimeFormat("en-PH", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "Asia/Manila",
-  }).format(new Date(value));
-}
 
 async function refresh() {
   try {
@@ -125,10 +116,7 @@ onMounted(refresh);
     </p>
 
     <AdminPageHeader
-      class="snclibis-dashboard-intro"
-      eyebrow="Administration"
       title="Dashboard"
-      description="Focus on access issues, Library exceptions, and the administrative actions that need attention."
       icon="i-lucide-layout-dashboard"
     >
       <template #actions>
@@ -142,8 +130,7 @@ onMounted(refresh);
         />
         <UButton
           label="Add Librarian"
-          class="snclibis-intro-primary"
-          icon="i-lucide-user-plus"
+              icon="i-lucide-user-plus"
           to="/admin/librarians/create"
         />
       </template>
@@ -160,16 +147,10 @@ onMounted(refresh);
 
     <section aria-labelledby="admin-priority-summary-heading" class="space-y-3">
       <AdminSectionHeader
-        title="Priority Summary"
-        description="High-value indicators for account governance and Library exceptions."
+        title="Overview"
         icon="i-lucide-gauge"
         heading-id="admin-priority-summary-heading"
       >
-        <template #actions>
-          <p v-if="dashboard.data.value.generatedAt" class="text-xs text-muted">
-            Updated {{ formatDateTime(dashboard.data.value.generatedAt) }}
-          </p>
-        </template>
       </AdminSectionHeader>
 
       <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -185,14 +166,13 @@ onMounted(refresh);
     <section aria-labelledby="admin-quick-actions-heading" class="space-y-3">
       <AdminSectionHeader
         title="Quick Actions"
-        description="Open the most frequently used administrative workflows without searching through the sidebar."
         icon="i-lucide-zap"
         heading-id="admin-quick-actions-heading"
       />
       <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <AdminQuickAction label="Manage Users" description="Create, review, edit, block, or restore application accounts." icon="i-lucide-users" tone="primary" to="/admin/users" />
-        <AdminQuickAction label="Review Accounts" description="Resolve account and profile-linking issues that need attention." icon="i-lucide-list-checks" tone="warning" to="/admin/accounts-review" />
-        <AdminQuickAction label="Manage Data" description="Maintain catalog, reference, people, and operational records." icon="i-lucide-database-zap" tone="info" to="/admin/data-management" />
+        <AdminQuickAction label="Review Accounts" description="Review account problems." icon="i-lucide-list-checks" tone="warning" to="/admin/accounts-review" />
+        <AdminQuickAction label="Manage Data" description="Manage library records." icon="i-lucide-database-zap" tone="info" to="/admin/data-management" />
         <AdminQuickAction label="Open Archive" description="Restore archived records or review permanent-deletion impact." icon="i-lucide-archive" tone="warning" to="/admin/archive" />
         <AdminQuickAction label="Library Settings" description="Update borrowing, membership, reservation, and fine rules." icon="i-lucide-settings-2" tone="neutral" to="/admin/settings" />
       </div>

@@ -852,7 +852,7 @@ onBeforeUnmount(() => {
               <UButton
                 color="neutral"
                 variant="ghost"
-                :aria-label="`${userInitials} · Librarian account menu`"
+                :aria-label="`${userInitials}, Librarian account menu`"
               >
                 <MemberProfilePhoto :photo-url="accountPhoto" :name="userName" size="avatar" />
                 <span class="hidden min-w-0 text-left 2xl:block">

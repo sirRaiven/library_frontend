@@ -1168,7 +1168,7 @@ const reportChoices: LibrarianExportChoice[] = [{
         <div class="designer-grid">
           <section class="designer-panel preview-panel" aria-labelledby="preview-heading">
             <header class="preview-header">
-              <div><h2 id="preview-heading" tabindex="-1" class="editor-heading">Preview</h2><p class="text-xs text-muted mt-1">Sample student · 85.60 × 53.98 mm</p></div>
+              <div><h2 id="preview-heading" tabindex="-1" class="editor-heading">Preview</h2><p class="text-xs text-muted mt-1">Sample student (85.60 × 53.98 mm)</p></div>
               <div class="preview-switcher" role="group" aria-label="Preview side">
                 <button v-for="side in previewSides" :key="side" type="button" class="section-button capitalize" :aria-pressed="previewSide === side" @click="previewSide = side">{{ side }}</button>
               </div>

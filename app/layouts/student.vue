@@ -282,7 +282,7 @@ onBeforeUnmount(() => {
       :ui="{
         root: 'sncbt-sidebar-surface sncbt-app-sidebar overflow-hidden border-e lg:transition-[width] lg:duration-150 lg:ease-out',
         header: 'border-b border-default/70 bg-transparent px-3 py-3',
-        body: 'gap-2 overflow-y-auto overscroll-contain px-2 py-3 ps-4 [scrollbar-gutter:stable]',
+        body: 'gap-2 overflow-y-auto overscroll-contain px-3 py-3 [scrollbar-gutter:stable]',
         footer: 'border-t border-default/70 bg-transparent px-2 py-3',
         content: 'sncbt-sidebar-surface sncbt-sidebar-mobile-content w-[min(90vw,21rem)] max-w-none',
         overlay: 'bg-black/35',
@@ -412,7 +412,7 @@ onBeforeUnmount(() => {
               :content="{ align: 'end', sideOffset: 8 }"
               :ui="{ content: 'w-64' }"
             >
-              <UButton color="neutral" variant="ghost" :aria-label="`${userInitials} · Student account menu`">
+              <UButton color="neutral" variant="ghost" :aria-label="`${userInitials}, Student account menu`">
                 <MemberProfilePhoto :photo-url="accountPhoto" :name="userName" size="avatar" />
                 <span class="hidden min-w-0 text-left 2xl:block">
                   <span class="block max-w-36 truncate text-xs font-semibold text-highlighted">{{ userName }}</span>

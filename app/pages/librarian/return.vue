@@ -1,6 +1,7 @@
 
 <script setup lang="ts">
 
+import { displayText } from "~/utils/display-text";
 import type {
   BatchReturnInputItem,
   MemberReturnLookup,
@@ -647,7 +648,6 @@ async function processSelectedReturns() {
       toast.add({
         title:
           failure.title ||
-          failure.borrowNo ||
           "Return not processed",
         description:
           failure.message,
@@ -933,10 +933,7 @@ onMounted(() => {
                       "
                       class="mt-2 text-sm text-muted"
                     >
-                      {{
-                        memberReturns.member
-                          .programOrDepartment
-                      }}
+                      {{ displayText(memberReturns.member.programOrDepartment) }}
                     </p>
                   </div>
                 </div>
@@ -1341,15 +1338,6 @@ onMounted(() => {
                             </UBadge>
 
                             <UBadge
-                              color="neutral"
-                              variant="soft"
-                            >
-                              {{
-                                item.borrow.borrowNo
-                              }}
-                            </UBadge>
-
-                            <UBadge
                               v-if="
                                 item.borrow.copy.book
                                   .category
@@ -1513,8 +1501,8 @@ onMounted(() => {
                             </p>
                             <p class="mt-1 text-xs text-muted">
                               {{ item.borrow.fine?.chargeableSchoolDays ?? 0 }} chargeable school day(s)
-                              <span v-if="item.borrow.fine?.excludedWeekendDays"> • {{ item.borrow.fine.excludedWeekendDays }} weekend day(s) excluded</span>
-                              <span v-if="item.borrow.fine?.excludedExceptionDays"> • {{ item.borrow.fine.excludedExceptionDays }} no-fine day(s) excluded</span>
+                              <span v-if="item.borrow.fine?.excludedWeekendDays">, {{ item.borrow.fine.excludedWeekendDays }} weekend day(s) excluded</span>
+                              <span v-if="item.borrow.fine?.excludedExceptionDays">, {{ item.borrow.fine.excludedExceptionDays }} no-fine day(s) excluded</span>
                             </p>
                           </div>
                         </UFormField>

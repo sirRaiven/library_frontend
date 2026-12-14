@@ -18,7 +18,14 @@ export function useLibrarianAccount() {
   const error = useState("librarian-own-account-error", () => "");
   const generation = useState("librarian-own-account-generation", () => 0);
   const profile = computed(() => auth.isLibrarian.value && record.value?.accountId === auth.user.value?.id ? record.value : null);
-  function reset() { generation.value++; record.value = null; loading.value = false; error.value = ""; }
+
+  function reset() {
+    generation.value++;
+    record.value = null;
+    loading.value = false;
+    error.value = "";
+  }
+
   async function refresh() {
     const owner = auth.user.value?.id;
     if (!owner || !auth.isLibrarian.value || loading.value) return;
@@ -31,10 +38,31 @@ export function useLibrarianAccount() {
       if (response.data?.accountId !== owner) throw new Error("Account information could not be verified.");
       record.value = response.data;
     } catch (caught) {
-      if (generation.value === request && auth.user.value?.id === owner) { record.value = null; error.value = auth.getErrorMessage(caught); }
+      if (generation.value === request && auth.user.value?.id === owner) {
+        record.value = null;
+        error.value = auth.getErrorMessage(caught);
+      }
     } finally {
       if (generation.value === request) loading.value = false;
     }
   }
-  return { profile, loading, error, refresh, reset };
+
+  async function uploadPhoto(file: File) {
+    const payload = new FormData();
+    payload.append("files", file);
+    await auth.authFetch<{ data: LibrarianAccountProfile }>("/api/librarian-account/photo", {
+      method: "POST",
+      body: payload,
+    });
+    await refresh();
+  }
+
+  async function removePhoto() {
+    await auth.authFetch<{ data: LibrarianAccountProfile }>("/api/librarian-account/photo", {
+      method: "DELETE",
+    });
+    await refresh();
+  }
+
+  return { profile, loading, error, refresh, reset, uploadPhoto, removePhoto };
 }

@@ -220,7 +220,7 @@ onMounted(load);
     <LibrarianPageHeader
       eyebrow="Library Activity"
       title="History"
-      description="Review borrowing, returns, reservations, fines, and Library visit records in one read-only timeline."
+      
       icon="i-lucide-history"
     >
       <template #actions>
@@ -242,7 +242,6 @@ onMounted(load);
           :key="card.label"
           :label="card.label"
           :value="card.value"
-          :description="card.description"
           :icon="card.icon"
           :tone="card.label === 'Critical' ? 'error' : card.label === 'Active Notices' ? 'success' : card.label === 'Resolved' ? 'neutral' : 'primary'"
         />
@@ -254,7 +253,7 @@ onMounted(load);
           <UInput
             v-model="searchInput"
             icon="i-lucide-search"
-            placeholder="Search member, book, or reference no."
+            placeholder="Search member or book"
             maxlength="120"
             autocomplete="off"
             aria-label="Search Library history"

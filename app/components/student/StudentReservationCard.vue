@@ -86,24 +86,12 @@ function formatDate(value?: string | null) {
 
         <dl class="mt-4 grid grid-cols-2 gap-3 text-xs xl:grid-cols-4">
           <div>
-            <dt class="text-muted">Reservation number</dt>
-            <dd class="mt-1 font-mono font-semibold text-highlighted">
-              {{ reservation.reservationNo || 'Not assigned yet' }}
-            </dd>
-          </div>
-          <div>
             <dt class="text-muted">Reserved on</dt>
             <dd class="mt-1 font-medium text-highlighted">{{ formatDate(reservation.reservationDate) }}</dd>
           </div>
-          <div>
-            <dt class="text-muted">Expires on</dt>
+          <div v-if="!['Completed', 'Cancelled', 'Expired'].includes(reservation.status)">
+            <dt class="text-muted">Pickup deadline</dt>
             <dd class="mt-1 font-medium text-highlighted">{{ formatDate(reservation.expirationDate) }}</dd>
-          </div>
-          <div>
-            <dt class="text-muted">Available copies now</dt>
-            <dd class="mt-1 font-medium text-highlighted">
-              {{ reservation.book.availability.availableCopies }} of {{ reservation.book.availability.totalCopies }}
-            </dd>
           </div>
         </dl>
 
@@ -113,8 +101,8 @@ function formatDate(value?: string | null) {
           color="success"
           variant="soft"
           icon="i-lucide-package-check"
-          title="Ready for pickup"
-          description="Pick up your book before the deadline and bring your library card."
+          title="Bring your library card"
+          description="Pick up your book before the deadline."
         />
       </div>
     </div>

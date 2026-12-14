@@ -216,7 +216,7 @@ async function confirmCancellation() {
     await reservations.cancel(record.documentId);
     toast.add({
       title: "Reservation cancelled",
-      description: `${record.reservationNo || "The reservation"} has been cancelled.`,
+      description: "Your reservation has been cancelled.",
       color: "success",
       icon: "i-lucide-circle-check",
     });
@@ -624,7 +624,7 @@ onMounted(async () => {
           <div>
             <h2 class="text-lg font-bold text-highlighted">Cancel this reservation?</h2>
             <p class="mt-2 text-sm leading-relaxed text-muted">
-              {{ selectedForCancellation?.reservationNo || 'This reservation' }} for
+              Your reservation for
               <strong class="text-highlighted">{{ selectedForCancellation?.book.title }}</strong>
               will be removed from the active queue. This action cannot be undone from the Student Portal.
             </p>

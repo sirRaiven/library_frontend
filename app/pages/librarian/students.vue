@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { displayProgram } from "~/utils/display-text";
 import { passwordChecks as policyChecks } from "~/utils/password-policy";
 
 import StudentRestrictedInput from "~/components/shared/StudentRestrictedInput.vue";
@@ -516,7 +517,7 @@ const registrationEducationalLevelItems = computed(() =>
 const registrationProgramItems = computed(() =>
   libraryOptions.programsForEducationalLevel(
     registrationForm.student.educationalLevelCode,
-  ),
+  ).map(item => ({ ...item, label: displayProgram(item.label) })),
 );
 
 const registrationYearItems = computed(() =>
@@ -1587,13 +1588,13 @@ onBeforeUnmount(() => {
                 v-for="student in students"
                 :key="student.documentId"
                 :title="student.fullName"
-                :subtitle="`${student.studentNo} · ${student.course}`"
+                :subtitle="`${student.studentNo}, ${displayProgram(student.course)}`"
               >
                 <template #status>
                   <span class="inline-flex flex-wrap items-center gap-1 text-xs text-muted">Profile <AppStatusBadge :label="student.status" :tone="student.status === 'Active' ? 'success' : 'warning'" /></span>
                 </template>
                 <template #meta>
-                  <span>{{ student.educationalLevel }} · {{ yearGradeLabel(student.educationalLevel, student.yearLevel) }}</span>
+                  <span>{{ student.educationalLevel }}, {{ yearGradeLabel(student.educationalLevel, student.yearLevel) }}</span>
                   <span>Card {{ student.libraryCardNo }}</span>
                   <span class="flex flex-wrap items-center gap-1.5">Card status: <UBadge :color="cardStatusColor(student.libraryCardStatus)" variant="soft">{{ student.libraryCardStatus }}</UBadge></span>
                   <span v-if="student.membership" class="flex flex-wrap items-center gap-1.5">Membership: <UBadge :color="membershipColor(student.membership.status)" variant="soft">{{ student.membership.status }}</UBadge><span>Until {{ student.membership.expiryDate }}</span></span>
@@ -1628,18 +1629,12 @@ onBeforeUnmount(() => {
                           <p class="break-words font-semibold text-highlighted">{{ row.original.fullName }}</p>
                           <p class="truncate text-xs text-muted">
                             {{ row.original.studentNo }}
-                            •
-                            {{ row.original.educationalLevel }}
-                            •
-                            {{
-                              yearGradeLabel(
-                                row.original.educationalLevel,
-                                row.original.yearLevel,
-                              )
-                            }}
+                          </p>
+                          <p class="truncate text-xs text-muted">
+                            {{ row.original.educationalLevel }}<template v-if="yearGradeLabel(row.original.educationalLevel, row.original.yearLevel)">, {{ yearGradeLabel(row.original.educationalLevel, row.original.yearLevel) }}</template>
                           </p>
                           <p class="break-words text-xs text-muted">
-                            {{ row.original.course }}
+                            {{ displayProgram(row.original.course) }}
                           </p>
                         </div>
                       </template>
@@ -1683,7 +1678,8 @@ onBeforeUnmount(() => {
                       <template #membership-cell="{ row }">
                         <div v-if="row.original.membership">
                           <UBadge :color="membershipColor(row.original.membership.status)" variant="soft">{{ row.original.membership.status }}</UBadge>
-                          <p class="mt-1 text-xs text-muted">{{ row.original.membership.semester }} • {{ row.original.membership.academicYear }}</p>
+                          <p class="mt-1 text-xs text-muted">{{ row.original.membership.semester }}</p>
+                          <p class="text-xs text-muted">{{ row.original.membership.academicYear }}</p>
                           <p class="text-xs text-muted">Until {{ row.original.membership.expiryDate }}</p>
                         </div>
                         <UBadge v-else color="error" variant="soft">No Membership</UBadge>
@@ -1920,7 +1916,7 @@ onBeforeUnmount(() => {
               <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-default p-3">
                 <div class="min-w-0">
                   <p class="font-semibold text-highlighted break-words">{{ [registrationForm.student.firstName, registrationForm.student.middleName, registrationForm.student.lastName, registrationForm.student.suffix].filter(Boolean).join(' ') }}</p>
-                  <p class="text-sm text-muted break-words">{{ registrationForm.student.studentNo }} · {{ selectedRegistrationProgram?.label }} · {{ selectedRegistrationYearLevel?.label }}</p>
+                  <p class="text-sm text-muted break-words">{{ registrationForm.student.studentNo }}, {{ selectedRegistrationProgram?.label }}, {{ selectedRegistrationYearLevel?.label }}</p>
                 </div>
                 <UButton type="button" label="Edit details" icon="i-lucide-pencil" color="neutral" variant="ghost" size="sm" @click="showRegistrationStep(0)" />
               </div>
@@ -2379,7 +2375,7 @@ onBeforeUnmount(() => {
           <section class="rounded-lg border border-default p-4 space-y-3">
             <h4 class="font-semibold text-highlighted">Personal and school information</h4>
             <dl class="grid gap-3 text-sm sm:grid-cols-2">
-              <div v-for="entry in [{label:'Educational level',value:detailStudent.educationalLevel},{label:'Course / program',value:detailStudent.course},{label:'Year / grade',value:yearGradeLabel(detailStudent.educationalLevel, detailStudent.yearLevel)},{label:'Section',value:detailStudent.section},{label:'Email',value:detailStudent.email},{label:'Contact number',value:detailStudent.contactNo},{label:'Address',value:detailStudent.address},{label:'Sex',value:detailStudent.sex}]" :key="entry.label" class="min-w-0"><dt class="text-muted">{{ entry.label }}</dt><dd class="break-words text-highlighted">{{ entry.value || '—' }}</dd></div>
+              <div v-for="entry in [{label:'Educational level',value:detailStudent.educationalLevel},{label:'Course / program',value:displayProgram(detailStudent.course)},{label:'Year / grade',value:yearGradeLabel(detailStudent.educationalLevel, detailStudent.yearLevel)},{label:'Section',value:detailStudent.section},{label:'Email',value:detailStudent.email},{label:'Contact number',value:detailStudent.contactNo},{label:'Address',value:detailStudent.address},{label:'Sex',value:detailStudent.sex}]" :key="entry.label" class="min-w-0"><dt class="text-muted">{{ entry.label }}</dt><dd class="break-words text-highlighted">{{ entry.value || '—' }}</dd></div>
             </dl>
           </section>
           <section class="rounded-lg border border-default p-4 space-y-3">
@@ -2403,9 +2399,9 @@ onBeforeUnmount(() => {
             <USkeleton v-if="detailsLoading" class="h-20 w-full" />
             <p v-else-if="!registrationDetails.length && !detailsError" class="text-sm text-muted">No online registration record found. This student may have been registered by the librarian.</p>
             <div v-for="record in registrationDetails" :key="record.documentId" class="rounded-lg border border-default p-3 space-y-2 text-sm">
-              <div class="flex flex-wrap items-center justify-between gap-2"><p class="font-medium">{{ record.requestNo }}</p><UBadge variant="soft" :color="record.status === 'Verified' ? 'success' : 'neutral'">{{ record.status === 'Verified' ? 'Registered' : record.status }}</UBadge></div>
+              <div class="flex flex-wrap items-center justify-between gap-2"><p class="font-medium">{{ record.fullName }}</p><UBadge variant="soft" :color="record.status === 'Verified' ? 'success' : 'neutral'">{{ record.status === 'Verified' ? 'Registered' : record.status }}</UBadge></div>
               <p class="text-muted">Submitted: {{ record.submittedAt ? new Date(record.submittedAt).toLocaleString() : '—' }}</p>
-              <dl class="grid gap-2 sm:grid-cols-2"><div><dt class="text-muted">Submitted name</dt><dd>{{ record.fullName }}</dd></div><div><dt class="text-muted">Username</dt><dd>{{ record.account?.username || record.portalUsername || '—' }}</dd></div><div><dt class="text-muted">Account</dt><dd>{{ record.account ? (record.account.blocked ? 'Blocked' : record.account.confirmed ? 'Ready to sign in' : 'Not activated') : 'Not linked' }}</dd></div><div><dt class="text-muted">Enrollment reference</dt><dd>{{ record.enrollmentReference || '—' }}</dd></div><div><dt class="text-muted">Submitted course</dt><dd>{{ record.course || '—' }}</dd></div><div><dt class="text-muted">Submitted term</dt><dd>{{ record.academicYear }} {{ record.semester }}</dd></div></dl>
+              <dl class="grid gap-2 sm:grid-cols-2"><div><dt class="text-muted">Username</dt><dd>{{ record.account?.username || record.portalUsername || '—' }}</dd></div><div><dt class="text-muted">Account</dt><dd>{{ record.account ? (record.account.blocked ? 'Blocked' : record.account.confirmed ? 'Ready to sign in' : 'Not activated') : 'Not linked' }}</dd></div><div><dt class="text-muted">Enrollment reference</dt><dd>{{ record.enrollmentReference || '—' }}</dd></div><div><dt class="text-muted">Submitted course</dt><dd>{{ displayProgram(record.course) || '—' }}</dd></div><div><dt class="text-muted">Submitted term</dt><dd>{{ record.academicYear }} {{ record.semester }}</dd></div></dl>
               <p v-if="record.reviewNotes" class="break-words text-muted">{{ record.reviewNotes }}</p>
               <UButton v-if="record.status === 'Pending Verification'" :to="{ path: '/librarian/student-registration-approvals', query: { legacy: '1', studentNo: detailStudent.studentNo } }" label="Review earlier registration" variant="outline" color="neutral" />
             </div>

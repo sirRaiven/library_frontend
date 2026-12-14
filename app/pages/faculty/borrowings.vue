@@ -72,17 +72,17 @@ const usageItems: Array<{
   description: string;
 }> = [
   {
-    label: "In use · Good condition",
+    label: "In use (good condition)",
     value: "In Use - Good",
     description: "You still have the book and it is in good condition.",
   },
   {
-    label: "In use · Needs attention",
+    label: "In use (needs attention)",
     value: "In Use - Needs Attention",
     description: "You still have the book, but it is worn or damaged.",
   },
   {
-    label: "Lost · Will replace",
+    label: "Lost (will replace)",
     value: "Lost - Will Replace",
     description: "The book is lost and you will provide a replacement.",
   },
@@ -380,19 +380,19 @@ onBeforeUnmount(() => {
             <p class="mt-1 text-sm text-muted">{{ record.book.author }}</p>
 
             <dl class="mt-4 grid gap-3 text-xs sm:grid-cols-2 xl:grid-cols-4">
-              <div><dt class="text-muted">Borrowing number</dt><dd class="mt-1 font-medium text-highlighted">{{ record.borrowNo || 'Not available' }}</dd></div>
               <div><dt class="text-muted">Book copy number</dt><dd class="mt-1 font-medium text-highlighted">{{ record.copy.controlNumber || record.copy.accessionNumber || 'Not available' }}</dd></div>
               <div><dt class="text-muted">Borrowed</dt><dd class="mt-1 font-medium text-highlighted">{{ formatDate(record.borrowDate) }}</dd></div>
-              <div><dt class="text-muted">Review or return date</dt><dd class="mt-1 font-medium text-highlighted">{{ formatDate(record.dueDate) }}</dd></div>
+              <div v-if="record.return?.returnDate"><dt class="text-muted">Returned</dt><dd class="mt-1 font-medium text-highlighted">{{ formatDate(record.return.returnDate) }}</dd></div>
+              <div v-else-if="['Borrowed', 'Overdue', 'Lost'].includes(record.status)"><dt class="text-muted">Review or return date</dt><dd class="mt-1 font-medium text-highlighted">{{ formatDate(record.dueDate) }}</dd></div>
             </dl>
 
             <div class="mt-4 flex flex-wrap items-center gap-2 text-xs">
-              <span class="rounded-full border border-default bg-elevated px-3 py-1.5 text-muted">{{ dueText(record) }}</span>
+              <span v-if="['Borrowed', 'Overdue', 'Lost'].includes(record.status)" class="text-muted">{{ dueText(record) }}</span>
               <span v-if="record.latestReport" class="rounded-full border border-default bg-elevated px-3 py-1.5 text-muted">Latest update: {{ memberLabel(record.latestReport.usageStatus) }}</span>
             </div>
           </div>
 
-          <div class="libis-faculty-loan-actions flex items-center border-t border-default p-4">
+          <div v-if="['Borrowed', 'Overdue', 'Lost'].includes(record.status)" class="libis-faculty-loan-actions flex items-center border-t border-default p-4">
             <UButton
               v-if="['Borrowed', 'Overdue', 'Lost'].includes(record.status)"
               label="Update book condition"
@@ -400,7 +400,7 @@ onBeforeUnmount(() => {
               class="w-full sm:w-auto"
               @click="beginReport(record)"
             />
-            <UBadge v-else label="Completed" color="success" variant="soft" />
+            
           </div>
         </div>
       </UCard>
@@ -424,7 +424,7 @@ onBeforeUnmount(() => {
               <div>
                 <UBadge label="Faculty book update" icon="i-lucide-clipboard-pen" color="primary" variant="soft" />
                 <h2 class="mt-3 text-xl font-bold text-highlighted">Update book condition</h2>
-                <p v-if="selected" class="mt-1 text-sm text-muted">{{ selected.book.title }} · {{ selected.copy.controlNumber || selected.copy.accessionNumber }}</p>
+                <p v-if="selected" class="mt-1 text-sm text-muted">{{ selected.book.title }}, {{ selected.copy.controlNumber || selected.copy.accessionNumber }}</p>
               </div>
               <UButton icon="i-lucide-x" color="neutral" variant="ghost" square aria-label="Close book status dialog" :disabled="submitting" @click="() => { reportOpen = false; }" />
             </div>

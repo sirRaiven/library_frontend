@@ -1,5 +1,6 @@
 
 <script setup lang="ts">
+import { displayText } from "~/utils/display-text";
 import RecordArchiveAction from "~/components/librarian/RecordArchiveAction.vue";
 import AppRecordCard from "~/components/shared/AppRecordCard.vue";
 import AppResponsiveDataView from "~/components/shared/AppResponsiveDataView.vue";
@@ -548,17 +549,7 @@ onMounted(() => {
                     <p
                       class="mt-1 text-sm text-muted"
                     >
-                      {{
-                        lastScan.memberType
-                      }}
-                      ·
-                      {{
-                        lastScan.memberIdentifier
-                      }}
-                      ·
-                      {{
-                        lastScan.programDepartment
-                      }}
+                      {{ lastScan.memberType }} no. {{ lastScan.memberIdentifier }}</p><p class="text-sm text-muted">{{ displayText(lastScan.programDepartment) }}
                     </p>
 
                     <p
@@ -587,14 +578,6 @@ onMounted(() => {
                       formatTime(
                         lastScan.timeIn,
                       )
-                    }}
-                  </p>
-
-                  <p
-                    class="mt-1 text-xs text-muted"
-                  >
-                    {{
-                      lastScan.visitNo
                     }}
                   </p>
                 </div>
@@ -740,15 +723,15 @@ onMounted(() => {
                     v-for="visit in recentVisits"
                     :key="visit.documentId"
                     :title="visit.memberName"
-                    :subtitle="`${visit.memberIdentifier} · ${visit.memberType}`"
+                    :subtitle="visit.memberIdentifier"
                   >
                     <template #status>
                       <AppStatusBadge :label="visit.memberType" :tone="visit.memberType === 'Student' ? 'info' : 'primary'" />
                     </template>
                     <template #meta>
-                      <span>{{ visit.programDepartment || 'Program / department not recorded' }}</span>
-                      <span>{{ visit.visitDate }} · {{ formatTime(visit.timeIn) }}</span>
-                      <span class="font-mono">{{ visit.barcode }}</span>
+                      <span>{{ displayText(visit.programDepartment || 'Program / department not recorded') }}</span>
+                      <span>{{ visit.visitDate }}, {{ formatTime(visit.timeIn) }}</span>
+                      <span v-if="visit.barcode && visit.barcode !== visit.memberIdentifier" class="font-mono">{{ visit.barcode }}</span>
                     </template>
                     <template #actions>
 <RecordArchiveAction domain="visits" :document-id="visit.documentId" :title="visit.memberName" @archived="page !== 1 ? page = 1 : loadVisits()" />
@@ -869,11 +852,7 @@ onMounted(() => {
                             <p
                               class="text-sm font-medium text-highlighted"
                             >
-                              {{
-                                row.original
-                                  .programDepartment ||
-                                "Not recorded"
-                              }}
+                              {{ displayText(row.original.programDepartment) || 'Not recorded' }}
                             </p>
             
                             <p
@@ -893,7 +872,7 @@ onMounted(() => {
                                     .yearLevel
                                 "
                               >
-                                · Year
+, Year
                                 {{
                                   row.original
                                     .yearLevel
@@ -962,7 +941,7 @@ onMounted(() => {
                       ? ""
                       : "s"
                   }}
-                  · Latest:
+, Latest:
                   {{
                     formatDateTime(
                       summary.latestEntryAt,

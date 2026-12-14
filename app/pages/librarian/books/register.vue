@@ -398,7 +398,7 @@ onMounted(async () => {
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="min-w-0">
             <p class="flex items-center gap-2 font-semibold text-highlighted"><UIcon name="i-lucide-circle-check" class="size-5 text-success" /> Book registered</p>
-            <p class="mt-1 break-words text-sm">{{ lastSaved.title }} · {{ lastSaved.numbers.length }} {{ lastSaved.numbers.length === 1 ? 'copy' : 'copies' }}</p>
+            <p class="mt-1 break-words text-sm">{{ lastSaved.title }}, {{ lastSaved.numbers.length }} {{ lastSaved.numbers.length === 1 ? 'copy' : 'copies' }}</p>
             <p v-if="lastSaved.numbers.length" class="mt-1 text-sm text-muted">Accession: <span class="font-mono text-highlighted">{{ lastSaved.numbers[0] }}<template v-if="lastSaved.numbers.length > 1"> – {{ lastSaved.numbers[lastSaved.numbers.length - 1] }}</template></span></p>
             <p class="mt-1 text-xs text-muted">{{ savedCount }} {{ savedCount === 1 ? 'book' : 'books' }} added this session. Ready for the next book.</p>
           </div>

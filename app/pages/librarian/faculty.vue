@@ -973,7 +973,7 @@ onMounted(() => {
       <LibrarianPageHeader
         eyebrow="Library Users"
         title="Faculty"
-        description="Manage faculty profiles and digital library credentials."
+        
         icon="i-lucide-briefcase-business"
       >
       </LibrarianPageHeader>
@@ -999,14 +999,8 @@ onMounted(() => {
               <h2
                 class="font-semibold text-highlighted"
               >
-                Faculty Records
+                Faculty directory
               </h2>
-
-              <p
-                class="mt-1 text-sm text-muted"
-              >
-                Search by name, employee number, barcode, department, designation, or employment type.
-              </p>
             </div>
 
             <div
@@ -1015,7 +1009,7 @@ onMounted(() => {
               <UInput
                 v-model="search"
                 icon="i-lucide-search"
-                placeholder="Search Faculty"
+                placeholder="Search faculty"
                 class="w-full sm:w-72"
               />
 
@@ -1076,16 +1070,16 @@ onMounted(() => {
                 v-for="member in faculty"
                 :key="member.documentId"
                 :title="member.fullName"
-                :subtitle="`${member.employeeNo} · ${member.department}`"
+                :subtitle="[member.employeeNo, member.department].filter(Boolean).join(', ')"
                 interactive
               >
                 <template #status>
                   <AppStatusBadge :label="member.status" :tone="member.status === 'Active' ? 'success' : member.status === 'Inactive' ? 'warning' : 'neutral'" />
                 </template>
                 <template #meta>
-                  <span>{{ member.employmentType }} · {{ member.designation || 'No designation' }}</span>
+                  <span>{{ member.employmentType }}, {{ member.designation || 'No designation' }}</span>
                   <span>{{ member.activeLoanCount }} active loan{{ member.activeLoanCount === 1 ? '' : 's' }}</span>
-                  <span class="font-mono">{{ member.barcode }}</span>
+                  <span v-if="member.barcode !== member.employeeNo" class="font-mono">{{ member.barcode }}</span>
                 </template>
                 <template #actions>
                   <UButton icon="i-lucide-eye" color="neutral" variant="ghost" square aria-label="View Faculty profile" @click="openProfile(member)" />
@@ -1135,14 +1129,15 @@ onMounted(() => {
                               }}
                             </p>
             
-                            <p
-                              class="truncate text-xs text-muted"
-                            >
+                            <p v-if="row.original.employeeNo !== row.original.barcode" class="truncate text-xs text-muted">
                               {{
                                 row.original
                                   .employeeNo
                               }}
-                              •
+                            </p>
+                            <p
+                              class="truncate text-xs text-muted"
+                            >
                               {{
                                 row.original
                                   .department
@@ -1220,7 +1215,7 @@ onMounted(() => {
                             row.original
                               .activeLoanCount
                           }}
-                          active
+
                         </UBadge>
                       </template>
             
@@ -1244,16 +1239,6 @@ onMounted(() => {
                                 .status
                             }}
                           </UBadge>
-            
-                          <p
-                            class="text-xs text-muted"
-                          >
-                            {{
-                              row.original.status === 'Active'
-                                ? "Checked at checkout"
-                                : "Borrowing disabled"
-                            }}
-                          </p>
                         </div>
                       </template>
             
@@ -1345,7 +1330,7 @@ onMounted(() => {
               </div>
               <div class="rounded-lg border border-default p-4 space-y-1">
                 <p class="font-semibold text-highlighted">{{ form.firstName }} {{ form.lastName }}</p>
-                <p class="text-sm text-muted">{{ form.employeeNo }} · {{ departmentOptions.find(item => item.value === form.departmentCode)?.label || form.departmentCode }}</p>
+                <p class="text-sm text-muted">{{ form.employeeNo }}, {{ departmentOptions.find(item => item.value === form.departmentCode)?.label || form.departmentCode }}</p>
                 <p class="text-sm text-muted">A unique library barcode will be assigned after registration. An Administrator must link or create the faculty portal account to make it available online.</p>
               </div>
             </div>
@@ -1431,13 +1416,7 @@ onMounted(() => {
               <p
                 class="mt-1 text-sm text-muted"
               >
-                {{
-                  selected.employeeNo
-                }}
-                ·
-                {{
-                  selected.department
-                }}
+                {{ selected.employeeNo }}</p><p class="text-sm text-muted">{{ selected.department }}
               </p>
             </div>
           </div>

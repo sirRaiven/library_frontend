@@ -42,8 +42,11 @@ function statusColor(status: string) {
 }
 
 function copyReference(record: PortalHistoryEntry) {
-  const relatedBorrow = record.borrowingReference !== record.reference ? record.borrowingReference : null;
-  return [record.book?.controlNumber, record.reference, relatedBorrow].filter(Boolean).join(" · ");
+  return record.book?.controlNumber ? `Copy ${record.book.controlNumber}` : "";
+}
+
+function showDueDate(record: PortalHistoryEntry) {
+  return !isReturn && ["Borrowed", "Overdue", "Lost"].includes(record.status) && Boolean(record.dueDate);
 }
 
 async function loadPage(page: number) {
@@ -90,7 +93,7 @@ watch(() => props.active, (active) => {
       <form class="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(12rem,1fr)_minmax(9rem,auto)_minmax(9rem,auto)_auto]" @submit.prevent="applyFilters">
         <label class="min-w-0 space-y-1 sm:col-span-2 xl:col-span-1">
           <span class="block text-sm font-medium">Search records</span>
-          <UInput v-model="filters.search" type="search" icon="i-lucide-search" placeholder="Book, member, or reference" class="w-full" />
+          <UInput v-model="filters.search" type="search" icon="i-lucide-search" placeholder="Book or member" class="w-full" />
         </label>
         <label class="min-w-0 space-y-1">
           <span class="block text-sm font-medium">From date</span>
@@ -101,7 +104,7 @@ watch(() => props.active, (active) => {
           <UInput v-model="filters.dateTo" type="date" :min="filters.dateFrom || undefined" class="w-full" />
         </label>
         <div class="flex flex-wrap items-end gap-2 sm:col-span-2 xl:col-span-1">
-          <UButton type="submit" label="Apply filters" :disabled="invalidRange || loading" />
+          <UButton type="submit" label="Filter" :disabled="invalidRange || loading" />
           <UButton
             v-if="filters.dateFrom || filters.dateTo || applied.dateFrom || applied.dateTo"
             type="button"
@@ -142,14 +145,15 @@ watch(() => props.active, (active) => {
               <p class="min-w-0 font-medium break-words text-highlighted">{{ record.book?.title || "Book" }}</p>
               <UBadge :color="statusColor(record.status)" variant="soft">{{ record.status }}</UBadge>
             </div>
-            <p class="break-words">{{ record.member?.name || "Library member" }}<span v-if="record.member?.identifier" class="text-muted"> · {{ record.member.identifier }}</span></p>
+            <p class="break-words font-medium">{{ record.member?.name || "Library member" }}</p>
+            <p v-if="record.member?.identifier" class="break-words text-xs text-muted">{{ record.member.type ? `${record.member.type} no. ` : '' }}{{ record.member.identifier }}</p>
             <p v-if="copyReference(record)" class="break-words text-xs text-muted">{{ copyReference(record) }}</p>
             <p class="flex flex-wrap justify-between gap-x-2 text-xs text-muted">
               <time :datetime="record.occurredAt">{{ formatDate(record.occurredAt, dateTime) }}</time>
               <span v-if="isReturn && record.amount">Fine {{ pesos.format(record.amount) }}</span>
-              <span v-if="!isReturn && record.dueDate">Due {{ formatDate(record.dueDate, date) }}</span>
+              <span v-if="showDueDate(record)">Due {{ formatDate(record.dueDate, date) }}</span>
             </p>
-            <RecordArchiveAction :domain="isReturn ? 'returns' : 'borrowings'" :document-id="record.documentId || ''" :title="record.reference || record.title" :eligible="isReturn || ['Returned', 'Replaced', 'Cancelled'].includes(record.status)" @archived="loadPage(1)" />
+            <RecordArchiveAction :domain="isReturn ? 'returns' : 'borrowings'" :document-id="record.documentId || ''" :title="record.book?.title || record.title" :subtitle="[record.member?.name, formatDate(record.occurredAt, dateTime)].filter(Boolean).join(', ')" :eligible="isReturn || ['Returned', 'Replaced', 'Cancelled'].includes(record.status)" @archived="loadPage(1)" />
           </li>
         </ul>
       </template>
@@ -158,21 +162,23 @@ watch(() => props.active, (active) => {
           <caption class="sr-only">{{ title }}</caption>
           <thead class="text-xs text-muted">
             <tr class="border-b border-default">
-              <th scope="col" class="w-1/3 pb-2 pr-3 font-semibold">Book / Reference</th>
+              <th scope="col" class="w-1/3 pb-2 pr-3 font-semibold">Book</th>
               <th scope="col" class="pb-2 pr-3 font-semibold">Member</th>
               <th scope="col" class="w-1/5 pb-2 pr-3 font-semibold">{{ isReturn ? 'Returned' : 'Borrowed' }}</th>
-              <th scope="col" class="w-1/5 pb-2 font-semibold">{{ isReturn ? 'Condition' : 'Status' }}</th>
+              <th scope="col" class="w-1/5 pb-2 pr-2 font-semibold">{{ isReturn ? 'Condition' : 'Status' }}</th>
+              <th scope="col" class="w-12 pb-2 text-right font-semibold"><span class="sr-only">Actions</span></th>
             </tr>
           </thead>
           <tbody class="divide-y divide-default">
             <tr v-for="record in records" :key="record.id">
               <td class="py-2.5 pr-3 align-top">
                 <p class="font-medium break-words text-highlighted">{{ record.book?.title || "Book" }}</p>
-                <p class="break-words text-xs text-muted">{{ copyReference(record) }}</p>
+                <p v-if="copyReference(record)" class="break-words text-xs text-muted">{{ copyReference(record) }}</p>
               </td>
               <td class="py-2.5 pr-3 align-top">
                 <p class="break-words">{{ record.member?.name || "Library member" }}</p>
-                <p class="break-words text-xs text-muted">{{ [record.member?.type, record.member?.identifier].filter(Boolean).join(" · ") }}</p>
+                <p v-if="record.member?.identifier" class="mt-0.5 break-words text-xs text-muted">{{ record.member.type ? `${record.member.type} no. ` : '' }}{{ record.member.identifier }}</p>
+                <p v-else-if="record.member?.type" class="text-xs text-muted">{{ record.member.type }}</p>
               </td>
               <td class="py-2.5 pr-3 align-top">
                 <time :datetime="record.occurredAt">{{ formatDate(record.occurredAt, dateTime) }}</time>
@@ -180,8 +186,10 @@ watch(() => props.active, (active) => {
               <td class="space-y-1 py-2.5 align-top">
                 <UBadge :color="statusColor(record.status)" variant="soft">{{ record.status }}</UBadge>
                 <p v-if="isReturn && record.amount" class="text-xs text-muted">Fine {{ pesos.format(record.amount) }}</p>
-                <p v-if="!isReturn && record.dueDate" class="text-xs text-muted">Due {{ formatDate(record.dueDate, date) }}</p>
-                <RecordArchiveAction :domain="isReturn ? 'returns' : 'borrowings'" :document-id="record.documentId || ''" :title="record.reference || record.title" :eligible="isReturn || ['Returned', 'Replaced', 'Cancelled'].includes(record.status)" @archived="loadPage(1)" />
+                <p v-if="showDueDate(record)" class="text-xs text-muted">Due {{ formatDate(record.dueDate, date) }}</p>
+              </td>
+              <td class="py-2.5 text-right align-top">
+                <RecordArchiveAction :domain="isReturn ? 'returns' : 'borrowings'" :document-id="record.documentId || ''" :title="record.book?.title || record.title" :subtitle="[record.member?.name, formatDate(record.occurredAt, dateTime)].filter(Boolean).join(', ')" :eligible="isReturn || ['Returned', 'Replaced', 'Cancelled'].includes(record.status)" @archived="loadPage(1)" />
               </td>
             </tr>
           </tbody>

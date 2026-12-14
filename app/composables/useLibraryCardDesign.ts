@@ -155,7 +155,7 @@ export const DEFAULT_LIBRARY_CARD_DESIGN: LibraryCardDesign = {
   institutionName: "ST. NICOLAS COLLEGE OF BUSINESS AND TECHNOLOGY",
   cardTitle: "STUDENT LIBRARY CARD",
   departmentLabel: "COLLEGE DEPARTMENT",
-  frontTagline: "Learn • Achieve • Succeed",
+  frontTagline: "Learn, Achieve, Succeed",
 
   backTitle: "LIBRARY ACCESS CREDENTIAL",
   noticeText:

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { displayProgram } from "~/utils/display-text";
 import { memberLabel, memberMessage } from "~/utils/member-friendly-copy";
 
 import { passwordChecks as policyChecks } from "~/utils/password-policy";
@@ -241,9 +242,9 @@ onMounted(refresh);
               {{ center.profile.value?.studentNo || 'Student number unavailable' }}
             </p>
             <p class="mt-1 text-sm text-muted">
-              {{ center.profile.value?.course || 'Program not recorded' }}
-              <template v-if="center.profile.value?.yearLevel"> · Year {{ center.profile.value.yearLevel }}</template>
-              <template v-if="center.profile.value?.section"> · {{ center.profile.value.section }}</template>
+              {{ displayProgram(center.profile.value?.course) || 'Program not recorded' }}
+              <template v-if="center.profile.value?.yearLevel">, Year {{ center.profile.value.yearLevel }}</template>
+              <template v-if="center.profile.value?.section">, Section {{ center.profile.value.section }}</template>
             </p>
           </div>
         </div>
@@ -328,14 +329,14 @@ onMounted(refresh);
               </div>
               <div class="libis-profile-field">
                 <dt class="text-xs text-muted">Program</dt>
-                <dd class="mt-1 text-sm font-semibold text-highlighted">{{ center.profile.value?.course || 'Not recorded' }}</dd>
+                <dd class="mt-1 text-sm font-semibold text-highlighted">{{ displayProgram(center.profile.value?.course) || 'Not recorded' }}</dd>
               </div>
               <div class="libis-profile-field">
                 <dt class="text-xs text-muted">Year / Section</dt>
                 <dd class="mt-1 text-sm font-semibold text-highlighted">
                   <template v-if="center.profile.value?.yearLevel">Year {{ center.profile.value.yearLevel }}</template>
                   <template v-else>Not recorded</template>
-                  <template v-if="center.profile.value?.section"> · {{ center.profile.value.section }}</template>
+                  <template v-if="center.profile.value?.section">, Section {{ center.profile.value.section }}</template>
                 </dd>
               </div>
               <div class="libis-profile-field">
@@ -546,7 +547,7 @@ onMounted(refresh);
                     <p class="font-medium text-highlighted">{{ session.deviceName || 'Signed-in browser' }}</p>
                     <UBadge v-if="session.current" label="Current" color="success" variant="soft" />
                   </div>
-                  <p class="mt-1 text-xs text-muted">Signed in {{ formatDateTime(session.loginAt) }} · Last active {{ formatDateTime(session.lastActiveAt) }}</p>
+                  <p class="mt-1 text-xs text-muted">Signed in {{ formatDateTime(session.loginAt) }}, Last active {{ formatDateTime(session.lastActiveAt) }}</p>
                 </div>
                 <UButton
                   v-if="!session.current"

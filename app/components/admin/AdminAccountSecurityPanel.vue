@@ -275,7 +275,7 @@ onMounted(loadSecurity);
         <AdminMetricCard
           label="Known Devices"
           :value="security.summary.knownDevices"
-          :description="`${security.summary.registeredDevices} registered · ${security.summary.sessionDerivedDevices} observed during sign-ins`"
+          :description="`${security.summary.registeredDevices} registered, ${security.summary.sessionDerivedDevices} observed during sign-ins`"
           icon="i-lucide-monitor-smartphone"
           :tone="security.summary.blockedDevices ? 'error' : 'neutral'"
         />
@@ -378,7 +378,7 @@ onMounted(loadSecurity);
                       size="sm"
                     />
                   </div>
-                  <p class="mt-1 text-xs text-muted">{{ device.browser }} · {{ device.operatingSystem }} · {{ device.applicationMode }}</p>
+                  <p class="mt-1 text-xs text-muted">{{ device.browser }}, {{ device.operatingSystem }}, {{ device.applicationMode }}</p>
                   <p class="text-xs text-muted">Last seen: {{ formatDate(device.lastSeenAt) }}</p>
                   <p v-if="device.maskedIpAddress" class="text-xs text-muted">Network: {{ device.maskedIpAddress }}</p>
                 </div>

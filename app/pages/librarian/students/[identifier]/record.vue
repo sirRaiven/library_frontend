@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { displayProgram } from "~/utils/display-text";
 import { localLibraryReport, type LibrarianExportChoice } from "~/utils/librarian-export-choices";
 import LibrarianPageHeader from "~/components/librarian/LibrarianPageHeader.vue";
 import AppStatusBadge from "~/components/shared/AppStatusBadge.vue";
@@ -187,7 +188,7 @@ function membershipTermLabel(profile: LibrarianStudentRecordProfile) {
 
   const semester = membership.semester?.trim();
   const academicYear = membership.academicYear?.trim();
-  return [semester, academicYear].filter(Boolean).join(" · ") || "—";
+  return [semester, academicYear].filter(Boolean).join(", ") || "—";
 }
 
 function formatMoney(value?: number | null) {
@@ -290,7 +291,7 @@ const reportChoices: LibrarianExportChoice[] = [{
     "Student Library Activity",
     [{ label: "Date", format: "datetime" }, "Activity", "Book or Entry", "Status"],
     activities.value.map(row => [row.occurredAt, categoryLabel(row.category), row.book?.title ?? row.title, row.status]),
-    student.value ? `${student.value.fullName} · ${student.value.studentNo}` : undefined,
+    student.value ? `${student.value.fullName}, ${student.value.studentNo}` : undefined,
   ),
 }];
 </script>
@@ -370,24 +371,21 @@ const reportChoices: LibrarianExportChoice[] = [{
                   <h2 id="student-record-profile-heading" class="break-words text-xl font-bold text-highlighted sm:text-2xl">
                     {{ student.fullName }}
                   </h2>
-                  <span class="inline-flex items-center gap-1.5 text-xs text-muted">
-                    Profile
-                    <AppStatusBadge :label="student.status" :tone="statusTone(student.status)" />
-                  </span>
+                  <AppStatusBadge :label="student.status" :tone="statusTone(student.status)" />
                 </div>
-                <p class="mt-1 text-sm font-medium text-muted">
-                  {{ student.studentNo }} · {{ student.course }}
-                </p>
+                <p class="mt-1 text-sm text-muted">{{ student.studentNo }}</p>
+                <p class="mt-0.5 break-words text-sm text-highlighted">{{ displayProgram(student.course) }}</p>
                 <p v-if="student.photoUrl && !portraitUrl" class="mt-1 text-xs text-muted">Photo could not be loaded.</p>
                 <p v-else-if="!student.photoUrl" class="mt-1 text-xs text-muted">No library card photo yet.</p>
-                <UButton id="student-record-edit-profile" class="mt-2" size="sm" color="neutral" variant="outline" icon="i-lucide-pencil" label="Edit profile / photo" :loading="editLoading" :disabled="editLoading" @click="openProfileEditor" />
+                <UButton id="student-record-edit-profile" class="mt-2" size="sm" color="neutral" variant="outline" icon="i-lucide-pencil" label="Edit profile" :loading="editLoading" :disabled="editLoading" @click="openProfileEditor" />
                 <dl class="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
                   <div>
-                    <dt class="text-xs font-semibold uppercase tracking-wide text-dimmed">Level</dt>
-                    <dd class="mt-1 text-highlighted">
-                      {{ student.educationalLevel }} · {{ yearGradeLabel(student.educationalLevel, student.yearLevel) }}
-                      <span v-if="student.section"> · {{ student.section }}</span>
-                    </dd>
+                    <dt class="text-xs font-medium text-muted">Education level</dt>
+                    <dd class="mt-1 text-highlighted">{{ student.educationalLevel || 'Not recorded' }}</dd>
+                  </div>
+                  <div>
+                    <dt class="text-xs font-medium text-muted">Year and section</dt>
+                    <dd class="mt-1 text-highlighted">{{ yearGradeLabel(student.educationalLevel, student.yearLevel) }}<template v-if="student.section">, Section {{ student.section }}</template></dd>
                   </div>
                   <div>
                     <dt class="text-xs font-semibold uppercase tracking-wide text-dimmed">Library Card</dt>
@@ -438,10 +436,6 @@ const reportChoices: LibrarianExportChoice[] = [{
 
             <dl class="mt-5 space-y-3 text-sm">
               <div class="flex items-start justify-between gap-4">
-                <dt class="text-muted">Membership No.</dt>
-                <dd class="text-right font-medium text-highlighted">{{ student.membership?.membershipNo || "—" }}</dd>
-              </div>
-              <div class="flex items-start justify-between gap-4">
                 <dt class="text-muted">Academic term</dt>
                 <dd class="text-right font-medium text-highlighted">{{ membershipTermLabel(student) }}</dd>
               </div>
@@ -471,7 +465,7 @@ const reportChoices: LibrarianExportChoice[] = [{
                 Borrowings, returns, reservations, fines and time-ins.
               </p>
             </div>
-            <p class="text-xs text-muted">Last time-in: {{ formatDateTime(summary.lastTimeIn) }}<span v-if="summary.activeBorrowings || summary.activeReservations"> · {{ summary.activeBorrowings }} active loans · {{ summary.activeReservations }} active reservations</span></p>
+            <p class="text-xs text-muted">Last time-in: {{ formatDateTime(summary.lastTimeIn) }}</p><p v-if="summary.activeBorrowings || summary.activeReservations" class="text-xs text-muted">{{ summary.activeBorrowings }} active loans, {{ summary.activeReservations }} active reservations</p>
           </div>
 
           <p class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted" aria-label="Matching activity totals">
@@ -549,9 +543,8 @@ const reportChoices: LibrarianExportChoice[] = [{
                   </div>
 
                   <div class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-dimmed">
-                    <span v-if="activity.reference">Reference: {{ activity.reference }}</span>
                     <span v-if="activity.book?.controlNumber">Copy: {{ activity.book.controlNumber }}</span>
-                    <span v-if="activity.amount !== null">Amount: {{ formatMoney(activity.amount) }}</span>
+                    <span v-if="activity.amount !== null && activity.amount > 0">Amount: {{ formatMoney(activity.amount) }}</span>
                     <span v-if="activity.actor">Recorded by {{ activity.actor }}</span>
                   </div>
                 </div>

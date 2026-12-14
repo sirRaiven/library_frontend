@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { displayProgram } from "~/utils/display-text";
 import { meetsPasswordPolicy, PASSWORD_REQUIREMENTS } from "~/utils/password-policy";
 
 import LibraryFooter from "~/components/shared/LibraryFooter.vue";
@@ -107,7 +108,7 @@ const credentialHelp = reactive<CredentialHelpInput>({
 
 const educationalLevelOptions = computed(() => libraryOptions.educationalLevels.value);
 const programOptions = computed(() =>
-  libraryOptions.programsForEducationalLevel(registration.student.educationalLevelCode),
+  libraryOptions.programsForEducationalLevel(registration.student.educationalLevelCode).map(item => ({ ...item, label: displayProgram(item.label) })),
 );
 const yearOptions = computed(() =>
   libraryOptions.yearLevelsForEducationalLevel(registration.student.educationalLevelCode, registration.student.programCode),
@@ -610,13 +611,9 @@ onMounted(() => {
           </div>
 
           <div class="rounded-2xl border border-default bg-elevated p-4 text-sm">
-            <div class="grid gap-3 sm:grid-cols-2">
+            <div>
               <div>
-                <p class="text-xs font-semibold uppercase tracking-wide text-muted">Request Number</p>
-                <p class="mt-1 font-mono font-semibold text-highlighted">{{ registrationResult.requestNo }}</p>
-              </div>
-              <div>
-                <p class="text-xs font-semibold uppercase tracking-wide text-muted">Portal Username</p>
+                <p class="text-xs font-semibold uppercase tracking-wide text-muted">Username</p>
                 <p class="mt-1 font-mono font-semibold text-highlighted">{{ registrationResult.username }}</p>
               </div>
             </div>

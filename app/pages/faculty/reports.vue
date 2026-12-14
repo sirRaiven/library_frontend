@@ -215,7 +215,6 @@ onBeforeUnmount(() => {
             <div class="flex flex-wrap items-center gap-2">
               <UBadge :label="memberLabel(report.usageStatus)" :color="usageColor(report.usageStatus)" variant="soft" />
               <UBadge :label="memberLabel(report.reportStatus)" :color="statusColor(report.reportStatus)" variant="outline" />
-              <span class="text-xs font-mono text-muted">{{ report.reportNo }}</span>
             </div>
             <NuxtLink
               v-if="report.book?.documentId"
@@ -226,8 +225,7 @@ onBeforeUnmount(() => {
             <h2 v-else class="mt-3 text-lg font-semibold text-highlighted">{{ report.book?.title || 'Borrowed book' }}</h2>
             <p class="mt-1 text-sm text-muted">{{ report.book?.author || 'Author unavailable' }}</p>
 
-            <dl class="mt-4 grid gap-3 text-xs sm:grid-cols-2 xl:grid-cols-4">
-              <div><dt class="text-muted">Borrowing number</dt><dd class="mt-1 font-medium text-highlighted">{{ report.borrowing?.borrowNo || 'Not available' }}</dd></div>
+            <dl class="mt-4 grid gap-3 text-xs sm:grid-cols-2 xl:grid-cols-3">
               <div><dt class="text-muted">Book copy number</dt><dd class="mt-1 font-medium text-highlighted">{{ report.copy?.controlNumber || report.copy?.accessionNumber || 'Not available' }}</dd></div>
               <div><dt class="text-muted">Submitted</dt><dd class="mt-1 font-medium text-highlighted">{{ formatDate(report.reportedAt) }}</dd></div>
               <div><dt class="text-muted">Reviewed by</dt><dd class="mt-1 font-medium text-highlighted">{{ report.processedBy || 'Waiting for Library review' }}</dd></div>

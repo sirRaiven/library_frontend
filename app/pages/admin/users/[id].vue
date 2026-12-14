@@ -467,10 +467,6 @@ watch(monitoringChildActive, (isChild) => {
               <dt class="text-xs font-semibold uppercase tracking-wide text-muted">Created</dt>
               <dd class="mt-1 text-sm text-default">{{ formatDate(record.createdAt) }}</dd>
             </div>
-            <div>
-              <dt class="text-xs font-semibold uppercase tracking-wide text-muted">Last Updated</dt>
-              <dd class="mt-1 text-sm text-default">{{ formatDate(record.updatedAt) }}</dd>
-            </div>
           </dl>
 
           <template #footer>
@@ -615,7 +611,7 @@ watch(monitoringChildActive, (isChild) => {
                   <p class="font-semibold text-highlighted">{{ candidate.fullName }}</p>
                   <UBadge v-if="candidate.linkedAccount" label="Current connection" color="info" variant="soft" size="sm" />
                 </div>
-                <p class="mt-1 text-sm text-muted">{{ candidate.code }}<span v-if="candidate.email"> · {{ candidate.email }}</span></p>
+                <p class="mt-1 text-sm text-muted">{{ candidate.code }}<span v-if="candidate.email">, {{ candidate.email }}</span></p>
                 <p v-if="candidate.status" class="mt-1 text-xs text-muted">Profile status: {{ candidate.status }}</p>
               </div>
               <UIcon

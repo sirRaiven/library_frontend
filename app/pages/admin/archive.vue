@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { displayText } from "~/utils/display-text";
+import { recordListTitle, showRecordReference, recordListMetadata } from "~/utils/record-list-presentation";
 import AppDialogFrame from "~/components/shared/AppDialogFrame.vue";
 import AdminPageHeader from "~/components/admin/AdminPageHeader.vue";
 import type { AdminDataCatalog, AdminDeletionImpact, AdminManagedRecord } from "~/composables/useAdminDataManagement";
@@ -149,11 +151,11 @@ onBeforeUnmount(() => { clearTimeout(timer); listRequest++; });
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2">
-              <h2 class="font-semibold">{{ record.title }}</h2>
+              <h2 class="font-semibold">{{ recordListTitle(domainKey, record.title, record.documentId) }}</h2>
               <UBadge color="neutral" variant="soft">Archived</UBadge>
             </div>
-            <p class="mt-1 text-sm text-muted">{{ record.subtitle }}</p>
-            <p v-if="record.meta.length" class="mt-2 text-xs text-muted">{{ record.meta.join(' · ') }}</p>
+            <p v-if="record.subtitle" class="mt-1 text-sm text-muted">{{ displayText(record.subtitle) }}</p><details v-if="showRecordReference(domainKey, record.title, record.documentId)" class="mt-1 text-xs text-muted"><summary class="cursor-pointer w-fit">Record reference</summary><span class="break-all select-text">{{ record.title }}</span></details>
+            <p v-if="recordListMetadata(record.meta, record.subtitle, record.status).length" class="mt-2 text-xs text-muted">{{ recordListMetadata(record.meta, record.subtitle, record.status).join(', ') }}</p>
           </div>
           <div class="flex flex-wrap gap-2">
             <UDropdownMenu :items="[[{ label: 'Restore', icon: 'i-lucide-archive-restore', onSelect: () => openRestore(record) }], [{ label: 'Delete Permanently', icon: 'i-lucide-trash-2', color: 'error', onSelect: () => openDelete(record) }]]"><UButton icon="i-lucide-ellipsis" color="neutral" variant="ghost" square aria-label="Archived record actions" /></UDropdownMenu>
@@ -171,7 +173,7 @@ onBeforeUnmount(() => { clearTimeout(timer); listRequest++; });
         <AppDialogFrame
           v-if="selected"
           title="Restore archived record?"
-          description="The record will return to its previous active state when possible."
+          :description="`Restore ${selected.title}. ${displayText(selected.subtitle)}`"
           icon="i-lucide-archive-restore"
           tone="success"
         >

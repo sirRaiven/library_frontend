@@ -1,6 +1,7 @@
 <script setup lang="ts">
 
 
+import { displayProgram, displayText } from "~/utils/display-text";
 import { userFacingErrorMessage } from "~/utils/user-facing-error";
 import { appLogger } from "~/utils/app-logger";
 import type {
@@ -866,7 +867,7 @@ defineExpose({
                 </p>
                 <p class="brand-tagline">
                   {{
-                    cardDesign.frontTagline
+                    displayText(cardDesign.frontTagline)
                   }}
                 </p>
               </div>
@@ -912,7 +913,7 @@ defineExpose({
                 v-if="cardDesign.showCourse"
                 class="identity-program"
               >
-                {{ student.course }}
+                {{ displayProgram(student.course) }}
               </p>
 
               <div class="identity-meta">

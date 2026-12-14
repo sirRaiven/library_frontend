@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { displayText } from "~/utils/display-text";
 import AppSummaryItem from "~/components/shared/AppSummaryItem.vue";
 import { fullLibraryReport, type LibrarianExportChoice } from "~/utils/librarian-export-choices";
 import AppRecordCard from "~/components/shared/AppRecordCard.vue";
@@ -179,7 +180,11 @@ function formatJson(value: unknown) {
   if (!value || (typeof value === "object" && !Object.keys(value as object).length)) {
     return "No structured values recorded.";
   }
-  return JSON.stringify(value, null, 2);
+  return JSON.stringify(value, (key, item) => {
+    const normalized = key.replace(/[_-]/g, "").toLowerCase();
+    if (/^(id|uid|documentid|.*documentid|accountid|userid|requestid|eventid|targetid|sessionid|deviceid|sessionkey|devicekey|notificationkey|route|requestpath)$/.test(normalized)) return undefined;
+    return item;
+  }, 2);
 }
 
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
@@ -265,7 +270,7 @@ onMounted(load);
           <p class="mt-1 text-sm text-muted">
             {{
               integrity
-                ? `${integrity.status} · ${integrity.checkedCount} protected record(s) checked`
+                ? `${integrity.status}, ${integrity.checkedCount} protected record(s) checked`
                 : 'Run an integrity check to verify protected audit records.'
             }}
           </p>
@@ -342,14 +347,14 @@ onMounted(load);
               v-for="record in records"
               :key="record.id"
               :title="record.action"
-              :subtitle="record.description"
+              :subtitle="displayText(record.description)"
             >
               <template #status>
                 <AdminStatusBadge :label="record.outcome" />
               </template>
               <template #meta>
-                <span>{{ record.category }} · {{ record.severity }}</span>
-                <span>{{ record.actor }} · {{ record.actorRole || 'Role unavailable' }}</span>
+                <span>{{ record.category }}, {{ record.severity }}</span>
+                <span>{{ record.actor }}, {{ record.actorRole || 'Role unavailable' }}</span>
                 <time>{{ formatDateTime(record.occurredAt || record.createdAt) }}</time>
               </template>
               <template #actions>
@@ -362,10 +367,7 @@ onMounted(load);
           <UTable :data="records" :columns="columns">
                   <template #event-cell="{ row }">
                     <p class="font-semibold text-highlighted">{{ row.original.action }}</p>
-                    <p class="mt-1 max-w-xl truncate text-xs text-muted">{{ row.original.description }}</p>
-                    <p v-if="row.original.eventId" class="mt-1 max-w-52 truncate font-mono text-[10px] text-dimmed">
-                      {{ row.original.eventId }}
-                    </p>
+                    <p class="mt-1 max-w-xl truncate text-xs text-muted">{{ displayText(row.original.description) }}</p>
                   </template>
                   <template #classification-cell="{ row }">
                     <div class="flex flex-wrap gap-1.5">
@@ -380,7 +382,6 @@ onMounted(load);
                   </template>
                   <template #target-cell="{ row }">
                     <p class="text-sm text-default">{{ row.original.targetLabel || row.original.targetType || 'System' }}</p>
-                    <p v-if="row.original.targetId" class="max-w-48 truncate font-mono text-[11px] text-muted">{{ row.original.targetId }}</p>
                   </template>
                   <template #outcome-cell="{ row }">
                     <AdminStatusBadge :label="row.original.outcome" />
@@ -422,7 +423,7 @@ onMounted(load);
           <AdminStatusBadge :label="detail.outcome" />
         </div>
 
-        <p class="rounded-xl border border-default bg-elevated/40 p-4 text-sm leading-6 text-default">{{ detail.description }}</p>
+        <p class="rounded-xl border border-default bg-elevated/40 p-4 text-sm leading-6 text-default">{{ displayText(detail.description) }}</p>
         <UAlert
           v-if="detail.reason"
           color="warning"
@@ -433,7 +434,7 @@ onMounted(load);
         />
 
         <dl class="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
-          <div><dt class="text-xs font-semibold uppercase tracking-wide text-muted">Performed By</dt><dd class="mt-1 text-highlighted">{{ detail.actor }} · {{ detail.actorRole || 'Unknown role' }}</dd></div>
+          <div><dt class="text-xs font-semibold uppercase tracking-wide text-muted">Performed By</dt><dd class="mt-1 text-highlighted">{{ detail.actor }}, {{ detail.actorRole || 'Unknown role' }}</dd></div>
           <div><dt class="text-xs font-semibold uppercase tracking-wide text-muted">Affected Record</dt><dd class="mt-1 text-highlighted">{{ detail.targetLabel || detail.targetType || 'System' }}</dd></div>
           <div><dt class="text-xs font-semibold uppercase tracking-wide text-muted">Area</dt><dd class="mt-1 text-highlighted">{{ detail.module }}</dd></div>
         </dl>
@@ -455,10 +456,7 @@ onMounted(load);
           </summary>
           <div class="mt-4 space-y-4">
             <dl class="grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
-              <div><dt class="font-semibold uppercase tracking-wide text-muted">Request</dt><dd class="mt-1 break-all font-mono text-default">{{ detail.requestMethod || '—' }} {{ detail.requestPath || '—' }}</dd></div>
-              <div><dt class="font-semibold uppercase tracking-wide text-muted">Request ID</dt><dd class="mt-1 break-all font-mono text-default">{{ detail.requestId || 'Not recorded' }}</dd></div>
               <div><dt class="font-semibold uppercase tracking-wide text-muted">Network Address</dt><dd class="mt-1 font-mono text-default">{{ detail.ipAddress || 'Not recorded' }}</dd></div>
-              <div><dt class="font-semibold uppercase tracking-wide text-muted">Event ID</dt><dd class="mt-1 break-all font-mono text-default">{{ detail.eventId || 'Legacy record' }}</dd></div>
               <div><dt class="font-semibold uppercase tracking-wide text-muted">Integrity Version</dt><dd class="mt-1 font-mono text-default">{{ detail.integrityVersion ?? '—' }}</dd></div>
             </dl>
             <div>

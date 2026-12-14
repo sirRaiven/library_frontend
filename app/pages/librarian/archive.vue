@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { recordListTitle, showRecordReference } from "~/utils/record-list-presentation";
 import AppDataSkeleton from "~/components/shared/AppDataSkeleton.vue";
 definePageMeta({ layout: "librarian", title: "Archive" });
 const categories = [{"label": "Books", "value": "books"}, {"label": "Physical copies", "value": "book-copies"}, {"label": "Reservations", "value": "reservations"}, {"label": "Borrowing records", "value": "borrowings"}, {"label": "Return records", "value": "returns"}, {"label": "Membership history", "value": "memberships"}, {"label": "Fines and payments", "value": "fines"}, {"label": "Library visits", "value": "visits"}, {"label": "Faculty book reports", "value": "faculty-reports"}, {"label": "Registration requests", "value": "registration-requests"}, {"label": "Notifications", "value": "notifications"}] as const;
@@ -93,7 +94,7 @@ onMounted(load);
         <div v-else-if="!rows.length" class="py-10 text-center text-muted">{{ scope === 'archived' ? 'No archived records found.' : 'No matching records found.' }}</div>
         <div v-else class="divide-y divide-default">
           <div v-for="row in rows" :key="row.documentId" class="flex flex-wrap items-center gap-3 py-3">
-            <div class="min-w-0 flex-1"><p class="font-medium text-highlighted break-words">{{ row.title }}</p><p class="text-sm text-muted break-words">{{ row.subtitle }}</p></div>
+            <div class="min-w-0 flex-1"><p class="font-medium text-highlighted break-words">{{ recordListTitle(domain, row.title, row.documentId) }}</p><p v-if="row.subtitle" class="text-sm text-muted break-words">{{ row.subtitle }}</p><details v-if="showRecordReference(domain, row.title, row.documentId)" class="mt-1 text-xs text-muted"><summary class="cursor-pointer w-fit">Record reference</summary><span class="break-all select-text">{{ row.title }}</span></details></div>
             <UBadge v-if="!row.archived" color="neutral" variant="soft">{{ row.status }}</UBadge>
             <div class="flex flex-wrap gap-2">
               <UDropdownMenu :items="row.archived ? [[{ label: 'Restore', icon: 'i-lucide-archive-restore', onSelect: () => openAction(row, 'restore') }], ...(row.canDelete ? [[{ label: 'Delete permanently', icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => openAction(row, 'purge') }]] : [])] : [[{ label: 'Archive record', icon: 'i-lucide-archive', disabled: !row.canArchive, onSelect: () => openAction(row, 'archive') }]]">
