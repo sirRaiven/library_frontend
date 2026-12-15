@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import LibraryBookCover from "~/components/shared/LibraryBookCover.vue";
 import LibraryFooter from "~/components/shared/LibraryFooter.vue";
+import { createVisiblePoller } from "~/utils/visible-polling";
 import { bookCoverTheme } from "~/utils/book-cover-theme";
 import { resolveStudentRecordPhotoUrl } from "~/utils/student-record-photo";
 
@@ -76,10 +77,12 @@ async function load(targetPage = 1, background = false) {
 function search() { applied.value = { ...filters, search: filters.search.trim() }; void load(1); }
 function reset() { Object.assign(filters, defaults()); search(); }
 function showDetails(book: Book) { selected.value = book; detailOpen.value = true; }
-function refreshVisible() { if (document.visibilityState === "visible") void load(page.value, true); }
+const poll = createVisiblePoller(() => load(page.value, true), () => document.visibilityState === "visible");
+function refreshVisible() { void poll(30000); }
 onMounted(() => {
   void load();
-  timer = setInterval(refreshVisible, 60000);
+  // Spread automatic requests across workstations instead of synchronizing every kiosk.
+  timer = setInterval(refreshVisible, 60000 + Math.floor(Math.random() * 10000));
   document.addEventListener("visibilitychange", refreshVisible);
 });
 onBeforeUnmount(() => {

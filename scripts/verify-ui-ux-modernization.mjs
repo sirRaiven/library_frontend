@@ -1,3 +1,4 @@
+import { readDesignCss } from "./read-design-css.mjs";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -7,7 +8,7 @@ const fail = (message) => { console.error(`[ui-ux] ${message}`); process.exitCod
 const expect = (condition, message) => { if (!condition) fail(message); };
 
 const librarian = read("app/layouts/librarian.vue");
-const css = read("app/assets/css/main.css");
+const css = readDesignCss();
 const nuxt = read("nuxt.config.ts");
 const dashboard = read("app/pages/librarian/dashboard.vue");
 const books = read("app/pages/librarian/books/index.vue");

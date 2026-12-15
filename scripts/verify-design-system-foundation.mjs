@@ -1,3 +1,4 @@
+import { readDesignCss } from "./read-design-css.mjs";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, resolve, relative } from "node:path";
 
@@ -20,7 +21,7 @@ function walk(dir) {
   return result;
 }
 
-const css = read("app/assets/css/main.css");
+const css = readDesignCss();
 const appConfig = read("app.config.ts");
 const constants = read("app/constants/design-system.ts");
 const docs = read("docs/SNCBT_DESIGN_SYSTEM_V2.md");

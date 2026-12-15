@@ -1,3 +1,4 @@
+import { readDesignCss } from "./read-design-css.mjs";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -10,7 +11,7 @@ const expect = (condition, message) => {
   }
 };
 
-const css = read("app/assets/css/main.css");
+const css = readDesignCss();
 const packageJson = JSON.parse(read("package.json"));
 
 for (const token of [

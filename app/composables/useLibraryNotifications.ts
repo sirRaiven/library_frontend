@@ -1,4 +1,4 @@
-import { createVisiblePoller } from "~/utils/visible-polling";
+import { createPollingLifecycle } from "~/utils/visible-polling";
 export type NotificationSeverity =
   | "Info"
   | "Success"
@@ -80,11 +80,7 @@ interface DataResponse<T> {
   data: T;
 }
 
-let pollingTimer: number | null = null;
-
-let visibilityHandler:
-  (() => void) |
-  null = null;
+const polling = createPollingLifecycle();
 
 export function useLibraryNotifications() {
   const auth = useAuth();
@@ -439,39 +435,12 @@ export function useLibraryNotifications() {
   }
 
   function startPolling(intervalMilliseconds = 120_000) {
-    if (!import.meta.client || !auth.isLibrarian.value || pollingTimer !== null) return;
-    const tick = createVisiblePoller(
-      () => auth.isLibrarian.value ? loadSummary(true) : Promise.resolve(null),
-      () => document.visibilityState === "visible" && auth.isLibrarian.value,
-    );
-    // A brief cooldown avoids repeated fetches when the user switches tabs.
-    const gap = Math.min(30_000, intervalMilliseconds);
-    const refreshVisible = () => { void tick(gap); };
-    pollingTimer = window.setInterval(refreshVisible, intervalMilliseconds);
-    visibilityHandler = refreshVisible;
-    document.addEventListener("visibilitychange", visibilityHandler);
-    refreshVisible();
+    if (!import.meta.client) return;
+    polling.start(() => auth.isLibrarian.value ? loadSummary(true) : Promise.resolve(null), () => auth.isLibrarian.value, intervalMilliseconds);
   }
 
   function stopPolling() {
-    if (!import.meta.client) {
-      return;
-    }
-
-    if (pollingTimer !== null) {
-      window.clearInterval(
-        pollingTimer,
-      );
-      pollingTimer = null;
-    }
-
-    if (visibilityHandler) {
-      document.removeEventListener(
-        "visibilitychange",
-        visibilityHandler,
-      );
-      visibilityHandler = null;
-    }
+    if (import.meta.client) polling.stop();
   }
 
   return {

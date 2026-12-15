@@ -183,8 +183,9 @@ async function load(
   try {
     if (synchronize) {
       // Sync already returns and stores the summary, so avoid fetching it twice.
-      await center.sync();
+      const result = await center.sync();
       await center.load(filters);
+      if (result.deferred) toast.add({ title: "Refresh delayed", description: "Showing saved notifications. Try again shortly.", color: "warning" });
     } else {
       await Promise.all([
         center.load(filters),

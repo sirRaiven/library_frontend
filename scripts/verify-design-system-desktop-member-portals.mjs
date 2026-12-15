@@ -1,10 +1,11 @@
+import { readDesignCss } from "./read-design-css.mjs";
 import fs from "node:fs";
 import path from "node:path";
 
 const root = process.cwd();
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 
-const css = read("app/assets/css/main.css");
+const css = readDesignCss();
 const student = read("app/layouts/student.vue");
 const faculty = read("app/layouts/faculty.vue");
 

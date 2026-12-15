@@ -1,3 +1,4 @@
+import { readDesignCss } from "./read-design-css.mjs";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
@@ -21,7 +22,7 @@ function walk(dir) {
 }
 
 const constants = read("app/constants/design-system.ts");
-const css = read("app/assets/css/main.css");
+const css = readDesignCss();
 const docs = read("docs/SNCBT_DESIGN_SYSTEM_V2.md");
 const adminLayout = read("app/layouts/admin.vue");
 const librarianLayout = read("app/layouts/librarian.vue");

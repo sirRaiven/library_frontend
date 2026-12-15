@@ -315,6 +315,7 @@ export function useLibraryCirculation() {
     copyDocumentIds: string[];
     dueDate: string;
     remarks?: string;
+    requestKey?: string;
   }): Promise<BorrowResult> {
     const response =
       await auth.authFetch<

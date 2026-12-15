@@ -1,3 +1,4 @@
+import { readDesignCss } from "./read-design-css.mjs";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -81,7 +82,7 @@ for (const layoutName of ["student", "faculty"]) {
   expect(layout.includes("sncbt-mobile-bottom-nav-spacer"), `${layoutName} layout must retain a real flow spacer below portal content.`);
 }
 
-const css = read("app/assets/css/main.css");
+const css = readDesignCss();
 for (const token of [
   "Design System v2 — Wave DS-7: whole-system viewport and interaction safety",
   ".sncbt-camera-popover",

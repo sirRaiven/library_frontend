@@ -1,3 +1,4 @@
+import { readDesignCss } from "./read-design-css.mjs";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -115,7 +116,7 @@ for (const token of ["printQr", "downloadQr", "sncbt-specialist-page"]) {
   expect(registrationQr.includes(token), `Student registration QR workflow token ${token} missing.`);
 }
 
-const css = read("app/assets/css/main.css");
+const css = readDesignCss();
 for (const token of [
   "Design System v2 — Wave DS-6: specialist workflows",
   ".sncbt-specialist-page",

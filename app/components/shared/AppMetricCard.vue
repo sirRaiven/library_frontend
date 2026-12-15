@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { NuxtLink } from "#components";
+
 const props = withDefaults(
   defineProps<{
     label: string;
@@ -33,10 +35,10 @@ const toneClasses = computed(() => {
 
 <template>
   <component
-    :is="to ? resolveComponent('NuxtLink') : 'div'"
+    :is="to ? NuxtLink : 'div'"
     :to="to"
     class="sncbt-metric-card group block h-full"
-    :class="to ? 'sncbt-card-interactive cursor-pointer' : ''"
+    :class="to ? 'sncbt-card-interactive cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40' : ''"
     :aria-busy="loading || undefined"
   >
     <div class="snclibis-metric-layout flex items-start gap-3">

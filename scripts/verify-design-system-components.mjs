@@ -1,3 +1,4 @@
+import { readDesignCss } from "./read-design-css.mjs";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
@@ -53,7 +54,7 @@ const formSection = read(`${componentRoot}/AppFormSection.vue`);
 const formActions = read(`${componentRoot}/AppStickyFormActions.vue`);
 const dialog = read(`${componentRoot}/AppDialogFrame.vue`);
 const pageHeader = read(`${componentRoot}/AppPageHeader.vue`);
-const css = read("app/assets/css/main.css");
+const css = readDesignCss();
 const constants = read("app/constants/design-system.ts");
 const docs = read("docs/SNCBT_DESIGN_SYSTEM_V2.md");
 const pkg = JSON.parse(read("package.json"));

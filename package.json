@@ -14,8 +14,9 @@
     "analyze": "nuxt build --analyze",
     "verify:production-env": "node scripts/verify-production-env.mjs",
     "verify:security": "node scripts/verify-production-security.mjs",
-    "check": "npm run test:phase1 && npm run typecheck && npm run build",
-    "test:phase1": "node --test test/phase1/config.test.mjs"
+    "check": "npm run test:preflight && npm run typecheck && npm run build",
+    "test:phase1": "node --test test/phase1/config.test.mjs",
+    "test:preflight": "node scripts/run-preflight-tests.mjs"
   },
   "dependencies": {
     "@nuxt/ui": "^4.9.0",

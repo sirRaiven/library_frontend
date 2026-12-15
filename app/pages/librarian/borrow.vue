@@ -1,5 +1,6 @@
 <script setup lang="ts">
 
+import { createCheckoutAttempt } from "~/utils/checkout-attempt";
 import { displayText } from "~/utils/display-text";
 import type {
   CirculationBookCopy,
@@ -27,6 +28,8 @@ const copies = ref<CirculationBookCopy[]>([]);
 const isScanning = ref(false);
 const isConfirming = ref(false);
 const remarks = ref("");
+// Reuse the same key after a failed or uncertain response to this form.
+const checkoutAttempt = createCheckoutAttempt();
 
 function dateInputValue(date: Date): string {
   return date.toISOString().slice(0, 10);
@@ -257,6 +260,7 @@ function removeCopy(documentId: string) {
 }
 
 function clearTransaction(restoreFocus = true) {
+  checkoutAttempt.clear();
   member.value = null;
   copies.value = [];
   remarks.value = "";
@@ -274,8 +278,7 @@ async function confirmBorrowing() {
   isConfirming.value = true;
 
   try {
-    const result =
-      await circulation.borrowBooks({
+    const payload = {
         memberType: member.value.type,
         memberDocumentId:
           member.value.documentId,
@@ -284,7 +287,8 @@ async function confirmBorrowing() {
         ),
         dueDate: dueDate.value,
         remarks: remarks.value.trim(),
-      });
+    };
+    const result = await circulation.borrowBooks({ ...payload, requestKey: checkoutAttempt.key(payload) });
 
     toast.add({
       title: "Borrowing completed",

@@ -1,4 +1,4 @@
-import { createVisiblePoller } from "~/utils/visible-polling";
+import { createPollingLifecycle } from "~/utils/visible-polling";
 export type StudentNotificationCategory =
   | "Circulation"
   | "Reservation"
@@ -73,11 +73,7 @@ const emptySummary =
     announcements: 0,
   });
 
-let pollingTimer: number | null = null;
-
-let visibilityHandler:
-  (() => void) |
-  null = null;
+const polling = createPollingLifecycle();
 
 function statusCode(
   error: unknown,
@@ -413,39 +409,12 @@ export function useStudentNotifications() {
   }
 
   function startPolling(intervalMilliseconds = 120_000) {
-    if (!import.meta.client || !auth.isStudent.value || pollingTimer !== null) return;
-    const tick = createVisiblePoller(
-      () => auth.isStudent.value ? loadSummary() : Promise.resolve(null),
-      () => document.visibilityState === "visible" && auth.isStudent.value,
-    );
-    // A brief cooldown avoids repeated fetches when the user switches tabs.
-    const gap = Math.min(30_000, intervalMilliseconds);
-    const refreshVisible = () => { void tick(gap); };
-    pollingTimer = window.setInterval(refreshVisible, intervalMilliseconds);
-    visibilityHandler = refreshVisible;
-    document.addEventListener("visibilitychange", visibilityHandler);
-    refreshVisible();
+    if (!import.meta.client) return;
+    polling.start(() => auth.isStudent.value ? loadSummary() : Promise.resolve(null), () => auth.isStudent.value, intervalMilliseconds);
   }
 
   function stopPolling() {
-    if (!import.meta.client) {
-      return;
-    }
-
-    if (pollingTimer !== null) {
-      window.clearInterval(
-        pollingTimer,
-      );
-      pollingTimer = null;
-    }
-
-    if (visibilityHandler) {
-      document.removeEventListener(
-        "visibilitychange",
-        visibilityHandler,
-      );
-      visibilityHandler = null;
-    }
+    if (import.meta.client) polling.stop();
   }
 
   return {

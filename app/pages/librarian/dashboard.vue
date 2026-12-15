@@ -232,7 +232,7 @@ const stats = computed(() => [
     description: "Currently on loan",
     icon: "i-lucide-book-up",
     color: "warning" as BadgeColor,
-    to: "/librarian/history?category=borrowing&search=Borrowed",
+    to: "/librarian/books/copies?status=Borrowed",
   },
   {
     label: "Visits Today",
@@ -240,7 +240,7 @@ const stats = computed(() => [
     description: "Recorded library entries",
     icon: "i-lucide-users-round",
     color: "info" as BadgeColor,
-    to: "/librarian/visits",
+    to: "/librarian/visits?view=records",
   },
 ]);
 

@@ -1,3 +1,4 @@
+import { readDesignCss } from "./read-design-css.mjs";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -107,7 +108,7 @@ expect(facultyProfile.includes('import AppStickyFormActions from "~/components/s
 expect(facultyProfile.includes("<AppStickyFormActions>"), "Faculty profile must expose bottom-nav-aware form actions.");
 expect(!facultyProfile.includes("Account security page will follow"), "Obsolete future-phase messaging must not remain in Faculty Profile.");
 
-const css = read("app/assets/css/main.css");
+const css = readDesignCss();
 expect(css.includes("Design System v2 — Wave DS-5"), "Global CSS is missing the DS-5 member-experience section.");
 expect(css.includes(".sncbt-member-page"), "Global CSS is missing the member-page contract.");
 

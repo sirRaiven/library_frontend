@@ -1,3 +1,4 @@
+import { readDesignCss } from "./read-design-css.mjs";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -17,7 +18,7 @@ const studentAccount = read("app/pages/student/security.vue");
 const facultyAccount = read("app/pages/faculty/profile.vue");
 const studentLayout = read("app/layouts/student.vue");
 const facultyLayout = read("app/layouts/faculty.vue");
-const css = read("app/assets/css/main.css");
+const css = readDesignCss();
 const pageTitles = read("app/plugins/dynamic-page-title.ts");
 
 for (const [name, source] of [["Student", studentDashboard], ["Faculty", facultyDashboard]]) {

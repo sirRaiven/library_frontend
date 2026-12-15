@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { NuxtLink } from "#components";
+
 withDefaults(defineProps<{
   label: string;
   value: string | number;
@@ -11,7 +13,7 @@ withDefaults(defineProps<{
 </script>
 
 <template>
-  <component :is="to ? resolveComponent('NuxtLink') : 'div'" :to="to" class="snclibis-summary-item" :class="to ? 'snclibis-summary-link' : ''" :aria-busy="loading || undefined">
+  <component :is="to ? NuxtLink : 'div'" :to="to" class="snclibis-summary-item" :class="to ? 'snclibis-summary-link focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40' : ''" :aria-busy="loading || undefined">
     <p class="snclibis-summary-label">{{ label }}</p>
     <USkeleton v-if="loading" class="mt-1 h-5 w-12" />
     <p v-else class="snclibis-summary-value" :class="tone === 'error' ? 'text-error' : tone === 'warning' ? 'text-warning' : tone === 'success' ? 'text-success' : 'text-highlighted'">

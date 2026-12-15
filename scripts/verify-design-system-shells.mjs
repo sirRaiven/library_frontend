@@ -1,3 +1,4 @@
+import { readDesignCss } from "./read-design-css.mjs";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
@@ -26,7 +27,7 @@ const student = read("app/layouts/student.vue");
 const faculty = read("app/layouts/faculty.vue");
 const defaultLayout = read("app/layouts/default.vue");
 const bottomNav = read("app/components/shared/PortalMobileBottomNav.vue");
-const css = read("app/assets/css/main.css");
+const css = readDesignCss();
 const constants = read("app/constants/design-system.ts");
 const docs = read("docs/SNCBT_DESIGN_SYSTEM_V2.md");
 const login = read("app/pages/index.vue");

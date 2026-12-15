@@ -1,0 +1,26 @@
+/* Readability pass: screen-only, leaving printed cards and barcodes untouched. */
+@media screen {
+  .libis-clean-dashboard-header { padding: .25rem 0 1rem; border-bottom: 1px solid var(--ui-border); min-width: 0; }
+  .libis-clean-dashboard-header .snclibis-dashboard-intro__copy h1 { color: var(--ui-text-highlighted); }
+  .libis-clean-dashboard-header .snclibis-dashboard-intro__copy p { color: var(--ui-text-muted); }
+  .libis-clean-dashboard-header .snclibis-dashboard-intro__actions { min-width: 0; flex-wrap: wrap; }
+  .libis-clean-dashboard-header .snclibis-dashboard-intro__actions > :where(button,a) { background: var(--ui-bg); color: var(--ui-text-highlighted); }
+  .libis-clean-dashboard-header .snclibis-dashboard-intro__actions > :where(button,a):hover:not(:disabled) { background: var(--ui-bg-elevated); }
+  .libis-member-welcome { display: flex; flex-direction: column; justify-content: center; background: var(--ui-bg); border: 1px solid var(--ui-border); border-radius: .625rem; box-shadow: none; }
+  .libis-member-welcome > h1 { color: var(--ui-text-highlighted); }
+  .libis-member-welcome > p { color: var(--ui-text-muted); }
+  .sncbt-related-tasks { width: 100%; min-width: 0; }
+  .sncbt-related-tasks__links { justify-content: flex-start; }
+  .sncbt-portal-view :where(.sncbt-card,.sncbt-themed-card,.sncbt-metric-card) { box-shadow: none; border-radius: .625rem; }
+  .sncbt-portal-view :where(table) th { font-size: .8125rem; text-transform: none; letter-spacing: normal; }
+  .sncbt-portal-view :where(table) td { vertical-align: middle; }
+  .sncbt-portal-view :where(.sncbt-card-interactive):hover { box-shadow: none; }
+  .sncbt-portal-view :where(.u-button,button):not(:disabled):hover { box-shadow: none; }
+  .sncbt-portal-view :where(.sncbt-card,.sncbt-themed-card) { min-width: 0; }
+  .sncbt-navigation :where([data-slot="linkLeadingIcon"]) { flex: 0 0 1.25rem; width: 1.25rem; height: 1.25rem; }
+  .sncbt-librarian-compact-nav :where(a,button) { justify-content: center; padding-inline: 0; gap: 0; }
+  .sncbt-record-card__main { min-width: 0; }
+  .sncbt-record-card__meta { overflow-wrap: anywhere; }
+  .libis-account-shell { background: var(--ui-bg); box-shadow: none; }
+  .sncbt-navigation :where([data-slot="linkLeadingIcon"]) { align-self: center; }
+}
