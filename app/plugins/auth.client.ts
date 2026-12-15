@@ -33,6 +33,7 @@ export default defineNuxtPlugin((nuxtApp) => {
   }
 
   nuxtApp.hook("app:mounted", async () => {
+    if (router.currentRoute.value.path === "/books") return;
     await auth.initialize();
 
     const currentRoute = router.currentRoute.value;

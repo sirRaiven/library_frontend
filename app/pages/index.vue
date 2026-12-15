@@ -207,6 +207,9 @@ onMounted(() => {
             </UForm>
             <div role="status" class="sr-only">{{ loginStatus }}</div>
           </section>
+          <div class="mt-4 flex justify-center">
+            <UButton to="/books" label="Browse library books" icon="i-lucide-book-open" color="neutral" variant="outline" />
+          </div>
           <p class="libis-login__help">Need account help? Contact Library staff.</p>
         </div>
       </main>

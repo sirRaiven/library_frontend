@@ -1,4 +1,6 @@
 export default defineNuxtRouteMiddleware(async (to) => {
+  if (to.path === "/books") return;
+
   const isPublicRoute =
     to.meta.public === true ||
     to.path === "/" ||
