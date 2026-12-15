@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { trackViewportRead } from "~/utils/viewport-loading";
 import LibraryBookCover from "~/components/shared/LibraryBookCover.vue";
 import LibraryFooter from "~/components/shared/LibraryFooter.vue";
 import { createVisiblePoller } from "~/utils/visible-polling";
@@ -16,6 +17,7 @@ interface Result {
   data: Book[];
   meta: { pagination: { page: number; pageCount: number; total: number }; categories: { code: string; name: string }[] };
 }
+const nuxtApp = useNuxtApp();
 const route = useRoute();
 const config = useRuntimeConfig();
 const kiosk = computed(() => route.query.kiosk === "1");
@@ -53,6 +55,7 @@ async function load(targetPage = 1, background = false) {
   loading.value = !background;
   refreshing.value = background;
   if (!background) { error.value = ""; books.value = []; }
+  const release = background ? () => {} : trackViewportRead(nuxtApp, "/api/public-catalog/books");
   try {
     const response = await $fetch<Result>(`${apiBase}/api/public-catalog/books`, {
       query: { ...applied.value, page: targetPage }, credentials: "omit", cache: "no-store",
@@ -71,6 +74,7 @@ async function load(targetPage = 1, background = false) {
       ? "The catalog is busy. Please try again shortly."
       : "Unable to load the book catalog. Please try again.";
   } finally {
+    release();
     if (!disposed && id === generation) { loading.value = false; refreshing.value = false; }
   }
 }

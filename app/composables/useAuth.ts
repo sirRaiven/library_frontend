@@ -1,3 +1,4 @@
+import { trackViewportRead } from "~/utils/viewport-loading";
 import { appLogger } from "~/utils/app-logger";
 import { errorCode, errorStatus, userFacingErrorMessage } from "~/utils/user-facing-error";
 
@@ -204,7 +205,8 @@ function normalizeRole(role?: StrapiRole | null): ApplicationRole {
 }
 
 export function useAuth() {
-  const requests = requestState(useNuxtApp());
+  const nuxtApp = useNuxtApp();
+  const requests = requestState(nuxtApp);
   const config = useRuntimeConfig();
 
   const strapiUrl = String(config.public.strapiUrl).replace(/\/$/, "");
@@ -500,7 +502,7 @@ export function useAuth() {
     return isAuthenticated.value;
   }
 
-  async function authFetch<T>(
+  async function executeAuthFetch<T>(
     path: string,
     options: AuthFetchOptions = {},
   ): Promise<T> {
@@ -630,6 +632,15 @@ export function useAuth() {
     requests.reads.set(dedupeKey, pending);
 
     return await pending;
+  }
+
+  async function authFetch<T>(path: string, options: AuthFetchOptions = {}): Promise<T> {
+    const release = trackViewportRead(nuxtApp, path, options.method ?? "GET");
+    try {
+      return await executeAuthFetch<T>(path, options);
+    } finally {
+      release();
+    }
   }
 
   async function logout(allDevices = false): Promise<void> {
