@@ -172,15 +172,14 @@ function downloadCsv() {
   const selectedAccount = userItems.value.find(item => item.value === selectedUserId.value)?.label || "All accounts";
   const lines = [
     [report.value.title],
-    ["Generated", formatDate(report.value.generatedAt)],
     ["Reporting period", `${dateFrom.value} to ${dateTo.value}`],
     ["Account type", profileType.value],
     ["Account", selectedAccount],
     ["Matching records", report.value.total],
     [],
-    report.value.columns.map(column => column.label),
-    ...report.value.rows.map(row =>
-      report.value!.columns.map(column => row[column.key] ?? null),
+    ["#", ...report.value.columns.map(column => column.label)],
+    ...report.value.rows.map((row, index) =>
+      [index + 1, ...report.value!.columns.map(column => row[column.key] ?? null)],
     ),
   ];
   const csv = `\uFEFF${lines.map(line => line.map(csvValue).join(",")).join("\r\n")}`;

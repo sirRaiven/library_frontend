@@ -1,7 +1,9 @@
+import { reportPresentation } from "./presentation";
 import { loadExcelJs } from "~/utils/load-exceljs";
 import type { LibraryReportBranding, LibraryReportDocument } from "~/types/libraryReports";
 
-import { downloadBlob, dateValue, formatValue, totalRows, loadImage, reportFilename, addressLines } from "./shared";
+import { downloadBlob, dateValue, formatValue, totalRows, reportFilename, loadImage } from "./shared";
+import { standardReportBranding, loadReportWatermark, excelReportFooter, REPORT_GREEN, reportItemCount, worksheetLetterhead } from "./branding";
 
 function worksheetName(
   value: string,
@@ -39,9 +41,13 @@ function worksheetName(
 }
 
 export async function exportXlsx(
-  report: LibraryReportDocument,
-  branding: LibraryReportBranding,
+  inputReport: LibraryReportDocument,
+  inputBranding: LibraryReportBranding,
+  filename = reportFilename(inputReport, "xlsx"),
+  includeSummary = true,
 ) {
+  const report = reportPresentation(inputReport);
+  const branding = standardReportBranding(inputBranding);
   const ExcelJS = await loadExcelJs();
   const workbook: InstanceType<typeof ExcelJS.Workbook> & { company?: string } =
     new ExcelJS.Workbook();
@@ -54,42 +60,11 @@ export async function exportXlsx(
   workbook.created =
     new Date();
 
-  const [
-    institutionLogo,
-    libraryLogo,
-  ] = await Promise.all([
-    loadImage(
-      branding.institutionLogoUrl,
-    ),
-    loadImage(
-      branding.libraryLogoUrl,
-    ),
+  const [watermark, schoolLogo, libraryLogo] = await Promise.all([
+    loadReportWatermark(true), loadImage(branding.institutionLogoUrl), loadImage(branding.libraryLogoUrl),
   ]);
-
-  const imageIds: {
-    institution?: number;
-    library?: number;
-  } = {};
-
-  if (institutionLogo) {
-    imageIds.institution =
-      workbook.addImage({
-        base64:
-          institutionLogo.base64,
-        extension:
-          institutionLogo.extension,
-      });
-  }
-
-  if (libraryLogo) {
-    imageIds.library =
-      workbook.addImage({
-        base64:
-          libraryLogo.base64,
-        extension:
-          libraryLogo.extension,
-      });
-  }
+  const logoIds = [schoolLogo, libraryLogo].filter(logo => logo !== null).map(logo => workbook.addImage({ base64: logo!.base64, extension: logo!.extension }));
+  const watermarkId = workbook.addImage({ base64: watermark.base64, extension: "png" });
 
   const existingNames =
     new Set<string>();
@@ -98,148 +73,30 @@ export async function exportXlsx(
     sheet: any,
     lastColumn: number,
     title: string,
+    numbered = false,
   ) {
     const lastLetter =
       sheet.getColumn(
         lastColumn,
       ).letter;
 
-    sheet.mergeCells(
-      `B1:${lastLetter}1`,
-    );
-    sheet.mergeCells(
-      `B2:${lastLetter}2`,
-    );
-    sheet.mergeCells(
-      `B3:${lastLetter}3`,
-    );
-    sheet.mergeCells(
-      `A5:${lastLetter}5`,
-    );
-    sheet.mergeCells(
-      `A6:${lastLetter}6`,
-    );
-
-    sheet.getCell("B1").value =
-      branding.schoolName;
-    sheet.getCell("B2").value =
-      addressLines(
-        branding.address,
-      ).join(", ");
-    sheet.getCell("B3").value =
-      branding.officeName;
-    sheet.getCell("A5").value =
-      title.toUpperCase();
-    sheet.getCell("A6").value =
-      `Period: ${report.periodLabel}    Generated: ${formatValue(
-        report.generatedAt,
-        "datetime",
-      )}`;
-
-    for (const address of [
-      "B1",
-      "B2",
-      "B3",
-      "A5",
-      "A6",
-    ]) {
-      sheet.getCell(address)
-        .alignment = {
-          horizontal:
-            address.startsWith("B") ||
-            address === "A5"
-              ? "center"
-              : "left",
-          vertical: "middle",
-        };
+    worksheetLetterhead(sheet, lastColumn, branding, logoIds, numbered);
+    for (const row of [5, 6]) sheet.mergeCells(`A${row}:${lastLetter}${row}`);
+    sheet.getCell("A5").value = title;
+    sheet.getCell("A6").value = report.periodLabel;
+    for (const address of ["A5", "A6"]) {
+      sheet.getCell(address).alignment = { horizontal: "center", vertical: "middle", wrapText: true };
     }
-
-    sheet.getCell("B1").font = {
-      bold: true,
-      size: 15,
-      color: {
-        argb: "FF0B2642",
-      },
-    };
-    sheet.getCell("B2").font = {
-      size: 9,
-      color: {
-        argb: "FF000000",
-      },
-    };
-    sheet.getCell("B3").font = {
-      bold: true,
-      size: 11,
-      color: {
-        argb: "FF000000",
-      },
-    };
-    sheet.getCell("A5").font = {
-      bold: true,
-      size: 14,
-      color: {
-        argb: "FF0F172A",
-      },
-    };
-    sheet.getCell("A6").font = {
-      size: 9,
-      color: {
-        argb: "FF64748B",
-      },
-    };
-
-    sheet.getRow(1).height = 22;
-    sheet.getRow(2).height = 18;
-    sheet.getRow(3).height = 16;
-    sheet.getRow(5).height = 24;
-
-    if (
-      imageIds.institution !==
-      undefined
-    ) {
-      sheet.addImage(
-        imageIds.institution,
-        {
-          tl: {
-            col: 0.1,
-            row: 0.1,
-          },
-          ext: {
-            width: 58,
-            height: 58,
-          },
-        },
-      );
-    }
-
-    if (
-      imageIds.library !==
-      undefined
-    ) {
-      sheet.addImage(
-        imageIds.library,
-        {
-          tl: {
-            col:
-              Math.max(
-                lastColumn - 1,
-                1,
-              ) +
-              0.15,
-            row: 0.1,
-          },
-          ext: {
-            width: 58,
-            height: 58,
-          },
-        },
-      );
-    }
+    sheet.getCell("A5").font = { bold: true, size: 14, color: { argb: "FF0F172A" } };
+    sheet.getCell("A6").font = { size: 9, color: { argb: "FF64748B" } };
+    sheet.getRow(5).height = 26;
+    sheet.getRow(6).height = 18;
+    sheet.addBackgroundImage(watermarkId);
 
     sheet.views = [
       {
         state: "frozen",
-        ySplit: 7,
+        ySplit: 8,
       },
     ];
     sheet.pageSetup = {
@@ -251,25 +108,24 @@ export async function exportXlsx(
       fitToWidth: 1,
       fitToHeight: 0,
       paperSize: 9,
+      printTitlesRow: "1:8",
       margins: {
         left: 0.25,
         right: 0.25,
         top: 0.5,
-        bottom: 0.5,
+        bottom: 0.65,
         header: 0.2,
         footer: 0.2,
       },
     };
-    sheet.headerFooter = {
-      oddFooter:
-        `Prepared by: ${branding.preparedBy || "SNCBT Library"}    &P of &N`,
-    };
+    sheet.headerFooter = { oddFooter: excelReportFooter(branding.preparedBy) };
   }
 
+  if (includeSummary || report.tables.length === 0) {
   const summary =
     workbook.addWorksheet(
       worksheetName(
-        "Executive Summary",
+        "Summary",
         existingNames,
       ),
     );
@@ -285,41 +141,23 @@ export async function exportXlsx(
   summary.getCell(
     `A${rowNumber}`,
   ).value =
-    "Report Information";
+    "Summary";
   summary.getCell(
     `A${rowNumber}`,
   ).font = {
     bold: true,
     size: 12,
     color: {
-      argb: "FF0B2642",
+      argb: `FF${REPORT_GREEN}`,
     },
   };
 
   rowNumber += 1;
 
   const informationRows: Array<[string, string | number]> = [
-    [
-      "Reporting Period",
-      report.periodLabel,
-    ],
-    [
-      "Generated",
-      formatValue(
-        report.generatedAt,
-        "datetime",
-      ),
-    ],
-    [
-      "Description",
-      report.description,
-    ],
-    [
-      "Report Tables",
-      report.tables.length,
-    ],
+    ...(report.description && report.description.trim() !== report.title.trim() ? [["Description", report.description] as [string, string]] : []),
+    ...report.metrics.map(metric => [metric.label, metric.format === "currency" || metric.format === "percent" ? formatValue(metric.value, metric.format) : metric.value] as [string, string | number]),
   ];
-
   for (
     const [
       label,
@@ -397,6 +235,8 @@ export async function exportXlsx(
     { width: 15 },
   ];
 
+  }
+
   for (const table of report.tables) {
     const sheet =
       workbook.addWorksheet(
@@ -410,24 +250,26 @@ export async function exportXlsx(
       sheet,
       Math.max(
         table.columns.length,
-        3,
+        5,
       ),
       table.title,
+      true,
     );
 
-    if (table.description) {
+    const description = table.description || (!includeSummary && table === report.tables[0] ? report.description : "");
+    if (description) {
       const lastLetter =
         sheet.getColumn(
           Math.max(
             table.columns.length,
-            3,
+            5,
           ),
         ).letter;
       sheet.mergeCells(
         `A7:${lastLetter}7`,
       );
       sheet.getCell("A7").value =
-        table.description;
+        description;
       sheet.getCell(
         "A7",
       ).alignment = {
@@ -453,7 +295,7 @@ export async function exportXlsx(
       type: "pattern",
       pattern: "solid",
       fgColor: {
-        argb: "FF0B2642",
+        argb: `FF${REPORT_GREEN}`,
       },
     };
     headerRow.alignment = {
@@ -463,6 +305,7 @@ export async function exportXlsx(
     };
     headerRow.height = 30;
 
+    if (!table.rows.length && !table.totalRow) sheet.getCell("A9").value = "No records found";
     totalRows(table).forEach(
       (reportRow, index) => {
         const row =
@@ -492,6 +335,7 @@ export async function exportXlsx(
                 columnIndex + 1,
               );
 
+            if (columnIndex === 0) cell.alignment = { horizontal: "center", vertical: "middle" };
             if (
               item.format ===
               "currency"
@@ -552,17 +396,28 @@ export async function exportXlsx(
         sheet.getColumn(
           index + 1,
         ).width =
-          item.width ??
+          index === 0 ? 7 : Math.max(index === 1 ? 19 : 0, item.width ??
           Math.min(
             Math.max(
               item.label.length +
-                3,
+                4,
               14,
             ),
             36,
-          );
+          ));
       },
     );
+
+    for (let col = table.columns.length + 1; col <= 5; col++) sheet.getColumn(col).width = 16;
+
+    // Summary totals and row count are excluded from the editable data filter.
+    const countRow = sheet.getRow(9 + Math.max(totalRows(table).length, 1));
+    if (table.columns.length > 1) sheet.mergeCells(countRow.number, 1, countRow.number, table.columns.length);
+    countRow.getCell(1).value = reportItemCount(table.rows.length);
+    countRow.font = { bold: true, color: { argb: "FF0F172A" } };
+    countRow.getCell(1).alignment = { horizontal: "right", vertical: "middle" };
+    countRow.getCell(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE7F2EC" } };
+    countRow.height = 20;
 
     sheet.autoFilter = {
       from: {
@@ -570,7 +425,7 @@ export async function exportXlsx(
         column: 1,
       },
       to: {
-        row: 8,
+        row: 8 + table.rows.length,
         column:
           table.columns.length,
       },
@@ -585,10 +440,7 @@ export async function exportXlsx(
       type:
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     }),
-    reportFilename(
-      report,
-      "xlsx",
-    ),
+    filename,
   );
 }
 

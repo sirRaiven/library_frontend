@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { standardReportBranding } from "~/utils/report-export/branding";
 import AppDataSkeleton from "~/components/shared/AppDataSkeleton.vue";
 import type {
   LibraryReportBranding,
@@ -81,16 +82,10 @@ const activeReport = ref<LibraryReportDocument | null>(null);
 const loading = ref(false);
 const exporting = ref<ExportFormat | "print" | null>(null);
 
-const branding = reactive<LibraryReportBranding>({
-  schoolName: "St. Nicolas College of Business and Technology",
-  officeName: "LIBRARY DEPARTMENT",
-  address: "2nd Flr. Mel-Vi Bldg., JASA Road\nCity of San Fernando, Pampanga",
-  institutionLogoUrl: "/sncbt-logo.png",
-  libraryLogoUrl: "/sncbt-library-logo.png",
+const branding = reactive<LibraryReportBranding>(standardReportBranding({
   preparedBy: auth.user.value?.username || "SNCBT Administrator",
-  signatoryName: "",
   signatoryTitle: "Authorized Administrator",
-});
+}));
 
 const semesterItems = computed(() =>
   libraryOptions.semesters.value.map(item => item.value),

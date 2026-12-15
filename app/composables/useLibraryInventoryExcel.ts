@@ -1,5 +1,8 @@
 import type { Cell, Row } from "exceljs";
 import { loadExcelJs } from "~/utils/load-exceljs";
+import { loadReportWatermark, excelReportFooter, excelReportPrintHeader, standardReportBranding, worksheetLetterhead, reportItemCount } from "~/utils/report-export/branding";
+
+import { loadImage } from "~/utils/report-export/shared";
 
 export const INVENTORY_HEADERS = [
   "Inventory Date",
@@ -611,6 +614,38 @@ export function useLibraryInventoryExcel(libraryOptions = useLibraryOptions()) {
       worksheet.getCell(`B${row}`).numFmt = "@";
       worksheet.getCell(`O${row}`).numFmt = "₱#,##0.00";
     }
+
+    // This workbook can be imported again: row 1 must remain the data header.
+    const watermark = await loadReportWatermark(true);
+    const watermarkId = workbook.addImage({ base64: watermark.base64, extension: "png" });
+    worksheet.addBackgroundImage(watermarkId);
+    worksheet.pageSetup = {
+      orientation: "landscape", paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0,
+      printTitlesRow: "1:1", margins: { left: .25, right: .25, top: .95, bottom: .65, header: .2, footer: .2 },
+    };
+    worksheet.headerFooter = { oddHeader: excelReportPrintHeader(), oddFooter: excelReportFooter() };
+
+    // Keep the first worksheet importable. A separate compact report sheet
+    // carries the formal logo letterhead and count without introducing fake data rows.
+    const branding = standardReportBranding();
+    const logos = await Promise.all([loadImage(branding.institutionLogoUrl), loadImage(branding.libraryLogoUrl)]);
+    const logoIds = logos.flatMap(logo => logo ? [workbook.addImage({ base64: logo.base64, extension: logo.extension })] : []);
+    const summary = workbook.addWorksheet("Inventory Summary");
+    summary.columns = [{ width: 25 }, { width: 24 }, { width: 24 }, { width: 24 }];
+    worksheetLetterhead(summary, 4, branding, logoIds);
+    summary.mergeCells("A5:D5");
+    summary.getCell("A5").value = "Library Inventory";
+    summary.getCell("A5").font = { name: "Arial", size: 14, bold: true };
+    summary.getRow(5).height = 24;
+    summary.mergeCells("A7:D7");
+    summary.getCell("A7").value = reportItemCount(rows.length);
+    summary.getCell("A7").font = { name: "Arial", size: 12, bold: true };
+    summary.getCell("A7").fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE7F2EC" } };
+    summary.getCell("A7").alignment = { horizontal: "right", vertical: "middle" };
+    summary.getRow(7).height = 22;
+    summary.addBackgroundImage(watermarkId);
+    summary.pageSetup = { orientation: "portrait", paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 1 };
+    summary.headerFooter = { oddFooter: excelReportFooter() };
 
     const buffer = await workbook.xlsx.writeBuffer();
     const date = new Date().toISOString().slice(0, 10);

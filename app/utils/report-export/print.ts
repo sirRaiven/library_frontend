@@ -1,11 +1,15 @@
+import { reportPresentation } from "./presentation";
 import type { LibraryReportBranding, LibraryReportDocument } from "~/types/libraryReports";
 
 import { formatValue, totalRows, escapeHtml, absoluteAssetUrl, htmlAddress } from "./shared";
+import { standardReportBranding, REPORT_FOOTER, SCHOOL_WATERMARK_URL, reportItemCount } from "./branding";
 
-function printReportHtml(
-  report: LibraryReportDocument,
-  branding: LibraryReportBranding,
+export function printReportHtml(
+  inputReport: LibraryReportDocument,
+  inputBranding: LibraryReportBranding,
 ): string {
+  const report = reportPresentation(inputReport);
+  const branding = standardReportBranding(inputBranding);
   const widestTable =
     Math.max(
       ...report.tables.map(
@@ -57,9 +61,7 @@ function printReportHtml(
           <section class="table-section">
             <div class="table-heading">
               <div>
-                <h2>${escapeHtml(
-                  table.title,
-                )}</h2>
+                ${table.title !== report.title ? `<h2>${escapeHtml(table.title)}</h2>` : ""}
                 ${
                   table.description
                     ? `<p>${escapeHtml(
@@ -68,11 +70,7 @@ function printReportHtml(
                     : ""
                 }
               </div>
-              <span>${table.rows.length} record${
-                table.rows.length === 1
-                  ? ""
-                  : "s"
-              }</span>
+
             </div>
 
             <table>
@@ -121,7 +119,7 @@ function printReportHtml(
                                       column.key
                                     ],
                                     column.format,
-                                  ) || "—",
+                                  ) || (column.label === "#" ? "" : "—"),
                                 )}
                               </td>
                             `,
@@ -131,6 +129,8 @@ function printReportHtml(
                     `,
                   )
                   .join("")}
+                ${!rows.length ? `<tr><td colspan="${table.columns.length}">No records found</td></tr>` : ""}
+                <tr class="item-count-row"><td colspan="${table.columns.length}">${escapeHtml(reportItemCount(table.rows.length))}</td></tr>
               </tbody>
             </table>
           </section>
@@ -190,7 +190,9 @@ function printReportHtml(
   <style>
     @page {
       size: A4 ${orientation};
-      margin: 10mm;
+      margin: 12mm 12mm 23mm;
+      @bottom-left { content: "${REPORT_FOOTER}"; font: 8pt Arial; color: #475569; }
+      @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt Arial; color: #475569; }
     }
 
     * {
@@ -217,55 +219,22 @@ function printReportHtml(
     }
 
     .institution-header {
-      display: grid;
-      grid-template-columns: 19mm minmax(88mm, 118mm) 19mm;
+      display: flex;
       align-items: center;
-      justify-content: center;
-      gap: 2mm;
-      max-width: 158mm;
-      margin: 0 auto;
+      gap: 4mm;
       padding-bottom: 3mm;
-      border-bottom: 1.4pt solid #000000;
+      border-bottom: .7pt solid #c7d9d1;
     }
-
-    .institution-header img,
-    .logo-placeholder {
-      display: block;
-      width: 17mm;
-      height: 17mm;
-      margin: 0 auto;
-      object-fit: contain;
-    }
-
-    .institution-copy {
-      text-align: center;
-      color: #000000;
-    }
-
-    .institution-copy strong {
-      display: block;
-      color: #000000;
-      font-family: "Times New Roman", Times, serif;
-      font-size: 12pt;
-      letter-spacing: 0;
-    }
-
-    .institution-copy .address {
-      display: block;
-      margin-top: 0.4mm;
-      color: #000000;
-      font-size: 8.5pt;
-      line-height: 1.15;
-    }
-
-    .institution-copy .office-name {
-      display: block;
-      margin-top: 1.6mm;
-      color: #000000;
-      font-family: "Times New Roman", Times, serif;
-      font-size: 10pt;
-      font-weight: 700;
-    }
+    .institution-copy { flex: 1; min-width: 0; text-align: left; }
+    .institution-logos { display: flex; gap: 2mm; flex: none; }
+    .institution-header img, .logo-placeholder { display: block; width: 18mm; height: 18mm; object-fit: contain; }
+    .institution-copy strong { display: block; color: #065f46; font: bold 12pt Arial, sans-serif; }
+    .institution-copy .address { display: block; color: #475569; margin-top: 1mm; font: 9pt/1.2 Arial, sans-serif; }
+    .institution-copy .office-name { display: block; color: #475569; font-size: 8pt; margin-top: 1mm; }
+    .report-watermark { position: absolute; top: 110mm; left: 50%; transform: translate(-50%, -50%); width: 112mm; height: 112mm; object-fit: contain; pointer-events: none; z-index: 0; }
+    article { position: relative; z-index: 1; }
+    .report-footer { margin-top: 8mm; border-top: .7pt solid #c7d9d1; padding-top: 2mm; color: #475569; font-size: 8pt; }
+    .screen-document { position: relative; }
 
     .report-heading {
       padding: 6mm 0 3mm;
@@ -288,18 +257,7 @@ function printReportHtml(
       font-size: 8.5pt;
     }
 
-    .report-meta {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: 2mm 8mm;
-      margin-top: 3mm;
-      padding: 2.5mm 3mm;
-      border: 0.5pt solid #cbd5e1;
-      background: #f8fafc;
-      color: #475569;
-      font-size: 7.5pt;
-    }
+    .report-heading .report-period { font-size: 9pt; margin-top: 1mm; }
 
     .metrics {
       display: grid;
@@ -362,12 +320,6 @@ function printReportHtml(
       font-size: 7pt;
     }
 
-    .table-heading span {
-      flex: none;
-      color: #64748b;
-      font-size: 7pt;
-    }
-
     table {
       width: 100%;
       border-collapse: collapse;
@@ -395,11 +347,11 @@ function printReportHtml(
       padding: 1.5mm 1.7mm;
       border: 0.45pt solid #cbd5e1;
       vertical-align: top;
-      overflow-wrap: anywhere;
+      overflow-wrap: break-word;
     }
 
     th {
-      background: #0b2642;
+      background: #065f46;
       color: #ffffff;
       font-size: 6.7pt;
       font-weight: 700;
@@ -407,9 +359,13 @@ function printReportHtml(
       letter-spacing: 0.02em;
     }
 
+    thead th:first-child, tbody td:first-child:not([colspan]) { width: 9mm; text-align: center; white-space: nowrap; }
+
     tbody tr:nth-child(even) {
-      background: #f8fafc;
+      background: transparent;
     }
+
+    .item-count-row td { background: #e7f2ec; font-weight: 700; text-align: right; }
 
     .total-row td {
       background: #e2e8f0;
@@ -522,6 +478,8 @@ function printReportHtml(
     }
 
     @media print {
+      .report-watermark { position: fixed; top: 50%; }
+      .report-footer { display: none; }
       .screen-toolbar {
         display: none !important;
       }
@@ -556,30 +514,17 @@ function printReportHtml(
   </div>
 
   <main class="screen-document">
+    <img class="report-watermark" src="${escapeHtml(absoluteAssetUrl(SCHOOL_WATERMARK_URL))}" alt="" aria-hidden="true" />
     <article>
       <header class="institution-header">
-        <div>
-          ${logoMarkup(
-            institutionLogo,
-            "SNCBT logo",
-          )}
+        <div class="institution-logos">
+          ${logoMarkup(institutionLogo, "SNCBT logo")}
+          ${logoMarkup(libraryLogo, "SNCBT Library logo")}
         </div>
-
         <div class="institution-copy">
-          <strong>${escapeHtml(
-            branding.schoolName,
-          )}</strong>
+          <strong>${escapeHtml(branding.schoolName)}</strong>
           <span class="address">${addressMarkup}</span>
-          <span class="office-name">${escapeHtml(
-            branding.officeName,
-          )}</span>
-        </div>
-
-        <div>
-          ${logoMarkup(
-            libraryLogo,
-            "SNCBT Library logo",
-          )}
+          <span class="office-name">${escapeHtml(branding.officeName)}</span>
         </div>
       </header>
 
@@ -587,28 +532,9 @@ function printReportHtml(
         <h1>${escapeHtml(
           report.title,
         )}</h1>
-        <p>${escapeHtml(
-          report.description,
-        )}</p>
+        ${report.description && report.description.trim() !== report.title.trim() ? `<p>${escapeHtml(report.description)}</p>` : ""}
 
-        <div class="report-meta">
-          <span>
-            <strong>Reporting period:</strong>
-            ${escapeHtml(
-              report.periodLabel,
-            )}
-          </span>
-
-          <span>
-            <strong>Prepared:</strong>
-            ${escapeHtml(
-              formatValue(
-                report.generatedAt,
-                "datetime",
-              ),
-            )}
-          </span>
-        </div>
+        ${report.periodLabel ? `<p class="report-period">${escapeHtml(report.periodLabel)}</p>` : ""}
       </section>
 
       ${tables}
@@ -626,6 +552,7 @@ function printReportHtml(
         ${signatory}
       </section>
     </article>
+    <footer class="report-footer">${escapeHtml(REPORT_FOOTER)}</footer>
   </main>
 
 </body>

@@ -1,12 +1,17 @@
+import { reportPresentation } from "./presentation";
 import type { LibraryReportBranding, LibraryReportDocument } from "~/types/libraryReports";
 
 import { downloadBlob, formatValue, totalRows, loadImage, reportFilename, addressLines } from "./shared";
 import type { LoadedImage } from "./shared";
+import { standardReportBranding, loadReportWatermark, REPORT_GREEN, REPORT_FOOTER, reportItemCount } from "./branding";
 
 export async function exportDocx(
-  report: LibraryReportDocument,
-  branding: LibraryReportBranding,
+  inputReport: LibraryReportDocument,
+  inputBranding: LibraryReportBranding,
+  filename = reportFilename(inputReport, "docx"),
 ) {
+  const report = reportPresentation(inputReport);
+  const branding = standardReportBranding(inputBranding);
   const docx: any =
     await import("docx");
   const {
@@ -28,196 +33,45 @@ export async function exportDocx(
     WidthType,
   } = docx;
 
-  const [
-    institutionLogo,
-    libraryLogo,
-  ] = await Promise.all([
-    loadImage(
-      branding.institutionLogoUrl,
-    ),
-    loadImage(
-      branding.libraryLogoUrl,
-    ),
+  const [institutionLogo, libraryLogo, watermark] = await Promise.all([
+    loadImage(branding.institutionLogoUrl), loadImage(branding.libraryLogoUrl), loadReportWatermark(),
   ]);
-
-  const headerAddress =
-    addressLines(
-      branding.address,
-    ).slice(0, 2);
-
-  const imageRun = (
-    image: LoadedImage | null,
-  ) =>
-    image
-      ? new ImageRun({
-          data: image.bytes,
-          type:
-            image.extension ===
-            "jpeg"
-              ? "jpg"
-              : "png",
-          transformation: {
-            width: 54,
-            height: 54,
-          },
-        })
-      : new TextRun("");
-
-  const headerTable =
-    new Table({
-      width: {
-        size: 92,
-        type:
-          WidthType.PERCENTAGE,
-      },
-      alignment:
-        AlignmentType.CENTER,
-      borders: {
-        top: {
-          style:
-            BorderStyle.NONE,
-          size: 0,
-          color: "FFFFFF",
-        },
-        bottom: {
-          style:
-            BorderStyle.SINGLE,
-          size: 12,
-          color: "000000",
-        },
-        left: {
-          style:
-            BorderStyle.NONE,
-          size: 0,
-          color: "FFFFFF",
-        },
-        right: {
-          style:
-            BorderStyle.NONE,
-          size: 0,
-          color: "FFFFFF",
-        },
-        insideHorizontal: {
-          style:
-            BorderStyle.NONE,
-          size: 0,
-          color: "FFFFFF",
-        },
-        insideVertical: {
-          style:
-            BorderStyle.NONE,
-          size: 0,
-          color: "FFFFFF",
-        },
-      },
-      rows: [
-        new TableRow({
-          children: [
-            new TableCell({
-              width: {
-                size: 12,
-                type:
-                  WidthType.PERCENTAGE,
-              },
-              children: [
-                new Paragraph({
-                  alignment:
-                    AlignmentType.CENTER,
-                  children: [
-                    imageRun(
-                      institutionLogo,
-                    ),
-                  ],
-                }),
-              ],
-            }),
-            new TableCell({
-              width: {
-                size: 76,
-                type:
-                  WidthType.PERCENTAGE,
-              },
-              children: [
-                new Paragraph({
-                  alignment:
-                    AlignmentType.CENTER,
-                  spacing: {
-                    after: 0,
-                  },
-                  children: [
-                    new TextRun({
-                      text:
-                        branding.schoolName,
-                      bold: true,
-                      size: 21,
-                      font:
-                        "Times New Roman",
-                      color: "000000",
-                    }),
-                  ],
-                }),
-                ...headerAddress.map(
-                  (line) =>
-                    new Paragraph({
-                      alignment:
-                        AlignmentType.CENTER,
-                      spacing: {
-                        before: 0,
-                        after: 0,
-                      },
-                      children: [
-                        new TextRun({
-                          text:
-                            line,
-                          size: 16,
-                          color: "000000",
-                        }),
-                      ],
-                    }),
-                ),
-                new Paragraph({
-                  alignment:
-                    AlignmentType.CENTER,
-                  spacing: {
-                    before: 80,
-                    after: 0,
-                  },
-                  children: [
-                    new TextRun({
-                      text:
-                        branding.officeName,
-                      bold: true,
-                      size: 20,
-                      font:
-                        "Times New Roman",
-                      color: "000000",
-                    }),
-                  ],
-                }),
-              ],
-            }),
-            new TableCell({
-              width: {
-                size: 12,
-                type:
-                  WidthType.PERCENTAGE,
-              },
-              children: [
-                new Paragraph({
-                  alignment:
-                    AlignmentType.CENTER,
-                  children: [
-                    imageRun(
-                      libraryLogo,
-                    ),
-                  ],
-                }),
-              ],
-            }),
-          ],
-        }),
-      ],
-    });
+  const images = [institutionLogo, libraryLogo].filter((image): image is LoadedImage => image !== null);
+  const logoRuns = images.map(image => new ImageRun({
+    data: image.bytes, type: image.extension === "jpeg" ? "jpg" : "png",
+    transformation: { width: 60, height: 60 },
+  }));
+  const watermarkRun = new ImageRun({
+    type: "png", data: watermark.bytes, transformation: { width: 400, height: 400 },
+    floating: {
+      horizontalPosition: { relative: docx.HorizontalPositionRelativeFrom.PAGE, align: docx.HorizontalPositionAlign.CENTER },
+      verticalPosition: { relative: docx.VerticalPositionRelativeFrom.PAGE, align: docx.VerticalPositionAlign.CENTER },
+      behindDocument: true,
+      wrap: { type: docx.TextWrappingType.NONE },
+      allowOverlap: true,
+    },
+  });
+  const headerParagraph = (text: string, size: number, color: string, bold = false, extra: any[] = []) => new Paragraph({
+    alignment: AlignmentType.LEFT,
+    spacing: { before: 0, after: 30 },
+    children: [...extra, new TextRun({ text, size, color, bold, font: "Arial" })],
+  });
+  const none = { style: BorderStyle.NONE, size: 0, color: "FFFFFF" };
+  const headerTable = new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    borders: { top: none, left: none, right: none, insideHorizontal: none, insideVertical: none,
+      bottom: { style: BorderStyle.SINGLE, size: 4, color: "C7D9D1" } },
+    rows: [new TableRow({ children: [
+      new TableCell({ width: { size: report.tables.some(table => table.columns.length > 7) ? 16 : 23, type: WidthType.PERCENTAGE }, verticalAlign: docx.VerticalAlign.CENTER, children: [
+        new Paragraph({ alignment: AlignmentType.LEFT, children: logoRuns.flatMap((run, i) => i ? [new TextRun(" "), run] : [run]) }),
+      ] }),
+      new TableCell({ width: { size: report.tables.some(table => table.columns.length > 7) ? 84 : 77, type: WidthType.PERCENTAGE }, verticalAlign: docx.VerticalAlign.CENTER, children: [
+        headerParagraph(branding.schoolName, 22, REPORT_GREEN, true),
+        ...addressLines(branding.address).map(line => headerParagraph(line, 18, "475569")),
+        headerParagraph(branding.officeName, 16, "475569"),
+      ] }),
+    ] })],
+  });
 
   const children: any[] = [
     new Paragraph({
@@ -230,26 +84,19 @@ export async function exportDocx(
       children: [
         new TextRun({
           text:
-            report.title.toUpperCase(),
+            report.title,
           bold: true,
           size: 30,
-          font:
-            "Times New Roman",
+          font: "Arial",
           color: "0F172A",
         }),
       ],
     }),
+    ...(report.description && report.description.trim() !== report.title.trim() ? [new Paragraph({
+      children: [new TextRun({ text: report.description, size: 18, color: "475569" })],
+    })] : []),
     new Paragraph({
-      children: [
-        new TextRun({
-          text:
-            report.description,
-          size: 18,
-          color: "475569",
-        }),
-      ],
-    }),
-    new Paragraph({
+      alignment: AlignmentType.CENTER,
       spacing: {
         before: 80,
         after: 180,
@@ -257,16 +104,7 @@ export async function exportDocx(
       children: [
         new TextRun({
           text:
-            `Period: ${report.periodLabel}`,
-          size: 16,
-          color: "475569",
-        }),
-        new TextRun({
-          text:
-            `    Generated: ${formatValue(
-              report.generatedAt,
-              "datetime",
-            )}`,
+            report.periodLabel,
           size: 16,
           color: "475569",
         }),
@@ -275,7 +113,7 @@ export async function exportDocx(
   ];
 
   for (const table of report.tables) {
-    children.push(
+    if (table.title !== report.title) children.push(
       new Paragraph({
         spacing: {
           before: 200,
@@ -315,15 +153,17 @@ export async function exportDocx(
         tableHeader: true,
         children:
           table.columns.map(
-            (item) =>
+            (item, columnIndex) =>
               new TableCell({
+                ...(columnIndex === 0 ? { width: { size: 5, type: WidthType.PERCENTAGE } } : {}),
                 shading: {
                   type:
                     ShadingType.CLEAR,
-                  fill: "0B2642",
+                  fill: REPORT_GREEN,
                 },
                 children: [
                   new Paragraph({
+                    ...(columnIndex === 0 ? { alignment: AlignmentType.CENTER } : {}),
                     children: [
                       new TextRun({
                         text:
@@ -339,6 +179,7 @@ export async function exportDocx(
               }),
           ),
       }),
+      ...(!table.rows.length && !table.totalRow ? [new TableRow({ children: [new TableCell({ columnSpan: table.columns.length, children: [new Paragraph("No records found")] })] })] : []),
       ...totalRows(table).map(
         (
           row,
@@ -347,8 +188,9 @@ export async function exportDocx(
           new TableRow({
             children:
               table.columns.map(
-                (item) =>
+                (item, columnIndex) =>
                   new TableCell({
+                    ...(columnIndex === 0 ? { width: { size: 5, type: WidthType.PERCENTAGE } } : {}),
                     shading:
                       table.totalRow &&
                       rowIndex ===
@@ -362,6 +204,7 @@ export async function exportDocx(
                         : undefined,
                     children: [
                       new Paragraph({
+                        ...(columnIndex === 0 ? { alignment: AlignmentType.CENTER } : {}),
                         children: [
                           new TextRun({
                             text:
@@ -387,6 +230,8 @@ export async function exportDocx(
           }),
       ),
     ];
+
+    rows.push(new TableRow({ children: [new TableCell({ columnSpan: table.columns.length, shading: { type: ShadingType.CLEAR, fill: "E7F2EC" }, children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text: reportItemCount(table.rows.length), bold: true, size: 16 })] })] })] }));
 
     children.push(
       new Table({
@@ -501,9 +346,11 @@ export async function exportDocx(
                     : PageOrientation.PORTRAIT,
               },
               margin: {
-                top: 800,
+                top: 2000,
+                header: 480,
+                footer: 360,
                 right: 650,
-                bottom: 720,
+                bottom: 1000,
                 left: 650,
               },
             },
@@ -512,6 +359,7 @@ export async function exportDocx(
             default:
               new Header({
                 children: [
+                  new Paragraph({ spacing: { before: 0, after: 0, line: 1, lineRule: docx.LineRuleType.EXACT }, children: [watermarkRun] }),
                   headerTable,
                 ],
               }),
@@ -520,13 +368,14 @@ export async function exportDocx(
             default:
               new Footer({
                 children: [
+                  new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: `Prepared by: ${branding.preparedBy}`, size: 14, color: "64748B" })] }),
                   new Paragraph({
                     alignment:
                       AlignmentType.CENTER,
                     children: [
                       new TextRun({
                         text:
-                          `Prepared by: ${branding.preparedBy || "SNCBT Library"}    |    Page `,
+                          `${REPORT_FOOTER}    |    Page `,
                         size: 14,
                         color: "64748B",
                       }),
@@ -566,10 +415,7 @@ export async function exportDocx(
 
   downloadBlob(
     blob,
-    reportFilename(
-      report,
-      "docx",
-    ),
+    filename,
   );
 }
 
