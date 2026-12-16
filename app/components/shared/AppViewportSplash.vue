@@ -25,11 +25,21 @@ defineProps<{ visible: boolean; booting: boolean }>();
   place-items: center;
   padding: 24px;
   overflow: hidden;
-  background: transparent;
+  /* Near-opaque fallback for browsers without backdrop-filter. */
+  background: rgba(244, 245, 248, .97);
   color: #131a2a;
   font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
-.dark .libis-splash { background: transparent; color: #f4f5f8; }
+.dark .libis-splash { background: rgba(19, 23, 35, .97); color: #f4f5f8; }
+/* Blur only the page underneath, not the logo, text or progress indicator. */
+@supports ((backdrop-filter: blur(10px)) or (-webkit-backdrop-filter: blur(10px))) {
+  .libis-splash {
+    background: rgba(244, 245, 248, .84);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+  }
+  .dark .libis-splash { background: rgba(19, 23, 35, .84); }
+}
 .libis-splash-inner { display: flex; flex-direction: column; align-items: center; text-align: center; width: min(100%, 320px); }
 .libis-splash-logo { width: 96px; height: 96px; object-fit: contain; margin-bottom: 22px; border-radius: 50%; background: transparent; }
 .libis-splash-title { font-size: 1.625rem; line-height: 1.2; font-weight: 700; letter-spacing: .025em; }
