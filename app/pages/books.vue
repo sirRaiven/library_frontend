@@ -38,6 +38,7 @@ let request: AbortController | undefined;
 let timer: ReturnType<typeof setInterval> | undefined;
 let generation = 0;
 let disposed = false;
+let detailTrigger: HTMLButtonElement | null = null;
 const apiBase = String(config.public.strapiUrl).replace(/\/+$/, "");
 const resultLabel = computed(() => `${total.value} ${total.value === 1 ? "book" : "books"} found`);
 function cover(book: Book) { return resolveStudentRecordPhotoUrl(book.coverPath, apiBase); }
@@ -80,7 +81,22 @@ async function load(targetPage = 1, background = false) {
 }
 function search() { applied.value = { ...filters, search: filters.search.trim() }; void load(1); }
 function reset() { Object.assign(filters, defaults()); search(); }
-function showDetails(book: Book) { selected.value = book; detailOpen.value = true; }
+function showDetails(book: Book, event: MouseEvent) {
+  detailTrigger = event.currentTarget as HTMLButtonElement;
+  selected.value = book;
+  detailOpen.value = true;
+}
+function restoreCardFocus(event: Event) {
+  if (disposed || detailOpen.value) return;
+  event.preventDefault();
+  const target = detailTrigger?.isConnected ? detailTrigger : document.getElementById("main-content");
+  target?.focus({ preventScroll: true });
+  detailTrigger = null;
+}
+function availabilityIcon(book: Book) {
+  return error.value ? "i-lucide-circle-alert" : book.availableCopies > 0
+    ? "i-lucide-circle-check" : book.totalCopies > 0 ? "i-lucide-clock-3" : "i-lucide-circle-minus";
+}
 const poll = createVisiblePoller(() => load(page.value, true), () => document.visibilityState === "visible");
 function refreshVisible() { void poll(30000); }
 onMounted(() => {
@@ -138,21 +154,29 @@ onBeforeUnmount(() => {
         <h2 class="text-base font-semibold text-highlighted">{{ loading ? 'Finding books…' : error && !books.length ? 'Book collection' : resultLabel }}</h2>
         <p class="text-sm text-muted">Ask Library staff to borrow a book.</p>
       </div>
-      <div v-if="loading" class="catalog-grid" aria-busy="true"><USkeleton v-for="n in 6" :key="n" class="h-48 rounded-lg" /></div>
+      <div v-if="loading" class="catalog-grid" aria-busy="true"><USkeleton v-for="n in 6" :key="n" class="catalog-skeleton rounded-xl" /></div>
       <div v-else-if="books.length" class="catalog-grid">
         <article v-for="(book, index) in books" :key="`${page}-${index}`" class="catalog-book" :class="`libis-book-cover--${bookCoverTheme(null, book.callNumber, book.category)}`">
-          <div class="catalog-cover"><LibraryBookCover :title="book.title" :author="book.author" :call-number="book.callNumber" :category="book.category" :cover-url="cover(book)" anonymous-cover /></div>
+          <div class="catalog-cover" aria-hidden="true">
+            <LibraryBookCover :title="book.title" :author="book.author" :call-number="book.callNumber" :category="book.category" :cover-url="cover(book)" anonymous-cover />
+          </div>
           <div class="catalog-book-copy">
-            <p v-if="book.category" class="text-xs text-muted">{{ book.category }}</p>
+            <p v-if="book.category" class="catalog-category">{{ book.category }}</p>
             <h3 class="catalog-title">{{ book.title }}</h3>
             <p v-if="book.author" class="text-sm text-muted break-words">{{ book.author }}</p>
             <dl class="catalog-fields">
               <div v-if="book.callNumber"><dt>Call number</dt><dd>{{ book.callNumber }}</dd></div>
-              <div v-if="book.availableCopies && book.shelfLocations.length"><dt>Shelf locations</dt><dd>{{ book.shelfLocations.join(', ') }}</dd></div>
+              <div v-if="book.availableCopies && book.shelfLocations.length && !(book.shelfLocations.length === 1 && book.shelfLocations[0].trim().toLowerCase() === book.category?.trim().toLowerCase())"><dt>Shelf location</dt><dd>{{ book.shelfLocations.join(', ') }}</dd></div>
             </dl>
             <div class="catalog-card-footer">
-              <span class="text-sm font-medium" :class="book.availableCopies ? 'text-success' : 'text-muted'">{{ error ? 'Availability not current' : availability(book) }}</span>
-              <UButton label="Details" color="neutral" variant="ghost" trailing-icon="i-lucide-chevron-right" :aria-label="`Details for ${book.title}`" @click="showDetails(book)" />
+              <span class="catalog-availability" :class="error ? 'text-muted' : book.availableCopies > 0 ? 'text-success' : book.totalCopies > 0 ? 'text-warning' : 'text-muted'">
+                <UIcon :name="availabilityIcon(book)" class="size-4 shrink-0" aria-hidden="true" />
+                {{ error ? 'Availability not current' : availability(book) }}
+              </span>
+              <!-- One native button per card. Its hit area extends to the whole article. -->
+              <button type="button" class="catalog-open" :aria-label="`View details for ${book.title}, ${error ? 'availability not current' : availability(book)}`" aria-haspopup="dialog" @click="showDetails(book, $event)">
+                <span>Details</span><UIcon name="i-lucide-arrow-right" class="catalog-arrow size-4" aria-hidden="true" />
+              </button>
             </div>
           </div>
         </article>
@@ -165,13 +189,23 @@ onBeforeUnmount(() => {
       </nav>
     </main>
     <LibraryFooter />
-    <UModal v-model:open="detailOpen" :title="selected?.title || 'Book details'" :description="selected?.author || undefined" :ui="{ content: 'sm:max-w-lg' }">
+    <UModal v-model:open="detailOpen" :title="selected?.title || 'Book details'" :description="selected?.author || undefined" :ui="{ content: 'sm:max-w-xl' }" :content="{ onCloseAutoFocus: restoreCardFocus }">
       <template #body>
         <div v-if="selected" class="space-y-4">
-          <p class="font-medium" :class="selected.availableCopies ? 'text-success' : 'text-muted'">{{ error ? 'Availability not current' : availability(selected) }}</p>
-          <dl class="catalog-detail-fields">
-            <div v-if="selected.callNumber"><dt>Call number</dt><dd>{{ selected.callNumber }}</dd></div>
-            <div v-if="selected.shelfLocations.length"><dt>Shelf locations</dt><dd>{{ selected.shelfLocations.join(', ') }}</dd></div>
+          <div class="catalog-detail-intro">
+            <div class="catalog-detail-cover">
+              <LibraryBookCover :title="selected.title" :author="selected.author" :call-number="selected.callNumber" :category="selected.category" :cover-url="cover(selected)" anonymous-cover />
+            </div>
+            <div class="catalog-detail-summary">
+              <span class="catalog-availability" :class="error ? 'text-muted' : selected.availableCopies > 0 ? 'text-success' : selected.totalCopies > 0 ? 'text-warning' : 'text-muted'">
+                <UIcon :name="availabilityIcon(selected)" class="size-4 shrink-0" aria-hidden="true" />
+                {{ error ? 'Availability not current' : availability(selected) }}
+              </span>
+              <p v-if="selected.callNumber" class="catalog-detail-call"><span>Call number</span><strong>{{ selected.callNumber }}</strong></p>
+              <p v-if="selected.shelfLocations.length" class="catalog-detail-call"><span>Shelf location</span><strong>{{ selected.shelfLocations.join(', ') }}</strong></p>
+            </div>
+          </div>
+          <dl v-if="selected.category || selected.isbn || selected.edition || selected.publisher || selected.copyrightYear" class="catalog-detail-fields">
             <div v-if="selected.category"><dt>Category</dt><dd>{{ selected.category }}</dd></div>
             <div v-if="selected.isbn"><dt>ISBN</dt><dd>{{ selected.isbn }}</dd></div>
             <div v-if="selected.edition"><dt>Edition</dt><dd>{{ selected.edition }}</dd></div>
@@ -198,20 +232,61 @@ onBeforeUnmount(() => {
 .catalog-options label { flex:1 1 10rem; max-width:20rem; min-width:0; display:grid; gap:.3rem; font-size:.875rem; font-weight:500; }
 .catalog-options select { width:100%; min-height:2.5rem; color:var(--ui-text); background:var(--ui-bg); border:1px solid var(--ui-border-accented); border-radius:.375rem; padding:.5rem; font:inherit; }
 .catalog-options select:focus-visible { outline:2px solid var(--ui-primary); outline-offset:2px; }
-.catalog-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,25rem),1fr)); gap:1rem; }
-.catalog-book { display:flex; align-items:stretch; min-width:0; overflow:hidden; border:1px solid var(--ui-border); border-radius:.65rem; background:var(--ui-bg); }
-.catalog-cover { width:7.5rem; flex:none; align-self:stretch; display:flex; align-items:flex-start; justify-content:center; background:color-mix(in srgb,var(--libis-jacket,#303a96) 10%,var(--ui-bg)); padding:.8rem; }
-.catalog-cover :deep(.libis-book-cover) { width:100%; }
-.catalog-book-copy { display:flex; flex-direction:column; min-width:0; flex:1; padding:1rem; gap:.3rem; }
+/* Cover-first browsing cards; native details button has a stretched hit area. */
+.catalog-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,16rem),1fr)); gap:1rem; align-items:stretch; }
+.catalog-skeleton { min-height:22rem; }
+.catalog-book { position:relative; isolation:isolate; display:flex; flex-direction:column; min-width:0; overflow:hidden; border:1px solid var(--ui-border); border-radius:.85rem; background:var(--ui-bg); }
+.catalog-cover { min-height:11rem; display:flex; align-items:center; justify-content:center; background:color-mix(in srgb,var(--libis-jacket,#303a96) 9%,var(--ui-bg)); padding:1.15rem; border-bottom:1px solid var(--ui-border); }
+.catalog-cover :deep(.libis-book-cover) { width:7rem; flex:none; }
+.catalog-book-copy { display:flex; flex-direction:column; min-width:0; flex:1; padding:.95rem; gap:.3rem; }
+.catalog-category { font-size:.73rem; font-weight:500; color:var(--ui-text-muted); overflow-wrap:anywhere; }
 .catalog-title { font-size:1rem; line-height:1.35; font-weight:650; color:var(--ui-text-highlighted); overflow-wrap:anywhere; }
-.catalog-fields, .catalog-detail-fields { display:grid; gap:.6rem; font-size:.875rem; margin-block:.45rem; }
-.catalog-fields dt, .catalog-detail-fields dt { font-size:.75rem; color:var(--ui-text-muted); }
+.catalog-fields, .catalog-detail-fields { display:grid; gap:.55rem; font-size:.875rem; margin-block:.55rem; }
+.catalog-fields dt, .catalog-detail-fields dt, .catalog-detail-call span { font-size:.75rem; color:var(--ui-text-muted); }
 .catalog-fields dd, .catalog-detail-fields dd { overflow-wrap:anywhere; margin:0; }
-.catalog-detail-fields { grid-template-columns:repeat(2,minmax(0,1fr)); }
-.catalog-card-footer { margin-top:auto; padding-top:.5rem; display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:.25rem; border-top:1px solid var(--ui-border); }
+.catalog-card-footer { margin-top:auto; padding-top:.65rem; display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:.45rem; border-top:1px solid var(--ui-border); }
+.catalog-availability { display:inline-flex; align-items:center; gap:.35rem; font-size:.8rem; font-weight:600; line-height:1.4; min-width:0; overflow-wrap:anywhere; }
+.catalog-open { display:inline-flex; align-items:center; gap:.35rem; min-height:2rem; padding:.2rem 0; font-size:.8rem; font-weight:600; color:var(--ui-primary); background:transparent; border:0; cursor:pointer; }
+.catalog-open::after { content:""; position:absolute; inset:0; z-index:2; }
+.catalog-book:focus-within { outline:2px solid var(--ui-primary); outline-offset:3px; border-color:var(--ui-primary); }
+.catalog-open:focus-visible { outline:2px solid var(--ui-primary); outline-offset:2px; border-radius:.2rem; }
+.catalog-book:focus-within .catalog-title { color:var(--ui-primary); }
+.catalog-detail-intro { display:flex; align-items:flex-start; gap:1.1rem; padding-bottom:1rem; border-bottom:1px solid var(--ui-border); }
+.catalog-detail-cover { flex:none; width:clamp(5rem,22vw,8rem); }
+.catalog-detail-cover :deep(.libis-book-cover) { width:100%; }
+.catalog-detail-summary { flex:1; min-width:0; display:grid; gap:.75rem; }
+.catalog-detail-call { display:grid; gap:.2rem; font-size:.875rem; overflow-wrap:anywhere; }
+.catalog-detail-call strong { font-weight:600; }
+.catalog-detail-fields { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem; }
 .catalog-pages { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:1rem; }
 .catalog-message, .catalog-empty { border:1px solid var(--ui-border); border-radius:.65rem; padding:1rem; background:var(--ui-bg); display:flex; align-items:center; justify-content:space-between; gap:.75rem; flex-wrap:wrap; }
 .catalog-empty { flex-direction:column; justify-content:center; min-height:14rem; text-align:center; }
-@media(max-width:479px) { .catalog-cover { width:6rem; padding:.6rem; } .catalog-book-copy { padding:.75rem; } .catalog-options label { max-width:none; } }
-@media(prefers-reduced-motion:no-preference) { .catalog-book { transition:border-color 150ms ease; } .catalog-book:focus-within,.catalog-book:hover { border-color:color-mix(in srgb,var(--ui-primary) 45%,var(--ui-border)); } }
+@media(max-width:599px) {
+  .catalog-grid { grid-template-columns:minmax(0,1fr); gap:.75rem; }
+  .catalog-book { flex-direction:row; }
+  .catalog-cover { width:6.75rem; min-height:0; flex:none; align-items:flex-start; padding:.65rem; border-bottom:0; border-inline-end:1px solid var(--ui-border); }
+  .catalog-cover :deep(.libis-book-cover) { width:100%; }
+  .catalog-book-copy { padding:.75rem; }
+  .catalog-options label { max-width:none; }
+  .catalog-skeleton { min-height:12rem; }
+}
+@media(max-width:359px) {
+  .catalog-cover { width:5.5rem; padding:.5rem; }
+  .catalog-detail-fields { grid-template-columns:minmax(0,1fr); }
+}
+@media(hover:hover) and (pointer:fine) {
+  .catalog-book:hover { border-color:color-mix(in srgb,var(--ui-primary) 55%,var(--ui-border)); box-shadow:0 5px 14px rgb(15 23 42 / .10); }
+  .catalog-book:hover .catalog-title { color:var(--ui-primary); }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .catalog-book { transition:transform 180ms ease,border-color 160ms ease,box-shadow 180ms ease; }
+  .catalog-cover :deep(.libis-book-cover), .catalog-arrow { transition:transform 180ms ease; }
+  .catalog-title { transition:color 160ms ease; }
+  .catalog-book:focus-within .catalog-arrow { transform:translateX(3px); }
+  @media(hover:hover) and (pointer:fine) {
+    .catalog-book:hover { transform:translateY(-2px); }
+    .catalog-book:hover .catalog-cover :deep(.libis-book-cover) { transform:translateY(-3px); }
+    .catalog-book:hover .catalog-arrow { transform:translateX(3px); }
+  }
+}
 </style>
