@@ -51,3 +51,6 @@ packagejson-backup.txt
 *.env.backup
 *.env.bak
 .sncbt-update-backups/
+
+# Keep local source-cleanup backups outside the application.
+SNC-LIBIS-cleanup-backup-*/
