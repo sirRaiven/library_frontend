@@ -304,6 +304,8 @@ export function useLibraryMembers() {
       return null;
     }
 
+    const localMedia = resolveStudentRecordPhotoUrl(source, strapiBaseUrl());
+    if (localMedia && /(?:^|\/)uploads\//.test(localMedia)) return localMedia;
     if (
       source.startsWith("http://") ||
       source.startsWith("https://") ||

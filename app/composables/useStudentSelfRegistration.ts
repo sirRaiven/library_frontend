@@ -1,3 +1,4 @@
+import { resolveStudentRecordPhotoUrl } from "~/utils/student-record-photo";
 import { registrationErrorMessage } from "~/utils/user-facing-error";
 import type { LibraryCardStatus } from "~/constants/studentPrograms";
 
@@ -192,6 +193,8 @@ export function useStudentSelfRegistration() {
 
   function absoluteMediaUrl(url?: string | null): string | null {
     if (!url) return null;
+    const localMedia = resolveStudentRecordPhotoUrl(url, apiBase);
+    if (localMedia && /(?:^|\/)uploads\//.test(localMedia)) return localMedia;
     if (/^(?:https?:|data:|blob:)/i.test(url)) return url;
     return `${apiBase}${url.startsWith("/") ? url : `/${url}`}`;
   }

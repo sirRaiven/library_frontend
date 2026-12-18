@@ -127,7 +127,7 @@ const pendingScanCount = computed(
 const canProcess = computed(
   () =>
     verifiedCount.value > 0 &&
-    !isProcessing.value &&
+    !isProcessing.value && !isScanning.value && !isVerifyingBook.value &&
     verifiedItems.value.every(
       (item) => Boolean(item.verifiedBarcode),
     ),
@@ -149,6 +149,7 @@ function focusBookScanner(ticket?: number) {
 }
 
 function resetWorkflow() {
+  if (isProcessing.value || isScanning.value || isVerifyingBook.value) return;
   memberReturns.value = null;
   returnItems.value = [];
   scannerInput.value = "";
@@ -508,6 +509,7 @@ async function handleBookScan() {
 function removeVerification(
   item: ReturnSelection,
 ) {
+  if (isProcessing.value || isScanning.value || isVerifyingBook.value) return;
   item.verified = false;
   item.verifiedBarcode = "";
   item.verifiedAt = undefined;
@@ -515,6 +517,7 @@ function removeVerification(
 }
 
 function clearVerifiedBooks() {
+  if (isProcessing.value || isScanning.value || isVerifyingBook.value) return;
   for (
     const item of
     returnItems.value
@@ -536,6 +539,7 @@ function clearVerifiedBooks() {
 }
 
 function applyBulkValues() {
+  if (isProcessing.value || isScanning.value || isVerifyingBook.value) return;
   if (
     verifiedItems.value.length ===
     0
@@ -578,6 +582,7 @@ function applyBulkValues() {
 
 async function processSelectedReturns() {
   if (
+    isProcessing.value || isScanning.value || isVerifyingBook.value ||
     !memberReturns.value ||
     !canProcess.value
   ) {
@@ -989,7 +994,7 @@ onMounted(() => {
                   variant="ghost"
                   block
                   class="mt-4"
-                  :disabled="isProcessing"
+                  :disabled="isProcessing || isScanning || isVerifyingBook"
                   @click="resetWorkflow"
                 />
               </UCard>
@@ -1029,6 +1034,7 @@ onMounted(() => {
                       color="neutral"
                       variant="outline"
                       size="sm"
+                      :disabled="isProcessing || isScanning || isVerifyingBook"
                       @click="
                         clearVerifiedBooks
                       "
@@ -1238,6 +1244,7 @@ onMounted(() => {
                     >
                       <USelect
                         v-model="bulkCondition"
+                        :disabled="isProcessing || isScanning || isVerifyingBook"
                         :items="conditionOptions"
                         icon="i-lucide-shield-check"
                         class="w-full"
@@ -1251,7 +1258,7 @@ onMounted(() => {
                       variant="outline"
                       class="self-end"
                       :disabled="
-                        verifiedCount === 0
+                        verifiedCount === 0 || isProcessing || isScanning || isVerifyingBook
                       "
                       @click="applyBulkValues"
                     />
@@ -1405,6 +1412,7 @@ onMounted(() => {
                               color="neutral"
                               variant="ghost"
                               size="xs"
+                              :disabled="isProcessing || isScanning || isVerifyingBook"
                               @click="
                                 removeVerification(
                                   item,
@@ -1478,7 +1486,7 @@ onMounted(() => {
                             icon="i-lucide-shield-check"
                             class="w-full"
                             :disabled="
-                              !item.verified
+                              !item.verified || isProcessing || isScanning || isVerifyingBook
                             "
                           />
                         </UFormField>
@@ -1521,7 +1529,7 @@ onMounted(() => {
                             placeholder="Damage details, payment reference, or other notes"
                             class="w-full"
                             :disabled="
-                              !item.verified
+                              !item.verified || isProcessing || isScanning || isVerifyingBook
                             "
                           />
                         </UFormField>

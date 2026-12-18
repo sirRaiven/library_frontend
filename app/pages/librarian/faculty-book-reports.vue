@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { resolveStudentRecordPhotoUrl } from "~/utils/student-record-photo";
 import AppSummaryItem from "~/components/shared/AppSummaryItem.vue";
 import RecordArchiveAction from "~/components/librarian/RecordArchiveAction.vue";
 import {
@@ -85,6 +86,8 @@ const availableReviewItems = computed(() => {
 
 function absoluteUrl(value?: string | null) {
   if (!value) return null;
+    const localMedia = resolveStudentRecordPhotoUrl(value, String(config.public.strapiUrl ?? ""));
+    if (localMedia && /(?:^|\/)uploads\//.test(localMedia)) return localMedia;
   if (/^(https?:|data:|blob:)/i.test(value)) return value;
   const base = String(config.public.strapiUrl).replace(/\/$/, "");
   return `${base}${value.startsWith("/") ? value : `/${value}`}`;

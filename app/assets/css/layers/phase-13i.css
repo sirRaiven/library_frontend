@@ -1,0 +1,30 @@
+/* Phase 13I: screen-only shared refinements; preserve print layouts and brand tokens. */
+@media screen {
+  .sncbt-page-header .snclibis-page-heading__copy h1 { line-height: 1.2; overflow-wrap: anywhere; }
+  .sncbt-page-header .snclibis-page-heading__copy p { overflow-wrap: anywhere; }
+  .sncbt-record-card__title-link { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; max-width: 100%; }
+  button.sncbt-record-card__title-link { cursor: pointer; }
+  .sncbt-record-card__main > *, .sncbt-record-card__footer { min-width: 0; }
+  .sncbt-record-card__actions { flex-wrap: wrap; }
+  .sncbt-metric-card, .snclibis-summary-item { min-width: 0; overflow-wrap: anywhere; }
+  .sncbt-metric-card:not(a), .snclibis-summary-item:not(a) { cursor: default; }
+  .sncbt-dialog-frame__header { flex-wrap: wrap; }
+  .sncbt-dialog-frame__header > .min-w-0 { flex-basis: 12rem; }
+  .sncbt-dialog-frame__footer > *, .sncbt-form-actions__primary > *, .sncbt-form-actions__secondary > * { max-width: 100%; white-space: normal; }
+  :where(.sncbt-portal-view, .sncbt-public-default-layout, [role="dialog"]) :where(a, button, input, select, textarea, summary, [tabindex="0"]):focus-visible {
+    outline: 2px solid var(--ui-primary); outline-offset: 2px;
+  }
+  .sncbt-empty-state { overflow-wrap: anywhere; }
+  .sncbt-empty-state p { text-wrap: pretty; }
+  @media (max-width: 639px) {
+    .sncbt-record-card__actions :where(button, a), .sncbt-dialog-frame__footer :where(button, a), .sncbt-form-actions :where(button, a), .sncbt-filter-bar__mobile-controls button { min-height: 44px; }
+    .sncbt-record-card__actions :where(button, a) { min-width: 44px; }
+    .sncbt-record-card__main { flex-wrap: wrap; }
+    .sncbt-record-card__main > .flex-1 { flex-basis: 10rem; }
+    .sncbt-page-header .snclibis-page-heading__actions > * { max-width: 100%; }
+    .sncbt-page-header .snclibis-page-heading__actions :where(button, a) { white-space: normal; min-height: 44px; }
+  }
+}
+@media screen and (prefers-reduced-motion: reduce) {
+  :where(.sncbt-portal-view, .sncbt-public-default-layout, [role="dialog"]) :where(.animate-pulse, .libis-state-reveal, .sncbt-card-interactive, .sncbt-record-card--interactive, .libis-catalog-card) { animation: none !important; transition: none !important; }
+}

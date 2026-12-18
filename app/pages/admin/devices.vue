@@ -38,7 +38,7 @@ onBeforeUnmount(() => clearTimeout(timer));
 
 <template>
   <div class="sncbt-page-shell sncbt-staff-page space-y-6">
-    <AdminPageHeader :report-choices="exportChoices" eyebrow="System & Security" title="Devices" description="Review devices used to sign in to the Library." icon="i-lucide-monitor-smartphone"><template #actions><div class="flex flex-wrap gap-2"><UButton label="More reports" icon="i-lucide-file-text" color="neutral" variant="outline" to="/admin/reports?view=monitoring" /><UButton label="Refresh" icon="i-lucide-refresh-cw" color="neutral" variant="outline" :loading="loading" @click="load(); loadSummary()" /></div></template></AdminPageHeader>
+    <AdminPageHeader :report-choices="exportChoices" eyebrow="System & Security" title="Devices" description="Review devices used to sign in to the Library." icon="i-lucide-monitor-smartphone"><template #actions><div class="flex flex-wrap gap-2"><UButton label="Refresh" icon="i-lucide-refresh-cw" color="neutral" variant="outline" :loading="loading" @click="load(); loadSummary()" /></div></template></AdminPageHeader>
     <UAlert color="primary" variant="soft" icon="i-lucide-fingerprint" title="No hardware fingerprinting" description="The system does not collect hardware serial numbers, location or personal files." />
     <div class="snclibis-summary-strip">
       <AppSummaryItem label="Known Devices" :value="summary?.knownDevices ?? 0" icon="i-lucide-monitor-smartphone" tone="primary" :loading="!summary" />

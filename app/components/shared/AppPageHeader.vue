@@ -18,7 +18,6 @@ withDefaults(
   <header class="sncbt-page-header snclibis-page-heading">
     <div class="libis-responsive-heading">
       <div class="snclibis-page-heading__copy min-w-0">
-        <p v-if="eyebrow" class="mb-1 text-xs font-medium text-muted">{{ eyebrow }}</p>
         <h1 class="text-2xl font-semibold tracking-tight text-highlighted sm:text-[1.75rem]">{{ title }}</h1>
         <p v-if="description" class="mt-1.5 max-w-3xl text-sm leading-5 text-muted">{{ description }}</p>
       </div>

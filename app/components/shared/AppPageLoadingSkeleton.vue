@@ -13,7 +13,6 @@ const pageKind = computed(() => {
     <span class="sr-only">Loading Library page.</span>
     <div class="sncbt-skeleton-heading">
       <div class="space-y-3">
-        <USkeleton aria-hidden="true" class="h-3 w-28 rounded" />
         <USkeleton aria-hidden="true" class="h-8 w-56 max-w-[75vw] rounded-lg" />
         <USkeleton aria-hidden="true" class="h-3 w-64 max-w-[80vw] rounded" />
       </div>

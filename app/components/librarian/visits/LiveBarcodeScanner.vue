@@ -98,6 +98,27 @@ const minimized = ref(false);
 const panel = ref<HTMLElement | null>(null);
 const status = ref<ScannerStatus>("idle");
 const errorMessage = ref("");
+const cameraAvailable = ref(false);
+const permissionState = ref("unknown");
+let permissionQueryGeneration = 0;
+function checkCameraAvailability() {
+  cameraAvailable.value = window.isSecureContext && !!navigator.mediaDevices?.getUserMedia;
+  if (!cameraAvailable.value) {
+    errorMessage.value = !window.isSecureContext
+      ? "Camera access requires trusted HTTPS on your phone. Close this scanner and enter the barcode manually."
+      : "Camera access is unavailable in this browser. Use a supported browser or enter the barcode manually.";
+    status.value = "error";
+  }
+  return cameraAvailable.value;
+}
+async function inspectPermission() {
+  const generation = ++permissionQueryGeneration;
+  permissionState.value = "unknown";
+  try {
+    const permission = await navigator.permissions?.query({ name: "camera" as PermissionName });
+    if (generation === permissionQueryGeneration && permission && status.value === "starting") permissionState.value = permission.state;
+  } catch { /* Safari and other browsers may not expose camera permission status. */ }
+}
 const streamKey = ref(0);
 const detectionPaused = ref(false);
 const detectedValue = ref("");
@@ -449,7 +470,9 @@ async function refreshCameras() {
     return;
   }
 
-  const devices = await navigator.mediaDevices.enumerateDevices();
+  let devices: MediaDeviceInfo[];
+  try { devices = await navigator.mediaDevices.enumerateDevices(); }
+  catch { cameraItems.value = []; return; }
   const videoDevices = devices.filter(
     (device) => device.kind === "videoinput",
   );
@@ -483,6 +506,8 @@ async function handleCameraOn(
     capabilitiesPayload,
   );
 
+  if (!open.value || !cameraAvailable.value) return;
+  permissionState.value = "granted";
   torchSupported.value = capabilities.torch === true;
 
   if (!torchSupported.value) {
@@ -520,6 +545,7 @@ function handleCameraError(error: EmittedError | Error) {
     return;
   }
 
+  if (error.name === "NotAllowedError" || error.name === "SecurityError") permissionState.value = "denied";
   errorMessage.value = normalizeCameraError(error);
   status.value = "error";
 }
@@ -566,10 +592,13 @@ async function openScanner() {
   status.value = "starting";
   streamKey.value += 1;
 
+  if (checkCameraAvailability()) void inspectPermission();
   await placePanel();
 }
 
 function closeScanner() {
+  permissionQueryGeneration++;
+  cameraAvailable.value = false;
   open.value = false;
   minimized.value = false;
   torchEnabled.value = false;
@@ -600,6 +629,8 @@ function toggleMinimized() {
 
 function restartScanner() {
   errorMessage.value = "";
+  if (!checkCameraAvailability()) return;
+  void inspectPermission();
   torchEnabled.value = false;
   status.value = "starting";
   streamKey.value += 1;
@@ -818,6 +849,7 @@ onBeforeUnmount(() => {
                 class="relative aspect-video overflow-hidden bg-black"
               >
                 <QrcodeStream
+                  v-if="cameraAvailable"
                   :key="streamKey"
                   class="live-barcode-stream absolute inset-0 size-full"
                   :constraints="cameraConstraints"
@@ -841,14 +873,14 @@ onBeforeUnmount(() => {
                       class="mx-auto size-9 animate-spin"
                     />
                     <p class="mt-3 text-sm font-semibold">
-                      Starting camera…
+                      {{ permissionState === "prompt" ? "Allow camera access in your browser…" : "Starting camera…" }}
                     </p>
                   </div>
                 </div>
 
                 <div
                   v-else-if="status === 'error'"
-                  class="absolute inset-0 z-30 flex items-center justify-center bg-black/85 px-6 text-center text-white"
+                  class="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-black/85 px-3 py-2 text-center text-white" role="alert"
                 >
                   <div>
                     <UIcon
@@ -859,6 +891,7 @@ onBeforeUnmount(() => {
                       {{ errorMessage }}
                     </p>
                     <UButton
+                      v-if="cameraAvailable"
                       class="mt-4"
                       label="Try Again"
                       icon="i-lucide-refresh-cw"
@@ -866,6 +899,7 @@ onBeforeUnmount(() => {
                       size="sm"
                       @click="restartScanner"
                     />
+                    <UButton class="mt-4 ml-2" label="Use manual entry" color="neutral" variant="outline" size="sm" @click="closeScanner" />
                   </div>
                 </div>
 

@@ -47,7 +47,7 @@ const toneClasses = computed(() => {
       </div>
       <div class="min-w-0 flex-1">
         <p class="text-sm font-medium leading-5 text-muted">{{ label }}</p>
-        <USkeleton v-if="loading" class="mt-2 h-8 w-20" />
+        <USkeleton v-if="loading" aria-hidden="true" class="mt-2 h-8 w-20" />
         <p v-else class="mt-1 text-2xl font-semibold tabular-nums tracking-tight text-highlighted sm:text-[1.75rem]">{{ value }}</p>
         <p v-if="description" class="mt-1.5 text-xs leading-5 text-muted">{{ description }}</p>
       </div>

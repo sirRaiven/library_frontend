@@ -1,0 +1,1974 @@
+
+<script setup lang="ts">
+import AppRecordCard from "~/components/shared/AppRecordCard.vue";
+import AppResponsiveDataView from "~/components/shared/AppResponsiveDataView.vue";
+import AppStatusBadge from "~/components/shared/AppStatusBadge.vue";
+import type {
+  FormError,
+  FormSubmitEvent,
+  TableColumn,
+} from "@nuxt/ui";
+import type {
+  FacultyCredentialCheck,
+  FacultyMember,
+  FacultyRegistrationInput,
+  FacultySex,
+  FacultyStatus,
+  FacultyUpdateInput,
+} from "~/composables/useLibraryMembers";
+
+definePageMeta({
+  layout: "librarian",
+  title: "Faculty",
+});
+
+interface FacultyFormState {
+  employeeNo: string;
+  barcode: string;
+  firstName: string;
+  middleName: string;
+  lastName: string;
+  suffix: string;
+  sex: FacultySex | undefined;
+  departmentCode: string;
+  designation: string;
+  employmentTypeCode: string;
+  email: string;
+  contactNo: string;
+  address: string;
+}
+
+interface FacultyEditState
+  extends FacultyFormState {
+  status: FacultyStatus;
+}
+
+const members =
+  useLibraryMembers();
+const libraryOptions = useLibraryOptions();
+const auth = useAuth();
+const toast = useToast();
+
+const faculty =
+  ref<FacultyMember[]>([]);
+const selected =
+  ref<FacultyMember | null>(
+    null,
+  );
+const search = ref("");
+const statusFilter =
+  ref<
+    "All" | FacultyStatus
+  >("All");
+const page = ref(1);
+const pageSize = 10;
+
+const loading = ref(false);
+const submitting = ref(false);
+const editCredentialChecking =
+  ref(false);
+
+const registrationOpen = ref(false);
+const registrationStep = ref(0);
+const registrationErrors = ref<FormError[]>([]);
+const registrationSteps = ["Personal details", "Employment", "Contact & review"];
+function fieldStep(name: string) {
+  if (["departmentCode", "employmentTypeCode", "designation"].includes(name)) return 1;
+  if (["email", "contactNo", "address"].includes(name)) return 2;
+  return 0;
+}
+function openRegistration() {
+  if (registrationOpen.value) return;
+  resetForm();
+  registrationStep.value = 0;
+  registrationErrors.value = [];
+  registrationOpen.value = true;
+}
+function continueRegistration() {
+  registrationErrors.value = validateRegistration(form).filter(error => fieldStep(String(error.name)) === registrationStep.value);
+  if (!registrationErrors.value.length && registrationStep.value < 2) registrationStep.value++;
+}
+function handleRegistrationError() {
+  if (registrationStep.value < 2) { continueRegistration(); return; }
+  registrationErrors.value = validateRegistration(form);
+  if (registrationErrors.value.length) registrationStep.value = Math.min(...registrationErrors.value.map(error => fieldStep(String(error.name))));
+}
+const editOpen = ref(false);
+const profileOpen = ref(false);
+
+const editCredentialCheck =
+  ref<FacultyCredentialCheck | null>(
+    null,
+  );
+
+const pagination = reactive({
+  page: 1,
+  pageSize,
+  pageCount: 1,
+  total: 0,
+});
+
+const summary = reactive({
+  totalFaculty: 0,
+  activeFaculty: 0,
+  inactiveFaculty: 0,
+  retiredFaculty: 0,
+  activeLoans: 0,
+  facultyWithActiveLoans: 0,
+});
+
+const departmentOptions = computed(() => libraryOptions.facultyDepartments.value);
+
+const employmentTypeOptions = computed(() => libraryOptions.facultyEmploymentTypes.value);
+
+const sexItems:
+  FacultySex[] = [
+    "Male",
+    "Female",
+    "Prefer not to say",
+  ];
+
+const statusItems:
+  Array<
+    "All" | FacultyStatus
+  > = [
+    "All",
+    "Active",
+    "Inactive",
+    "Retired",
+  ];
+
+const form =
+  reactive<FacultyFormState>({
+    employeeNo: "",
+    barcode: "",
+    firstName: "",
+    middleName: "",
+    lastName: "",
+    suffix: "",
+    sex: undefined,
+    departmentCode: "",
+    designation: "",
+    employmentTypeCode: "",
+    email: "",
+    contactNo: "",
+    address: "",
+  });
+
+const editForm =
+  reactive<FacultyEditState>({
+    employeeNo: "",
+    barcode: "",
+    firstName: "",
+    middleName: "",
+    lastName: "",
+    suffix: "",
+    sex: undefined,
+    departmentCode: "",
+    designation: "",
+    employmentTypeCode: "",
+    email: "",
+    contactNo: "",
+    address: "",
+    status: "Active",
+  });
+
+const editDepartmentOptions = computed(() =>
+  libraryOptions.withHistoricalValue(
+    departmentOptions.value,
+    editForm.departmentCode,
+  ),
+);
+
+const editEmploymentTypeOptions = computed(() =>
+  libraryOptions.withHistoricalValue(
+    employmentTypeOptions.value,
+    editForm.employmentTypeCode,
+  ),
+);
+
+const columns:
+  TableColumn<FacultyMember>[] = [
+    {
+      id: "faculty",
+      header: "Faculty",
+    },
+    {
+      id: "employment",
+      header: "Employment",
+    },
+    {
+      id: "barcode",
+      header:
+        "Library Barcode",
+    },
+    {
+      id: "loans",
+      header: "Active Loans",
+    },
+    {
+      accessorKey: "status",
+      header: "Status",
+    },
+    {
+      id: "actions",
+      header: "",
+    },
+  ];
+
+const cards = computed(
+  () => [
+    {
+      label:
+        "Registered Faculty",
+      value:
+        summary.totalFaculty,
+      icon:
+        "i-lucide-users",
+      description:
+        "All Faculty records",
+    },
+    {
+      label: "Active",
+      value:
+        summary.activeFaculty,
+      icon:
+        "i-lucide-user-check",
+      description:
+        "Active profiles",
+    },
+    {
+      label: "Inactive",
+      value:
+        summary.inactiveFaculty,
+      icon:
+        "i-lucide-user-minus",
+      description:
+        "Borrowing disabled",
+    },
+    {
+      label: "Retired",
+      value:
+        summary.retiredFaculty,
+      icon:
+        "i-lucide-archive",
+      description:
+        "Historical profiles",
+    },
+    {
+      label: "Active Loans",
+      value:
+        summary.activeLoans,
+      icon:
+        "i-lucide-book-open-check",
+      description:
+        `${summary.facultyWithActiveLoans} Faculty borrower${
+          summary.facultyWithActiveLoans ===
+          1
+            ? ""
+            : "s"
+        }`,
+    },
+  ],
+);
+
+const selectedStatusWarning =
+  computed(() => {
+    if (
+      !selected.value ||
+      editForm.status ===
+        "Active" ||
+      selected.value
+        .activeLoanCount === 0
+    ) {
+      return "";
+    }
+
+    return `${selected.value.fullName} still has ${selected.value.activeLoanCount} active loan${
+      selected.value
+        .activeLoanCount === 1
+        ? ""
+        : "s"
+    }. The status can be changed, but new borrowing will be blocked until the profile is Active again. Existing books can still be returned.`;
+  });
+
+
+function emptyToUndefined(
+  value: string,
+) {
+  const normalized =
+    value.trim();
+
+  return normalized ||
+    undefined;
+}
+
+function registrationPayload():
+  FacultyRegistrationInput {
+  return {
+    employeeNo:
+      form.employeeNo,
+    firstName:
+      form.firstName,
+    middleName:
+      emptyToUndefined(
+        form.middleName,
+      ),
+    lastName:
+      form.lastName,
+    suffix:
+      emptyToUndefined(
+        form.suffix,
+      ),
+    sex:
+      form.sex ??
+      undefined,
+    departmentCode:
+      form.departmentCode,
+    designation:
+      emptyToUndefined(
+        form.designation,
+      ),
+    employmentTypeCode:
+      form.employmentTypeCode,
+    email:
+      emptyToUndefined(
+        form.email,
+      ),
+    contactNo:
+      emptyToUndefined(
+        form.contactNo,
+      ),
+    address:
+      emptyToUndefined(
+        form.address,
+      ),
+  };
+}
+
+function editPayload():
+  FacultyUpdateInput {
+  return {
+    employeeNo:
+      editForm.employeeNo,
+    barcode:
+      editForm.barcode,
+    firstName:
+      editForm.firstName,
+    middleName:
+      emptyToUndefined(
+        editForm.middleName,
+      ),
+    lastName:
+      editForm.lastName,
+    suffix:
+      emptyToUndefined(
+        editForm.suffix,
+      ),
+    sex:
+      editForm.sex ??
+      undefined,
+    departmentCode:
+      emptyToUndefined(editForm.departmentCode),
+    designation:
+      emptyToUndefined(
+        editForm.designation,
+      ),
+    employmentTypeCode:
+      emptyToUndefined(editForm.employmentTypeCode),
+    email:
+      emptyToUndefined(
+        editForm.email,
+      ),
+    contactNo:
+      emptyToUndefined(
+        editForm.contactNo,
+      ),
+    address:
+      emptyToUndefined(
+        editForm.address,
+      ),
+    status:
+      editForm.status,
+  };
+}
+
+function validateCommon(
+  state:
+    | FacultyFormState
+    | FacultyEditState,
+  requireReferenceSelections: boolean,
+): FormError[] {
+  const errors: FormError[] =
+    [];
+
+  if (!requireReferenceSelections && !state.barcode.trim()) {
+    errors.push({
+      name: "barcode",
+      message:
+        "The assigned library barcode is missing. Contact the administrator.",
+    });
+  }
+
+  if (!state.employeeNo.trim()) {
+    errors.push({
+      name: "employeeNo",
+      message:
+        "Employee number is required.",
+    });
+  }
+
+  if (!state.firstName.trim()) {
+    errors.push({
+      name: "firstName",
+      message:
+        "First name is required.",
+    });
+  }
+
+  if (!state.lastName.trim()) {
+    errors.push({
+      name: "lastName",
+      message:
+        "Last name is required.",
+    });
+  }
+
+  if (!state.departmentCode && requireReferenceSelections) {
+    errors.push({
+      name: "departmentCode",
+      message: "Select a department or office.",
+    });
+  }
+
+  if (!state.employmentTypeCode && requireReferenceSelections) {
+    errors.push({
+      name: "employmentTypeCode",
+      message: "Select an employment type.",
+    });
+  }
+
+  if (
+    state.email.trim() &&
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
+      state.email.trim(),
+    )
+  ) {
+    errors.push({
+      name: "email",
+      message:
+        "Enter a valid email address.",
+    });
+  }
+
+  return errors;
+}
+
+function validateRegistration(
+  state: FacultyFormState,
+) {
+  return validateCommon(
+    state,
+    true,
+  );
+}
+
+function validateEdit(
+  state: FacultyEditState,
+) {
+  return validateCommon(
+    state,
+    false,
+  );
+}
+
+async function loadReferenceData() {
+  try {
+    await libraryOptions.loadOperational();
+    if (!form.departmentCode) {
+      form.departmentCode = departmentOptions.value[0]?.value ?? "";
+    }
+    if (!form.employmentTypeCode) {
+      form.employmentTypeCode = employmentTypeOptions.value[0]?.value ?? "";
+    }
+  } catch (error) {
+    toast.add({
+      title: "Unable to load Faculty choices",
+      description: auth.getErrorMessage(error),
+      color: "error",
+      icon: "i-lucide-circle-alert",
+    });
+  }
+}
+
+async function loadFaculty() {
+  loading.value = true;
+
+  try {
+    const response =
+      await members.listFaculty({
+        search:
+          search.value.trim(),
+        status:
+          statusFilter.value,
+        page: page.value,
+        pageSize,
+      });
+
+    faculty.value =
+      response.data;
+
+    Object.assign(
+      pagination,
+      response.meta
+        .pagination,
+    );
+
+    Object.assign(
+      summary,
+      response.meta.summary,
+    );
+  } catch (error) {
+    toast.add({
+      title:
+        "Unable to load Faculty records",
+      description:
+        auth.getErrorMessage(
+          error,
+        ),
+      color: "error",
+      icon:
+        "i-lucide-circle-alert",
+    });
+  } finally {
+    loading.value = false;
+  }
+}
+
+function resetForm() {
+  Object.assign(form, {
+    employeeNo: "",
+    barcode: "",
+    firstName: "",
+    middleName: "",
+    lastName: "",
+    suffix: "",
+    sex: undefined,
+    departmentCode: departmentOptions.value[0]?.value ?? "",
+    designation: "",
+    employmentTypeCode: employmentTypeOptions.value[0]?.value ?? "",
+    email: "",
+    contactNo: "",
+    address: "",
+  });
+
+}
+
+async function verifyEditCredential() {
+  if (
+    !selected.value ||
+    !editForm.employeeNo.trim() ||
+    !editForm.barcode.trim()
+  ) {
+    return false;
+  }
+
+  editCredentialChecking.value =
+    true;
+
+  try {
+    editCredentialCheck.value =
+      await members
+        .checkFacultyCredential({
+          employeeNo:
+            editForm.employeeNo,
+          barcode:
+            editForm.barcode,
+          excludeDocumentId:
+            selected.value
+              .documentId,
+        });
+
+    return editCredentialCheck
+      .value.canProceed;
+  } catch (error) {
+    toast.add({
+      title:
+        "Credential could not be checked",
+      description:
+        auth.getErrorMessage(
+          error,
+        ),
+      color: "error",
+      icon:
+        "i-lucide-circle-alert",
+    });
+
+    return false;
+  } finally {
+    editCredentialChecking
+      .value = false;
+  }
+}
+
+async function registerFaculty(
+  _event:
+    FormSubmitEvent<FacultyFormState>,
+) {
+  if (submitting.value) return;
+  if (registrationStep.value < 2) { continueRegistration(); return; }
+  submitting.value = true;
+
+  try {
+    const response =
+      await members
+        .registerFaculty(
+          registrationPayload(),
+        );
+
+    registrationOpen.value =
+      false;
+
+    toast.add({
+      title:
+        "Faculty registered",
+      description:
+        `${response.data.fullName} has been registered. The library barcode is assigned automatically.`,
+      color: "success",
+      icon:
+        "i-lucide-circle-check",
+    });
+
+    resetForm();
+    await loadFaculty();
+  } catch (error) {
+    toast.add({
+      title:
+        "Registration failed",
+      description:
+        auth.getErrorMessage(
+          error,
+        ),
+      color: "error",
+      icon:
+        "i-lucide-circle-alert",
+    });
+  } finally {
+    submitting.value = false;
+  }
+}
+
+function storedOptionValue(currentValue: string): string {
+  return String(currentValue ?? "").trim();
+}
+
+function openProfile(
+  record: FacultyMember,
+) {
+  selected.value = record;
+  profileOpen.value = true;
+}
+
+function openEdit(
+  record: FacultyMember,
+) {
+  selected.value = record;
+
+  const departmentCode = storedOptionValue(record.department);
+  const employmentTypeCode = storedOptionValue(record.employmentType);
+
+  Object.assign(
+    editForm,
+    {
+      employeeNo:
+        record.employeeNo,
+      barcode:
+        record.barcode,
+      firstName:
+        record.firstName,
+      middleName:
+        record.middleName,
+      lastName:
+        record.lastName,
+      suffix:
+        record.suffix,
+      sex:
+        record.sex ?? undefined,
+      departmentCode,
+      designation:
+        record.designation,
+      employmentTypeCode,
+      email:
+        record.email,
+      contactNo:
+        record.contactNo,
+      address:
+        record.address,
+      status:
+        record.status,
+    },
+  );
+
+  editCredentialCheck.value =
+    null;
+  profileOpen.value = false;
+  editOpen.value = true;
+}
+
+async function saveFaculty(
+  _event:
+    FormSubmitEvent<FacultyEditState>,
+) {
+  if (!selected.value) {
+    return;
+  }
+
+  const credentialAvailable =
+    await verifyEditCredential();
+
+  if (!credentialAvailable) {
+    toast.add({
+      title:
+        "Credential conflict",
+      description:
+        "The employee number or faculty library barcode is assigned to another Faculty record.",
+      color: "error",
+      icon:
+        "i-lucide-badge-x",
+    });
+    return;
+  }
+
+  submitting.value = true;
+
+  try {
+    const response =
+      await members
+        .updateFaculty(
+          selected.value
+            .documentId,
+          editPayload(),
+        );
+
+    editOpen.value = false;
+
+    toast.add({
+      title:
+        "Faculty profile updated",
+      description:
+        response.meta.warning ||
+        "The Faculty profile and credential information were saved.",
+      color:
+        response.meta.warning
+          ? "warning"
+          : "success",
+      icon:
+        response.meta.warning
+          ? "i-lucide-triangle-alert"
+          : "i-lucide-save",
+    });
+
+    await loadFaculty();
+  } catch (error) {
+    toast.add({
+      title:
+        "Update failed",
+      description:
+        auth.getErrorMessage(
+          error,
+        ),
+      color: "error",
+      icon:
+        "i-lucide-circle-alert",
+    });
+  } finally {
+    submitting.value = false;
+  }
+}
+
+async function copyBarcode(
+  record: FacultyMember,
+) {
+  try {
+    await navigator.clipboard
+      .writeText(
+        record.barcode,
+      );
+
+    toast.add({
+      title:
+        "Barcode copied",
+      description:
+        `${record.barcode} was copied to the clipboard.`,
+      color: "success",
+      icon:
+        "i-lucide-copy-check",
+    });
+  } catch {
+    toast.add({
+      title:
+        "Unable to copy barcode",
+      description:
+        "Select and copy the barcode manually.",
+      color: "warning",
+      icon:
+        "i-lucide-copy",
+    });
+  }
+}
+
+async function openBorrow(
+  record: FacultyMember,
+) {
+  await navigateTo({
+    path:
+      "/librarian/borrow",
+    query: {
+      barcode:
+        record.barcode,
+    },
+  });
+}
+
+async function openReturn(
+  record: FacultyMember,
+) {
+  await navigateTo({
+    path:
+      "/librarian/return",
+    query: {
+      barcode:
+        record.barcode,
+    },
+  });
+}
+
+function statusColor(
+  status: FacultyStatus,
+) {
+  if (status === "Active") {
+    return "success";
+  }
+
+  if (
+    status === "Inactive"
+  ) {
+    return "warning";
+  }
+
+  return "neutral";
+}
+
+function rowActions(
+  record: FacultyMember,
+) {
+  return [
+    [
+      {
+        label:
+          "View Profile",
+        icon:
+          "i-lucide-eye",
+        onSelect() {
+          openProfile(record);
+        },
+      },
+      {
+        label:
+          "Edit Faculty",
+        icon:
+          "i-lucide-pencil",
+        onSelect() {
+          openEdit(record);
+        },
+      },
+      {
+        label:
+          "Copy Barcode",
+        icon:
+          "i-lucide-copy",
+        onSelect() {
+          void copyBarcode(
+            record,
+          );
+        },
+      },
+    ],
+    [
+      {
+        label:
+          "Borrow Books",
+        icon:
+          "i-lucide-book-up",
+        disabled:
+          record.status !== "Active",
+        onSelect() {
+          void openBorrow(
+            record,
+          );
+        },
+      },
+      {
+        label:
+          "Return Books",
+        icon:
+          "i-lucide-book-down",
+        onSelect() {
+          void openReturn(
+            record,
+          );
+        },
+      },
+    ],
+  ];
+}
+
+let searchTimer:
+  ReturnType<
+    typeof setTimeout
+  > | undefined;
+
+watch(search, () => {
+  clearTimeout(searchTimer);
+
+  searchTimer =
+    setTimeout(() => {
+      page.value = 1;
+      void loadFaculty();
+    }, 350);
+});
+
+watch(statusFilter, () => {
+  page.value = 1;
+  void loadFaculty();
+});
+
+
+watch(
+  [
+    () =>
+      editForm.employeeNo,
+    () => editForm.barcode,
+  ],
+  () => {
+    editCredentialCheck.value =
+      null;
+  },
+);
+
+watch(page, () => {
+  void loadFaculty();
+});
+
+onMounted(() => {
+  void Promise.all([loadReferenceData(), loadFaculty()]);
+});
+</script>
+
+<template>
+  <UContainer class="sncbt-page-shell sncbt-staff-page">
+    <div
+      class="sncbt-staff-content mx-auto max-w-[1500px] space-y-6 mb-12"
+    >
+      <LibrarianPageHeader
+        eyebrow="Library Users"
+        title="Faculty"
+        
+        icon="i-lucide-briefcase-business"
+      >
+      </LibrarianPageHeader>
+
+      <nav aria-label="Faculty workspace" class="flex flex-wrap gap-2 border-b border-default pb-3">
+        <UButton type="button" label="Faculty Directory" icon="i-lucide-users" :color="registrationOpen ? 'neutral' : 'primary'" :variant="registrationOpen ? 'ghost' : 'soft'" :aria-pressed="!registrationOpen" :disabled="submitting" @click="registrationOpen = false" />
+        <UButton type="button" label="Register Faculty" icon="i-lucide-user-plus" :color="registrationOpen ? 'primary' : 'neutral'" :variant="registrationOpen ? 'soft' : 'ghost'" :aria-pressed="registrationOpen" :disabled="submitting" @click="openRegistration" />
+      </nav>
+
+      <div v-show="!registrationOpen" class="space-y-4">
+      <div class="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-default bg-default px-4 py-3">
+        <div v-for="card in cards" :key="card.label" class="flex items-center gap-2 text-sm">
+          <UIcon :name="card.icon" class="size-4 text-muted" />
+          <span class="text-muted">{{ card.label }}</span><strong class="text-highlighted tabular-nums">{{ card.value }}</strong>
+        </div>
+      </div>
+      <UCard>
+        <template #header>
+          <div
+            class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
+          >
+            <div>
+              <h2
+                class="font-semibold text-highlighted"
+              >
+                Faculty directory
+              </h2>
+            </div>
+
+            <div
+              class="flex flex-col gap-2 sm:flex-row"
+            >
+              <UInput
+                v-model="search"
+                icon="i-lucide-search"
+                placeholder="Search faculty"
+                class="w-full sm:w-72"
+              />
+
+              <USelect
+                v-model="
+                  statusFilter
+                "
+                :items="statusItems"
+                class="w-full sm:w-40"
+              />
+            </div>
+          </div>
+        </template>
+
+        <div
+          v-if="loading"
+          class="space-y-3"
+        >
+          <USkeleton
+            v-for="index in 6"
+            :key="index"
+            class="h-20 w-full"
+          />
+        </div>
+
+        <div
+          v-else-if="
+            faculty.length === 0
+          "
+          class="flex min-h-72 flex-col items-center justify-center rounded-2xl border border-dashed border-default bg-elevated/20 p-8 text-center"
+        >
+          <div
+            class="flex size-14 items-center justify-center rounded-2xl bg-primary/10 text-primary"
+          >
+            <UIcon
+              name="i-lucide-users"
+              class="size-7"
+            />
+          </div>
+
+          <h3
+            class="mt-4 font-semibold text-highlighted"
+          >
+            No Faculty records found
+          </h3>
+
+          <p
+            class="mt-1 max-w-md text-sm text-muted"
+          >
+            Adjust the search filters or register a Faculty member with an automatically generated library barcode.
+          </p>
+        </div>
+
+        <AppResponsiveDataView v-else mobile-label="Faculty records" desktop-label="Faculty records table">
+          <template #mobile>
+            <div class="sncbt-mobile-record-list">
+              <AppRecordCard
+                v-for="member in faculty"
+                :key="member.documentId"
+                :title="member.fullName"
+                :subtitle="[member.employeeNo, member.department].filter(Boolean).join(', ')"
+                interactive
+              >
+                <template #status>
+                  <AppStatusBadge :label="member.status" :tone="member.status === 'Active' ? 'success' : member.status === 'Inactive' ? 'warning' : 'neutral'" />
+                </template>
+                <template #meta>
+                  <span>{{ member.employmentType }}, {{ member.designation || 'No designation' }}</span>
+                  <span>{{ member.activeLoanCount }} active loan{{ member.activeLoanCount === 1 ? '' : 's' }}</span>
+                  <span v-if="member.barcode !== member.employeeNo" class="font-mono">{{ member.barcode }}</span>
+                </template>
+                <template #actions>
+                  <UButton icon="i-lucide-eye" color="neutral" variant="ghost" square aria-label="View Faculty profile" @click="openProfile(member)" />
+                  <UDropdownMenu :items="rowActions(member)">
+                    <UButton icon="i-lucide-ellipsis" color="neutral" variant="ghost" square aria-label="Faculty actions" />
+                  </UDropdownMenu>
+                </template>
+              </AppRecordCard>
+            </div>
+          </template>
+          <template #desktop>
+            <UTable :data="faculty" :columns="columns">
+                      <template
+                        #faculty-cell="{ row }"
+                      >
+                        <button
+                          type="button"
+                          class="flex items-center gap-3 text-left"
+                          @click="
+                            openProfile(
+                              row.original,
+                            )
+                          "
+                        >
+                          <UAvatar
+                            :src="
+                              row.original
+                                .photoUrl ??
+                              undefined
+                            "
+                            :alt="
+                              row.original
+                                .fullName
+                            "
+                            size="md"
+                          />
+            
+                          <div
+                            class="min-w-0"
+                          >
+                            <p
+                              class="truncate font-semibold text-highlighted"
+                            >
+                              {{
+                                row.original
+                                  .fullName
+                              }}
+                            </p>
+            
+                            <p v-if="row.original.employeeNo !== row.original.barcode" class="truncate text-xs text-muted">
+                              {{
+                                row.original
+                                  .employeeNo
+                              }}
+                            </p>
+                            <p
+                              class="truncate text-xs text-muted"
+                            >
+                              {{
+                                row.original
+                                  .department
+                              }}
+                            </p>
+                          </div>
+                        </button>
+                      </template>
+            
+                      <template
+                        #employment-cell="{ row }"
+                      >
+                        <p
+                          class="text-sm font-medium text-highlighted"
+                        >
+                          {{
+                            row.original
+                              .employmentType
+                          }}
+                        </p>
+            
+                        <p
+                          class="text-xs text-muted"
+                        >
+                          {{
+                            row.original
+                              .designation ||
+                            "No designation"
+                          }}
+                        </p>
+                      </template>
+            
+                      <template
+                        #barcode-cell="{ row }"
+                      >
+                        <button
+                          type="button"
+                          class="inline-flex items-center gap-2 rounded-lg bg-elevated px-3 py-2 transition hover:bg-accented"
+                          title="Copy faculty library barcode"
+                          @click="
+                            copyBarcode(
+                              row.original,
+                            )
+                          "
+                        >
+                          <UIcon
+                            name="i-lucide-scan-barcode"
+                            class="size-4 text-primary"
+                          />
+            
+                          <span
+                            class="font-mono text-sm font-semibold text-highlighted"
+                          >
+                            {{
+                              row.original
+                                .barcode
+                            }}
+                          </span>
+                        </button>
+                      </template>
+            
+                      <template
+                        #loans-cell="{ row }"
+                      >
+                        <UBadge
+                          :color="
+                            row.original
+                              .activeLoanCount > 0
+                              ? 'warning'
+                              : 'neutral'
+                          "
+                          variant="soft"
+                        >
+                          {{
+                            row.original
+                              .activeLoanCount
+                          }}
+
+                        </UBadge>
+                      </template>
+            
+                      <template
+                        #status-cell="{ row }"
+                      >
+                        <div
+                          class="space-y-1"
+                        >
+                          <UBadge
+                            :color="
+                              statusColor(
+                                row.original
+                                  .status,
+                              )
+                            "
+                            variant="soft"
+                          >
+                            {{
+                              row.original
+                                .status
+                            }}
+                          </UBadge>
+                        </div>
+                      </template>
+            
+                      <template
+                        #actions-cell="{ row }"
+                      >
+                        <div
+                          class="flex justify-end"
+                        >
+                          <UDropdownMenu
+                            :items="
+                              rowActions(
+                                row.original,
+                              )
+                            "
+                          >
+                            <UButton
+                              icon="i-lucide-ellipsis"
+                              color="neutral"
+                              variant="ghost"
+                              square
+                              aria-label="Faculty actions"
+                            />
+                          </UDropdownMenu>
+                        </div>
+                      </template>
+                    </UTable>
+          </template>
+        </AppResponsiveDataView>
+
+        <template #footer>
+          <div
+            class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <p
+              class="text-sm text-muted"
+            >
+              Showing
+              {{ faculty.length }}
+              of
+              {{ pagination.total }}
+              Faculty members
+            </p>
+
+            <UPagination
+              v-model:page="page"
+              :total="
+                pagination.total
+              "
+              :items-per-page="
+                pageSize
+              "
+              :sibling-count="1"
+              show-edges
+            />
+          </div>
+        </template>
+      </UCard>
+      </div>
+      <section v-if="registrationOpen" class="rounded-xl border border-default bg-default p-4 sm:p-6" aria-label="Faculty registration">
+        <UForm :state="form" :validate="validateRegistration" novalidate class="space-y-5" @submit="registerFaculty" @error="handleRegistrationError">
+          <div class="grid gap-2 sm:grid-cols-3" aria-label="Registration progress">
+            <div v-for="(step, index) in registrationSteps" :key="step" :aria-current="registrationStep === index ? 'step' : undefined" class="rounded-lg border p-3 text-sm" :class="registrationStep === index ? 'border-primary bg-primary/5 font-semibold text-highlighted' : 'border-default text-muted'">{{ index + 1 }}. {{ step }}</div>
+          </div>
+          <h2 class="text-lg font-semibold text-highlighted">{{ registrationSteps[registrationStep] }}</h2>
+          <UAlert v-if="libraryOptions.error.value" color="warning" variant="soft" title="Department options unavailable" description="Reopen the page to retry loading the department and employment options." />
+          <div v-if="registrationErrors.length" role="alert" class="rounded-lg border border-error/25 bg-error/5 p-3 text-sm text-error">
+            <p v-for="(error, index) in registrationErrors" :key="index">{{ error.message }}</p>
+          </div>
+          <fieldset :disabled="submitting" class="min-w-0">
+            <div v-show="registrationStep === 0" class="grid gap-4 sm:grid-cols-2">
+              <UFormField name="employeeNo" label="Employee number" required><UInput v-model="form.employeeNo" autocomplete="off" class="w-full" /></UFormField>
+              <UFormField name="sex" label="Sex"><USelect v-model="form.sex" :items="sexItems" placeholder="Select sex" class="w-full" /></UFormField>
+              <UFormField name="firstName" label="First name" required><UInput v-model="form.firstName" class="w-full" /></UFormField>
+              <UFormField name="middleName" label="Middle name"><UInput v-model="form.middleName" class="w-full" /></UFormField>
+              <UFormField name="lastName" label="Last name" required><UInput v-model="form.lastName" class="w-full" /></UFormField>
+              <UFormField name="suffix" label="Suffix"><UInput v-model="form.suffix" class="w-full" /></UFormField>
+            </div>
+            <div v-show="registrationStep === 1" class="grid gap-4 sm:grid-cols-2">
+              <UFormField name="departmentCode" label="Department or office" required><USelect v-model="form.departmentCode" :items="departmentOptions" class="w-full" /></UFormField>
+              <UFormField name="employmentTypeCode" label="Employment type" required><USelect v-model="form.employmentTypeCode" :items="employmentTypeOptions" class="w-full" /></UFormField>
+              <UFormField name="designation" label="Designation or position" class="sm:col-span-2"><UInput v-model="form.designation" class="w-full" /></UFormField>
+            </div>
+            <div v-show="registrationStep === 2" class="space-y-4">
+              <div class="grid gap-4 sm:grid-cols-2">
+                <UFormField name="email" label="Email address"><UInput v-model="form.email" type="email" class="w-full" /></UFormField>
+                <UFormField name="contactNo" label="Contact number"><UInput v-model="form.contactNo" type="tel" class="w-full" /></UFormField>
+                <UFormField name="address" label="Address" class="sm:col-span-2"><UTextarea v-model="form.address" :rows="3" class="w-full" /></UFormField>
+              </div>
+              <div class="rounded-lg border border-default p-4 space-y-1">
+                <p class="font-semibold text-highlighted">{{ form.firstName }} {{ form.lastName }}</p>
+                <p class="text-sm text-muted">{{ form.employeeNo }}, {{ departmentOptions.find(item => item.value === form.departmentCode)?.label || form.departmentCode }}</p>
+                <p class="text-sm text-muted">A unique library barcode will be assigned after registration. An Administrator must link or create the faculty portal account to make it available online.</p>
+              </div>
+            </div>
+          </fieldset>
+          <div class="flex flex-wrap items-center justify-between gap-3 border-t border-default pt-4">
+            <UButton type="button" label="Cancel" color="neutral" variant="ghost" :disabled="submitting" @click="registrationOpen = false" />
+            <div class="flex flex-wrap gap-2">
+              <UButton v-if="registrationStep > 0" type="button" label="Back" icon="i-lucide-arrow-left" color="neutral" variant="outline" :disabled="submitting" @click="registrationStep--; registrationErrors = []" />
+              <UButton v-if="registrationStep < 2" type="button" label="Continue" trailing-icon="i-lucide-arrow-right" :disabled="submitting" @click="continueRegistration" />
+              <UButton v-else type="submit" label="Register Faculty" icon="i-lucide-user-plus" :loading="submitting" :disabled="submitting" />
+            </div>
+          </div>
+        </UForm>
+      </section>
+    </div>
+
+    <!-- Faculty Profile -->
+    <UModal
+      v-model:open="
+        profileOpen
+      "
+      :ui="{
+        content:
+          'sm:max-w-2xl',
+      }"
+    >
+      <template #content>
+        <div
+          v-if="selected"
+          class="bg-default p-6 sm:p-8"
+        >
+          <div
+            class="flex items-start gap-4"
+          >
+            <UAvatar
+              :src="
+                selected.photoUrl ??
+                undefined
+              "
+              :alt="
+                selected.fullName
+              "
+              size="xl"
+            />
+
+            <div
+              class="min-w-0 flex-1"
+            >
+              <div
+                class="flex flex-wrap items-center gap-2"
+              >
+                <UBadge
+                  :color="
+                    statusColor(
+                      selected.status,
+                    )
+                  "
+                  variant="soft"
+                >
+                  {{
+                    selected.status
+                  }}
+                </UBadge>
+
+                <UBadge
+                  color="neutral"
+                  variant="outline"
+                >
+                  {{
+                    selected.employmentType
+                  }}
+                </UBadge>
+              </div>
+
+              <h2
+                class="mt-2 text-xl font-bold text-highlighted"
+              >
+                {{
+                  selected.fullName
+                }}
+              </h2>
+
+              <p
+                class="mt-1 text-sm text-muted"
+              >
+                {{ selected.employeeNo }}</p><p class="text-sm text-muted">{{ selected.department }}
+              </p>
+            </div>
+          </div>
+
+          <div
+            class="mt-6 grid gap-4 rounded-2xl border border-default bg-elevated/30 p-4 sm:grid-cols-2"
+          >
+            <div>
+              <p
+                class="text-xs text-muted"
+              >
+                Library Barcode
+              </p>
+
+              <button
+                type="button"
+                class="mt-1 inline-flex items-center gap-2 font-mono text-sm font-semibold text-highlighted"
+                @click="
+                  copyBarcode(
+                    selected,
+                  )
+                "
+              >
+                <UIcon
+                  name="i-lucide-scan-barcode"
+                  class="size-4 text-primary"
+                />
+                {{
+                  selected.barcode
+                }}
+              </button>
+            </div>
+
+            <div>
+              <p
+                class="text-xs text-muted"
+              >
+                Active Loans
+              </p>
+
+              <p
+                class="mt-1 text-sm font-semibold text-highlighted"
+              >
+                {{
+                  selected.activeLoanCount
+                }}
+              </p>
+            </div>
+
+            <div>
+              <p
+                class="text-xs text-muted"
+              >
+                Designation
+              </p>
+
+              <p
+                class="mt-1 text-sm font-medium text-highlighted"
+              >
+                {{
+                  selected.designation ||
+                  "Not recorded"
+                }}
+              </p>
+            </div>
+
+            <div>
+              <p
+                class="text-xs text-muted"
+              >
+                Borrowing Eligibility
+              </p>
+
+              <p
+                class="mt-1 text-sm font-medium text-highlighted"
+              >
+                {{
+                  selected.status === 'Active'
+                    ? "Active profile — checked at checkout"
+                    : "Not eligible"
+                }}
+              </p>
+            </div>
+
+            <div>
+              <p
+                class="text-xs text-muted"
+              >
+                Email
+              </p>
+
+              <p
+                class="mt-1 break-all text-sm font-medium text-highlighted"
+              >
+                {{
+                  selected.email ||
+                  "Not recorded"
+                }}
+              </p>
+            </div>
+
+            <div>
+              <p
+                class="text-xs text-muted"
+              >
+                Contact Number
+              </p>
+
+              <p
+                class="mt-1 text-sm font-medium text-highlighted"
+              >
+                {{
+                  selected.contactNo ||
+                  "Not recorded"
+                }}
+              </p>
+            </div>
+
+            <div
+              class="sm:col-span-2"
+            >
+              <p
+                class="text-xs text-muted"
+              >
+                Address
+              </p>
+
+              <p
+                class="mt-1 whitespace-pre-line text-sm font-medium text-highlighted"
+              >
+                {{
+                  selected.address ||
+                  "Not recorded"
+                }}
+              </p>
+            </div>
+          </div>
+
+          <div
+            class="mt-6 flex flex-wrap justify-end gap-3"
+          >
+            <UButton
+              label="Return Books"
+              icon="i-lucide-book-down"
+              color="neutral"
+              variant="outline"
+              @click="
+                openReturn(
+                  selected,
+                )
+              "
+            />
+
+            <UButton
+              label="Borrow Books"
+              icon="i-lucide-book-up"
+              color="primary"
+              variant="soft"
+              :disabled="
+                selected.status !== 'Active'
+              "
+              @click="
+                openBorrow(
+                  selected,
+                )
+              "
+            />
+
+            <UButton
+              label="Edit Profile"
+              icon="i-lucide-pencil"
+              color="primary"
+              @click="
+                openEdit(
+                  selected,
+                )
+              "
+            />
+          </div>
+        </div>
+      </template>
+    </UModal>
+
+    <!-- Edit Faculty -->
+    <UModal
+      v-model:open="
+        editOpen
+      "
+      :dismissible="
+        !submitting
+      "
+      :ui="{
+        content:
+          'sm:max-w-5xl max-h-[92dvh] overflow-y-auto',
+      }"
+    >
+      <template #content>
+        <div
+          class="bg-default p-5 sm:p-8"
+        >
+          <h2
+            class="text-xl font-bold text-highlighted"
+          >
+            Edit Faculty Profile
+          </h2>
+
+          <p
+            class="mt-1 text-sm text-muted"
+          >
+            Update faculty information and borrowing eligibility. The library barcode remains unchanged.
+          </p>
+
+          <UForm
+            :state="editForm"
+            :validate="
+              validateEdit
+            "
+            class="mt-6 space-y-6"
+            @submit="
+              saveFaculty
+            "
+          >
+            <section
+              class="rounded-2xl border border-default bg-elevated/30 p-4 sm:p-5"
+            >
+              <div
+                class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <h3
+                  class="font-semibold text-highlighted"
+                >
+                  Credential and Status
+                </h3>
+
+                <UButton
+                  label="Check barcode"
+                  icon="i-lucide-badge-check"
+                  color="primary"
+                  variant="soft"
+                  :loading="
+                    editCredentialChecking
+                  "
+                  @click="async () => { await verifyEditCredential(); }"
+                />
+              </div>
+
+              <div
+                class="mt-4 grid gap-4 md:grid-cols-3"
+              >
+                <UFormField
+                  name="barcode"
+                  label="Library Barcode"
+                  required
+                >
+                  <UInput
+                    v-model="
+                      editForm.barcode
+                    "
+                    readonly
+                    icon="i-lucide-scan-barcode"
+                    class="w-full"
+                  />
+                </UFormField>
+
+                <UFormField
+                  name="employeeNo"
+                  label="Employee Number"
+                  required
+                >
+                  <UInput
+                    v-model="
+                      editForm.employeeNo
+                    "
+                    class="w-full"
+                  />
+                </UFormField>
+
+                <UFormField
+                  name="status"
+                  label="Faculty Status"
+                  required
+                >
+                  <USelect
+                    v-model="
+                      editForm.status
+                    "
+                    :items="
+                      statusItems.slice(
+                        1,
+                      )
+                    "
+                    class="w-full"
+                  />
+                </UFormField>
+              </div>
+
+              <UAlert
+                v-if="
+                  editCredentialCheck &&
+                  !editCredentialCheck.canProceed
+                "
+                class="mt-4"
+                color="error"
+                variant="soft"
+                icon="i-lucide-badge-x"
+                title="Barcode already in use"
+                description="The employee number or faculty library barcode is assigned to another Faculty record."
+              />
+
+              <UAlert
+                v-else-if="
+                  editCredentialCheck?.canProceed
+                "
+                class="mt-4"
+                color="success"
+                variant="soft"
+                icon="i-lucide-badge-check"
+                title="Barcode is available"
+                description="The employee number is available. The assigned library barcode is retained."
+              />
+
+              <UAlert
+                v-if="
+                  selectedStatusWarning
+                "
+                class="mt-4"
+                color="warning"
+                variant="soft"
+                icon="i-lucide-triangle-alert"
+                title="Faculty has active loans"
+                :description="
+                  selectedStatusWarning
+                "
+              />
+            </section>
+
+            <section
+              class="rounded-2xl border border-default p-4 sm:p-5"
+            >
+              <h3
+                class="font-semibold text-highlighted"
+              >
+                Personal Information
+              </h3>
+
+              <div
+                class="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4"
+              >
+                <UFormField
+                  name="firstName"
+                  label="First Name"
+                  required
+                >
+                  <UInput
+                    v-model="
+                      editForm.firstName
+                    "
+                    class="w-full"
+                  />
+                </UFormField>
+
+                <UFormField
+                  name="middleName"
+                  label="Middle Name"
+                >
+                  <UInput
+                    v-model="
+                      editForm.middleName
+                    "
+                    class="w-full"
+                  />
+                </UFormField>
+
+                <UFormField
+                  name="lastName"
+                  label="Last Name"
+                  required
+                >
+                  <UInput
+                    v-model="
+                      editForm.lastName
+                    "
+                    class="w-full"
+                  />
+                </UFormField>
+
+                <UFormField
+                  name="suffix"
+                  label="Suffix"
+                >
+                  <UInput
+                    v-model="
+                      editForm.suffix
+                    "
+                    class="w-full"
+                  />
+                </UFormField>
+
+                <UFormField
+                  name="sex"
+                  label="Sex"
+                >
+                  <USelect
+                    v-model="
+                      editForm.sex
+                    "
+                    :items="sexItems"
+                    placeholder="Select sex"
+                    class="w-full"
+                  />
+                </UFormField>
+              </div>
+            </section>
+
+            <section
+              class="rounded-2xl border border-default p-4 sm:p-5"
+            >
+              <h3
+                class="font-semibold text-highlighted"
+              >
+                Employment Information
+              </h3>
+
+              <div
+                class="mt-4 grid gap-4 md:grid-cols-2"
+              >
+                <UFormField
+                  name="departmentCode"
+                  label="Department or Office"
+                  required
+                >
+                  <USelect
+                    v-model="
+                      editForm.departmentCode
+                    "
+                    :items="
+                      editDepartmentOptions
+                    "
+                    class="w-full"
+                  />
+                </UFormField>
+
+                <UFormField
+                  name="employmentTypeCode"
+                  label="Employment Type"
+                  required
+                >
+                  <USelect
+                    v-model="
+                      editForm.employmentTypeCode
+                    "
+                    :items="
+                      editEmploymentTypeOptions
+                    "
+                    class="w-full"
+                  />
+                </UFormField>
+
+                <UFormField
+                  name="designation"
+                  label="Designation or Position"
+                >
+                  <UInput
+                    v-model="
+                      editForm.designation
+                    "
+                    class="w-full"
+                  />
+                </UFormField>
+              </div>
+            </section>
+
+            <section
+              class="rounded-2xl border border-default p-4 sm:p-5"
+            >
+              <h3
+                class="font-semibold text-highlighted"
+              >
+                Contact Information
+              </h3>
+
+              <div
+                class="mt-4 grid gap-4 md:grid-cols-2"
+              >
+                <UFormField
+                  name="email"
+                  label="Email Address"
+                >
+                  <UInput
+                    v-model="
+                      editForm.email
+                    "
+                    type="email"
+                    class="w-full"
+                  />
+                </UFormField>
+
+                <UFormField
+                  name="contactNo"
+                  label="Contact Number"
+                >
+                  <UInput
+                    v-model="
+                      editForm.contactNo
+                    "
+                    class="w-full"
+                  />
+                </UFormField>
+
+                <UFormField
+                  name="address"
+                  label="Address"
+                  class="md:col-span-2"
+                >
+                  <UTextarea
+                    v-model="
+                      editForm.address
+                    "
+                    :rows="3"
+                    autoresize
+                    class="w-full"
+                  />
+                </UFormField>
+              </div>
+            </section>
+
+            <div
+              class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end"
+            >
+              <UButton
+                label="Cancel"
+                color="neutral"
+                variant="outline"
+                :disabled="
+                  submitting
+                "
+                @click="() => { editOpen = false; }"
+              />
+
+              <UButton
+                type="submit"
+                label="Save Changes"
+                icon="i-lucide-save"
+                color="primary"
+                :loading="
+                  submitting
+                "
+              />
+            </div>
+          </UForm>
+        </div>
+      </template>
+    </UModal>
+  </UContainer>
+</template>

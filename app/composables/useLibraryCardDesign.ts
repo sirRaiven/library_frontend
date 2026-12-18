@@ -1,3 +1,4 @@
+import { resolveStudentRecordPhotoUrl } from "~/utils/student-record-photo";
 import { appLogger } from "~/utils/app-logger";
 
 export type LibraryCardFrontLayout =
@@ -774,6 +775,8 @@ export function useLibraryCardDesign() {
       return "";
     }
 
+    const localMedia = resolveStudentRecordPhotoUrl(source, String(runtimeConfig.public.strapiUrl ?? ""));
+    if (localMedia && /(?:^|\/)uploads\//.test(localMedia)) return localMedia;
     if (
       source.startsWith("http://") ||
       source.startsWith("https://") ||

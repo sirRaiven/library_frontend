@@ -1,0 +1,27 @@
+[
+  {
+    "path": "app/pages/faculty/profile.vue",
+    "before": "38a0d70e49ff92cbdd288b7470aaf80b83ce55550fbea5b2442a35fe92efb74e",
+    "after": "76eb503528e0414445f2d271256183523188ad7321dff14bff659f212bc2562c"
+  },
+  {
+    "path": "app/pages/student/security.vue",
+    "before": "80b156785e60202cd2fc423aed4015fffdd280987db97cddf9985729a545edb8",
+    "after": "545de8fc136b321c197a3c246e60fd2ddc8fb4d49b8021cb47193de40d6dd2a9"
+  },
+  {
+    "path": "app/composables/useStudentProfileSecurity.ts",
+    "before": "1907bd32c4cd9e17763639d64ccc67e46f60dc2e91a386a11ef4233f019416a6",
+    "after": "92c079103d6388da5e40fbc4c13b5010bc0268c72b924bb92366712a79fa4de6"
+  },
+  {
+    "path": "app/composables/useAuth.ts",
+    "before": "9a62a1dc99e287ea0dca0a4fba1e2765ebb0af6015feab490592edcb77666983",
+    "after": "b817fc2300af2d78648b55fba04cad16bebd9892336ed0f6e7f4776e0f8b0e28"
+  },
+  {
+    "path": "app/composables/useFacultyPortal.ts",
+    "before": "310f88502ec3105c7c93fe79cb60fad6203f69fc52e7e4275cba03bf873ea921",
+    "after": "0a89f042aed5f04881e4fa6d2b743ca9a6ac9e96423290bf4f433619860fe1eb"
+  }
+]

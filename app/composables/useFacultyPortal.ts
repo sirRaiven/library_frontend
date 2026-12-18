@@ -201,10 +201,16 @@ export function useFacultyPortal() {
   const config = useRuntimeConfig();
   const route = useRoute();
 
-  const dashboard = useState<FacultyDashboardData>(
+  const owner = useState<number>("faculty-profile-owner", () => 0);
+  const generation = useState<number>("auth-session-generation", () => 0);
+  const storedDashboard = useState<FacultyDashboardData>(
     "faculty-dashboard-data",
     emptyDashboard,
   );
+  const dashboard = computed({
+    get: () => auth.isFaculty.value && owner.value === auth.user.value?.id ? storedDashboard.value : emptyDashboard(),
+    set: (value: FacultyDashboardData) => { storedDashboard.value = value; owner.value = auth.user.value?.id ?? 0; },
+  });
   const books = useState<FacultyBook[]>("faculty-books", () => []);
   const selectedBook = useState<FacultyBook | null>(
     "faculty-selected-book",
@@ -238,6 +244,8 @@ export function useFacultyPortal() {
 
   function absoluteUrl(value?: string | null): string | null {
     if (!value) return null;
+    const localMedia = resolveStudentRecordPhotoUrl(value, String(config.public.strapiUrl ?? ""));
+    if (localMedia && /(?:^|\/)uploads\//.test(localMedia)) return localMedia;
     if (/^(https?:|data:|blob:)/i.test(value)) return value;
     const base = String(config.public.strapiUrl).replace(/\/$/, "");
     return `${base}${value.startsWith("/") ? value : `/${value}`}`;
@@ -307,6 +315,7 @@ export function useFacultyPortal() {
   }
 
   async function loadDashboard({ background = false } = {}) {
+    const request = generation.value;
     if (!background) {
       loading.value = true;
       error.value = "";
@@ -315,6 +324,7 @@ export function useFacultyPortal() {
       const response = await auth.authFetch<{ data: FacultyDashboardData }>(
         "/api/faculty-portal/dashboard",
       );
+      if (request !== generation.value || !auth.isFaculty.value) return null;
       dashboard.value = {
         ...response.data,
         faculty: response.data.faculty
@@ -328,11 +338,12 @@ export function useFacultyPortal() {
       };
       return dashboard.value;
     } catch (caught) {
+      if (request !== generation.value) return null;
       if (await handleUnauthorized(caught)) return null;
       if (!background) error.value = auth.getErrorMessage(caught);
       throw caught;
     } finally {
-      if (!background) loading.value = false;
+      if (!background && request === generation.value) loading.value = false;
     }
   }
 
@@ -501,10 +512,13 @@ export function useFacultyPortal() {
     contactNo?: string;
     address?: string;
   }) {
+    const request = generation.value;
+    if (!auth.isFaculty.value || owner.value !== auth.user.value?.id) throw new Error("Account information is not ready.");
     const response = await auth.authFetch<{ data: FacultyProfile }>(
       "/api/faculty-portal/profile",
       { method: "PATCH", body: input },
     );
+    if (request !== generation.value || !auth.isFaculty.value) throw new Error("Your sign-in changed. Please try again.");
     dashboard.value.faculty = {
       ...response.data,
       photoUrl: resolveStudentRecordPhotoUrl(response.data.photoUrl, String(config.public.strapiUrl)),

@@ -1,0 +1,17 @@
+[
+  {
+    "path": "app/pages/librarian/borrow.vue",
+    "before": "7943e09699fd0f80f1ed1bc19bff43d8e3fa1795a695e4658d6e7c40c455fb6f",
+    "after": "ba420c6693bf29e10e88d1b44697ba685f79a215a1fcf933e14ae85e1e62f022"
+  },
+  {
+    "path": "app/pages/librarian/return.vue",
+    "before": "c54bac56583b73f4a0e710c4f2251938a50d44b01764b894f9998999dca15811",
+    "after": "5396447886675844bdc9032edac3d47092b7da5fb7fb8ac0217481bc82fcd4c2"
+  },
+  {
+    "path": "app/pages/librarian/reservations.vue",
+    "before": "3a9099fac894ed200b45aefe0021134ad19ec176b89dc38c7b21a042f7c8de81",
+    "after": "eb5c386405e064a3a8f15f49d588f2ad329df5653006e9a4174d25a5ce1ec4d3"
+  }
+]

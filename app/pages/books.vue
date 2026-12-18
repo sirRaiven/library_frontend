@@ -154,7 +154,7 @@ onBeforeUnmount(() => {
         <h2 class="text-base font-semibold text-highlighted">{{ loading ? 'Finding books…' : error && !books.length ? 'Book collection' : resultLabel }}</h2>
         <p class="text-sm text-muted">Ask Library staff to borrow a book.</p>
       </div>
-      <div v-if="loading" class="catalog-grid" aria-busy="true"><USkeleton v-for="n in 6" :key="n" class="catalog-skeleton rounded-xl" /></div>
+      <div v-if="loading" class="catalog-grid" aria-busy="true"><USkeleton aria-hidden="true" v-for="n in 6" :key="n" class="catalog-skeleton rounded-xl" /></div>
       <div v-else-if="books.length" class="catalog-grid">
         <article v-for="(book, index) in books" :key="`${page}-${index}`" class="catalog-book" :class="`libis-book-cover--${bookCoverTheme(null, book.callNumber, book.category)}`">
           <div class="catalog-cover" aria-hidden="true">
@@ -181,7 +181,7 @@ onBeforeUnmount(() => {
           </div>
         </article>
       </div>
-      <div v-else-if="!error" class="catalog-empty"><UIcon name="i-lucide-search" class="size-7 text-muted" /><h2 class="font-semibold">No books found</h2><p class="text-sm text-muted">Try a different search or clear the filters.</p><UButton label="Clear filters" variant="outline" color="neutral" @click="reset" /></div>
+      <div v-else-if="!error" class="catalog-empty" role="status"><UIcon name="i-lucide-search" class="size-7 text-muted" /><h2 class="font-semibold">No books found</h2><p class="text-sm text-muted">Try a different search or clear the filters.</p><UButton label="Clear filters" variant="outline" color="neutral" @click="reset" /></div>
       <nav v-if="!loading && books.length && pageCount > 1" class="catalog-pages" aria-label="Book pages">
         <UButton label="Previous" icon="i-lucide-chevron-left" variant="outline" color="neutral" :disabled="page <= 1" @click="load(page - 1)" />
         <span class="text-sm text-muted">Page {{ page }} of {{ pageCount }}</span>

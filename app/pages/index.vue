@@ -190,6 +190,7 @@ onMounted(() => {
                     <button type="button" class="sncbt-password-toggle libis-login__password-toggle"
                       :disabled="isLoggingIn"
                       :aria-label="showPassword ? 'Hide password' : 'Show password'"
+                      :aria-pressed="showPassword"
                       @click="showPassword = !showPassword">
                       <UIcon :name="showPassword ? 'i-lucide-eye-off' : 'i-lucide-eye'" class="size-5" aria-hidden="true" />
                     </button>

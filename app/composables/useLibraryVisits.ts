@@ -1,3 +1,4 @@
+import { resolveStudentRecordPhotoUrl } from "~/utils/student-record-photo";
 
 export type LibraryVisitMemberType =
   | "Student"
@@ -91,6 +92,8 @@ export function useLibraryVisits() {
       return null;
     }
 
+    const localMedia = resolveStudentRecordPhotoUrl(url, String(config.public.strapiUrl ?? ""));
+    if (localMedia && /(?:^|\/)uploads\//.test(localMedia)) return localMedia;
     if (
       /^https?:\/\//i.test(
         url,

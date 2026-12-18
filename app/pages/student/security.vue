@@ -88,6 +88,7 @@ async function refresh() {
 }
 
 async function saveProfile() {
+  if (center.saving.value || center.loading.value || !center.profile.value) return;
   try {
     await center.updateProfile(profileForm);
     toast.add({
@@ -364,7 +365,7 @@ onMounted(refresh);
               <div class="grid gap-5 sm:grid-cols-2">
                 <UFormField label="Contact number" hint="Example: +63 912 345 6789">
                   <UInput
-                    v-model="profileForm.contactNo"
+                    :disabled="center.saving.value || center.loading.value" v-model="profileForm.contactNo"
                     icon="i-lucide-phone"
                     autocomplete="tel"
                     maxlength="30"
@@ -374,7 +375,7 @@ onMounted(refresh);
                 </UFormField>
                 <UFormField label="Current address" class="sm:col-span-2">
                   <UTextarea
-                    v-model="profileForm.address"
+                    :disabled="center.saving.value || center.loading.value" v-model="profileForm.address"
                     :rows="4"
                     maxlength="500"
                     autoresize

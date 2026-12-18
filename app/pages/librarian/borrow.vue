@@ -71,7 +71,7 @@ const cameraScannerTitle = computed(() =>
 const cameraScannerDescription = computed(() =>
   member.value
     ? "Place the physical book copy barcode inside the guide."
-    : "Place the student Library Card or faculty digital barcode inside the guide.",
+    : "Place the member barcode inside the guide.",
 );
 
 const remainingAfterSelection = computed(() =>
@@ -87,7 +87,7 @@ const canConfirm = computed(
     Boolean(member.value?.canBorrow) &&
     copies.value.length > 0 &&
     Boolean(dueDate.value) &&
-    !isConfirming.value,
+    !isConfirming.value && !isScanning.value,
 );
 
 const scannerFocus = useScannerFocus({
@@ -252,6 +252,7 @@ async function handleScan() {
 }
 
 function removeCopy(documentId: string) {
+  if (isScanning.value || isConfirming.value) return;
   copies.value = copies.value.filter(
     (copy) => copy.documentId !== documentId,
   );
@@ -260,6 +261,7 @@ function removeCopy(documentId: string) {
 }
 
 function clearTransaction(restoreFocus = true) {
+  if (restoreFocus && (isScanning.value || isConfirming.value)) return;
   checkoutAttempt.clear();
   member.value = null;
   copies.value = [];
@@ -270,7 +272,7 @@ function clearTransaction(restoreFocus = true) {
 }
 
 async function confirmBorrowing() {
-  if (!member.value || !canConfirm.value) {
+  if (isScanning.value || isConfirming.value || !member.value || !canConfirm.value) {
     return;
   }
 
@@ -479,6 +481,7 @@ async function confirmBorrowing() {
                         color="neutral"
                         variant="ghost"
                         size="sm"
+                        :disabled="isScanning || isConfirming"
                         @click="clearTransaction()"
                       />
                     </div>
@@ -719,6 +722,7 @@ async function confirmBorrowing() {
                       variant="ghost"
                       square
                       aria-label="Remove book"
+                      :disabled="isScanning || isConfirming"
                       @click="
                         removeCopy(copy.documentId)
                       "
@@ -756,6 +760,7 @@ async function confirmBorrowing() {
                   >
                     <UInput
                       v-model="dueDate"
+                      :disabled="isConfirming"
                       type="date"
                       icon="i-lucide-calendar-days"
                       class="w-full"
@@ -768,6 +773,7 @@ async function confirmBorrowing() {
                   >
                     <UInput
                       v-model="remarks"
+                      :disabled="isConfirming"
                       icon="i-lucide-message-square-text"
                       placeholder="Add a short note"
                       class="w-full"
@@ -783,7 +789,7 @@ async function confirmBorrowing() {
                       label="Cancel Transaction"
                       color="neutral"
                       variant="ghost"
-                      :disabled="isConfirming"
+                      :disabled="isScanning || isConfirming"
                       @click="clearTransaction()"
                     />
 

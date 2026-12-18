@@ -1,3 +1,4 @@
+import { resolveStudentRecordPhotoUrl } from "~/utils/student-record-photo";
 export type StudentBookAvailabilityStatus =
   | "Available"
   | "Currently Unavailable"
@@ -160,6 +161,8 @@ export function useStudentBooks() {
 
   function absoluteMediaUrl(url?: string | null): string | null {
     if (!url) return null;
+    const localMedia = resolveStudentRecordPhotoUrl(url, String(config.public.strapiUrl ?? ""));
+    if (localMedia && /(?:^|\/)uploads\//.test(localMedia)) return localMedia;
     if (/^https?:\/\//i.test(url)) return url;
 
     const base = String(config.public.strapiUrl).replace(/\/$/, "");

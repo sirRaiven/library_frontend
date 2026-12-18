@@ -1,0 +1,72 @@
+[
+  {
+    "path": "app/components/shared/AppPageHeader.vue",
+    "before": "2030ef1ac218d6bdb980c55b6893a4f86ce312d04a8f6012bee647ce5dd097ad",
+    "after": "7fdb2a263d39b487a18c49b7b9d7dea8658bfc00481d4f3c2d2955c6230bc9ed"
+  },
+  {
+    "path": "app/components/shared/AppPageLoadingSkeleton.vue",
+    "before": "a2d97791c0f35b01478ed7c64f313b4e72dd5bd4b43841e0643eebc85ac931f3",
+    "after": "49b7689f6505a682afca1d540f761ef28a4e54a5f3071ba9479cd46e5dadae49"
+  },
+  {
+    "path": "app/components/shared/AppRecordCard.vue",
+    "before": "08118584c7385668496d7caf3449e12a6b5340cf01e349d897a8e1e9483e6e58",
+    "after": "e5fc7a51ffd54daed1415124061d38a99ec5eb3beeabf5b080a3c3bf21f47ccb"
+  },
+  {
+    "path": "app/pages/librarian/faculty.vue",
+    "before": "ace6a0f4debb82349ef9cbd70b691f6c678aeaccf52eeca179c5ae15cd33f2c0",
+    "after": "8a7a4f3c49351e339343b2e850f8087b5334abf68ba7580248dd0443d57ffb1b"
+  },
+  {
+    "path": "app/components/shared/AppEmptyState.vue",
+    "before": "8382f0a59ab1091b0088b2e239a808faa742a33614a2493e7f336fe2f4a8629d",
+    "after": "cb043923a7ecd4285574085fb20cb061789b56971da7a66d8e73ae945a43a595"
+  },
+  {
+    "path": "app/components/shared/AppMetricCard.vue",
+    "before": "c24a3562c7c3fce87bcb0f4853c3fa187c4254deb230a4a192e89a5ecd4cc60f",
+    "after": "cf41a9b15400b641e2aedd370b0148de15eb78fbbfccdfdf4f88021f2043b8a8"
+  },
+  {
+    "path": "app/components/shared/AppSummaryItem.vue",
+    "before": "d6977bef0877745f4afecc5b4b2920b0811df663f64a0d48708fa4ae5cbe1b71",
+    "after": "008d724f0045100e8e4fd43356a5c0b7f4e7a89720826ce2dcfff4b108a2cd15"
+  },
+  {
+    "path": "app/pages/admin/devices.vue",
+    "before": "aab7aa065f87bf0fb5888d321d5b284a857dd2f59714720e16b63b305b7b4dfd",
+    "after": "fc0936f78b7681d03615b045d96726b7f32d67eaf4c104e520032352d5b85ab2"
+  },
+  {
+    "path": "app/pages/admin/sessions.vue",
+    "before": "450e05af2f7e92c5cd853861ee5ad9a579dad3e2dce25cc17b6b04deea82ecd7",
+    "after": "06d12548d25ac3c91aaf13ba7153b90db89a143f6b583c19279d92c5bc3fc402"
+  },
+  {
+    "path": "app/pages/admin/operations.vue",
+    "before": "fc94c0d3dbcb7c4985b602f8cac2861d2a2e53c4b0e015f1e57a299a8a05b940",
+    "after": "5fa5110607f6bddcec62948bd90fcbdfee2562af47b2fad97d864966bcd500e0"
+  },
+  {
+    "path": "app/pages/index.vue",
+    "before": "c9379033b96ab6f601b5ea9cf46fd5e60965596bf416d9d42fc81e94762155a9",
+    "after": "b974eb23f7ad5bd27eb777e7d7dfcac7c3edb478446727533a69c66f1f25da2d"
+  },
+  {
+    "path": "app/pages/books.vue",
+    "before": "89b0ffc913d92df2fc1429fed1a9cdf7e7f2d7584dc3d36ed7e4517ecbe75158",
+    "after": "e3c4e65607785945ca710e845ff35e7d6a478275ef523093fc65808e1d232823"
+  },
+  {
+    "path": "app/assets/css/main.css",
+    "before": "5e6855f132ece0c820c755de94aa18dad519f020e2f46564dfea5b4e8f81d462",
+    "after": "2012e4261b24de87ced0ca3ee56de2d96933ba5d6759827b02e5420c028b9323"
+  },
+  {
+    "path": "app/assets/css/layers/phase-13i.css",
+    "before": null,
+    "after": "967ad79f9d44684887ac519530e3fb95396da0b1a9202e6e1e68a461067a879c"
+  }
+]

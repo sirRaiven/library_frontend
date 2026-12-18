@@ -70,7 +70,7 @@ onBeforeUnmount(() => clearTimeout(timer));
 
 <template>
   <div class="sncbt-page-shell sncbt-staff-page space-y-6">
-    <AdminPageHeader :report-choices="exportChoices" eyebrow="System & Security" title="Sign-ins" description="Review sign-ins and end access when necessary." icon="i-lucide-monitor-dot"><template #actions><div class="flex flex-wrap gap-2"><UButton label="More reports" icon="i-lucide-file-text" color="neutral" variant="outline" to="/admin/reports?view=monitoring" /><UButton label="Refresh" icon="i-lucide-refresh-cw" color="neutral" variant="outline" :loading="loading" @click="load(); loadSummary()" /></div></template></AdminPageHeader>
+    <AdminPageHeader :report-choices="exportChoices" eyebrow="System & Security" title="Sign-ins" description="Review sign-ins and end access when necessary." icon="i-lucide-monitor-dot"><template #actions><div class="flex flex-wrap gap-2"><UButton label="Refresh" icon="i-lucide-refresh-cw" color="neutral" variant="outline" :loading="loading" @click="load(); loadSummary()" /></div></template></AdminPageHeader>
     <UAlert color="info" variant="soft" icon="i-lucide-info" title="Sign-ins and activity" description="Ending a monitored activity session may not sign the user out. Use Authentication Sessions to end sign-in access." />
     <div class="snclibis-summary-strip">
       <AppSummaryItem label="Authentication Sessions" :value="summary?.activeAuthenticationSessions ?? 0" icon="i-lucide-key-round" tone="success" :loading="!summary" />

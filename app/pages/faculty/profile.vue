@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { memberMessage } from "~/utils/member-friendly-copy";
 import MemberProfilePhoto from "~/components/shared/MemberProfilePhoto.vue";
-import FacultyLibraryBarcode from "~/components/faculty/FacultyLibraryBarcode.vue";
 import AppFormSection from "~/components/shared/AppFormSection.vue";
 import AppStickyFormActions from "~/components/shared/AppStickyFormActions.vue";
 definePageMeta({
@@ -43,7 +42,7 @@ async function load() {
 }
 
 async function save() {
-  if (saving.value) return;
+  if (saving.value || portal.loading.value || !faculty.value) return;
   saving.value = true;
   try {
     await portal.updateProfile(form);
@@ -74,7 +73,7 @@ onMounted(load);
     <FacultyPageHeader
       eyebrow="Account"
       title="My Account"
-      description="View your library barcode and update your contact details."
+      description="View your account information and update your contact details."
       icon="i-lucide-user-round-cog"
     />
 
@@ -104,7 +103,6 @@ onMounted(load);
         </div>
       </UCard>
 
-      <FacultyLibraryBarcode :barcode="faculty.barcode" :name="faculty.fullName" :status="faculty.status" />
       <div class="libis-member-two-column">
         <UCard :ui="{ body: 'p-5 sm:p-6' }">
           <div class="flex items-start justify-between gap-3">
@@ -119,10 +117,6 @@ onMounted(load);
             <div class="libis-profile-field">
               <dt class="text-xs text-muted">Employee number</dt>
               <dd class="mt-1 text-sm font-semibold text-highlighted">{{ faculty.employeeNo }}</dd>
-            </div>
-            <div class="libis-profile-field">
-              <dt class="text-xs text-muted">Library barcode</dt>
-              <dd class="mt-1 break-all font-mono text-sm font-semibold text-highlighted">{{ faculty.barcode }}</dd>
             </div>
             <div class="libis-profile-field">
               <dt class="text-xs text-muted">Designation</dt>
@@ -155,13 +149,13 @@ onMounted(load);
         >
           <div class="grid gap-5 sm:grid-cols-2">
             <UFormField label="Email address">
-              <UInput v-model="form.email" type="email" icon="i-lucide-mail" autocomplete="email" class="w-full" />
+              <UInput :disabled="saving || portal.loading.value" v-model="form.email" type="email" icon="i-lucide-mail" autocomplete="email" class="w-full" />
             </UFormField>
             <UFormField label="Contact number">
-              <UInput v-model="form.contactNo" icon="i-lucide-phone" autocomplete="tel" class="w-full" />
+              <UInput :disabled="saving || portal.loading.value" v-model="form.contactNo" icon="i-lucide-phone" autocomplete="tel" class="w-full" />
             </UFormField>
             <UFormField label="Current address" class="sm:col-span-2">
-              <UTextarea v-model="form.address" :rows="5" autoresize class="w-full" />
+              <UTextarea :disabled="saving || portal.loading.value" v-model="form.address" :rows="5" autoresize class="w-full" />
             </UFormField>
           </div>
 

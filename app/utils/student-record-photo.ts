@@ -11,7 +11,8 @@ export function resolveStudentRecordPhotoUrl(value: string | null | undefined, a
       // A local-provider URL saved while developing on localhost is not
       // reachable from another workstation. Only rebase local upload paths.
       const loopback = ["localhost", "127.0.0.1", "[::1]", "0.0.0.0"].includes(url.hostname);
-      if (loopback && url.pathname.startsWith("/uploads/")) {
+      const privateHost = /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(url.hostname);
+      if ((loopback || (!base && privateHost)) && url.pathname.startsWith("/uploads/")) {
         return `${base}${url.pathname}${url.search}`;
       }
       return url.href;

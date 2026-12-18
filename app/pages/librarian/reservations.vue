@@ -633,6 +633,7 @@ async function handleBookCameraDetected(
 
 async function createReservation() {
   if (
+    isSaving.value ||
     !reservationMember.value ||
     selectedBooks.value.length === 0 ||
     !canCreateReservation.value
@@ -646,6 +647,8 @@ async function createReservation() {
   isSaving.value = true;
   createErrors.value = [];
 
+  const submittedExpiration = expirationDate.value;
+  const submittedRemarks = remarks.value.trim();
   const booksToCreate = [
     ...selectedBooks.value,
   ];
@@ -670,8 +673,8 @@ async function createReservation() {
             bookDocumentId:
               book.documentId,
             expirationDate:
-              expirationDate.value,
-            remarks: remarks.value.trim(),
+              submittedExpiration,
+            remarks: submittedRemarks,
           });
 
         created.push({

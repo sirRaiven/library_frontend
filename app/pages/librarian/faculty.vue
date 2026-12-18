@@ -1071,7 +1071,8 @@ onMounted(() => {
                 :key="member.documentId"
                 :title="member.fullName"
                 :subtitle="[member.employeeNo, member.department].filter(Boolean).join(', ')"
-                interactive
+                :action-label="`View Faculty profile: ${member.fullName}`"
+                @activate="openProfile(member)"
               >
                 <template #status>
                   <AppStatusBadge :label="member.status" :tone="member.status === 'Active' ? 'success' : member.status === 'Inactive' ? 'warning' : 'neutral'" />

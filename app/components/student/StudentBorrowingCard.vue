@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { resolveStudentRecordPhotoUrl } from "~/utils/student-record-photo";
 import { memberLabel } from "~/utils/member-friendly-copy";
 
 import LibraryBookCover from "~/components/shared/LibraryBookCover.vue";
@@ -13,6 +14,8 @@ const strapiUrl = String(config.public.strapiUrl).replace(/\/$/, "");
 
 function mediaUrl(url?: string | null) {
   if (!url) return "";
+    const localMedia = resolveStudentRecordPhotoUrl(url, strapiUrl);
+    if (localMedia && /(?:^|\/)uploads\//.test(localMedia)) return localMedia;
   return /^https?:\/\//i.test(url) ? url : `${strapiUrl}${url}`;
 }
 

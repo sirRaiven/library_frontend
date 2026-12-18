@@ -318,6 +318,19 @@ export function useAuth() {
     // Clear in-memory monitoring state while preserving sncbt-device-id.
     useState("student-session-data", () => null).value = null;
     useState("portal-monitoring-session-data", () => null).value = null;
+    // Personal account data must not survive a sign-out or account switch.
+    useState("student-profile-security-data", () => null).value = null;
+    useState("student-profile-security-loading", () => false).value = false;
+    useState("student-profile-security-saving", () => false).value = false;
+    useState("student-profile-security-action", () => "").value = "";
+    useState("student-profile-security-error", () => "").value = "";
+    useState("librarian-own-account", () => null).value = null;
+    useState("librarian-own-account-loading", () => false).value = false;
+    useState("librarian-own-account-error", () => "").value = "";
+    useState("librarian-own-account-generation", () => 0).value++;
+    useState("faculty-profile-owner", () => 0).value = 0;
+    useState("faculty-portal-loading", () => false).value = false;
+    useState("faculty-portal-error", () => "").value = "";
   }
 
   function createRequestHeaders(

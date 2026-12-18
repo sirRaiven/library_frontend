@@ -83,6 +83,11 @@ export function useStudentProfileSecurity() {
   const securityAction = useState("student-profile-security-action", () => "");
   const error = useState("student-profile-security-error", () => "");
 
+  const generation = useState<number>("auth-session-generation", () => 0);
+  function assertSession(request: number) {
+    if (request !== generation.value || !auth.isStudent.value) throw new Error("Your sign-in changed. Please try again.");
+  }
+
   function headers() {
     const result = new Headers();
     if (monitoring.sessionKey.value) {
@@ -92,26 +97,34 @@ export function useStudentProfileSecurity() {
   }
 
   async function refresh() {
-    if (loading.value) return;
+    if (loading.value || !auth.isStudent.value) return;
+    const request = generation.value;
     loading.value = true;
     error.value = "";
     try {
       await monitoring.start();
+      assertSession(request);
       const response = await auth.authFetch<{ data: StudentProfileSecurityData }>(
         "/api/student-portal/profile-security",
         { headers: headers() },
       );
+      assertSession(request);
       data.value = response.data;
       return response.data;
     } catch (caught) {
-      error.value = auth.getErrorMessage(caught);
+      if (request === generation.value) {
+        data.value = null;
+        error.value = auth.getErrorMessage(caught);
+      }
       throw caught;
     } finally {
-      loading.value = false;
+      if (request === generation.value) loading.value = false;
     }
   }
 
   async function updateProfile(input: { contactNo: string; address: string }) {
+    if (saving.value || loading.value || !data.value || !auth.isStudent.value) throw new Error("Account information is not ready.");
+    const request = generation.value;
     saving.value = true;
     try {
       const response = await auth.authFetch<{
@@ -121,13 +134,14 @@ export function useStudentProfileSecurity() {
         headers: headers(),
         body: { data: input },
       });
+      assertSession(request);
       if (data.value) {
         data.value.profile.contactNo = response.data.contactNo;
         data.value.profile.address = response.data.address;
       }
       return response.data;
     } finally {
-      saving.value = false;
+      if (request === generation.value) saving.value = false;
     }
   }
 

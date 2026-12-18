@@ -2,13 +2,17 @@ import { normalizeStrapiOrigin } from "./config/strapi-origin.mjs";
 
 const isProduction = process.env.NODE_ENV === "production";
 const configuredStrapiUrl = normalizeStrapiOrigin(
-  process.env.NUXT_PUBLIC_STRAPI_URL ?? (isProduction ? "" : "http://localhost:1337"),
+  process.env.NUXT_PUBLIC_STRAPI_URL ?? "",
 );
 // Build/prepare may run against a development HTTP API; production deployment
 // is explicitly checked by build:production instead of breaking npm ci.
 if (isProduction && configuredStrapiUrl.startsWith("http:")) {
   console.warn("[SNCBT security] HTTP API origin during build. Run npm run build:production before deployment.");
 }
+// Fixed upstream, never derived from a browser request. Set before starting/building Nuxt.
+const internalStrapiOrigin = normalizeStrapiOrigin(process.env.SNC_LIBIS_STRAPI_UPSTREAM ?? "http://127.0.0.1:1337");
+if (!internalStrapiOrigin) throw new Error("SNC_LIBIS_STRAPI_UPSTREAM must be an absolute origin.");
+const useInternalProxy = !configuredStrapiUrl && process.env.SNC_LIBIS_EXTERNAL_PROXY !== "true";
 const optionalStrapiSource = configuredStrapiUrl
   ? ` ${configuredStrapiUrl}`
   : "";
@@ -91,6 +95,10 @@ export default defineNuxtConfig({
   },
 
   routeRules: {
+    ...(useInternalProxy ? {
+      "/api/**": { proxy: `${internalStrapiOrigin}/api/**`, headers: { "Cache-Control": "no-store" } },
+      "/uploads/**": { proxy: `${internalStrapiOrigin}/uploads/**` },
+    } : {}),
     "/librarian/reports": { redirect: { to: "/librarian/dashboard", statusCode: 302 } },
     "/**": {
       headers: securityHeaders,
@@ -149,7 +157,7 @@ export default defineNuxtConfig({
 
   runtimeConfig: {
     public: {
-      // Same-origin production deployment is the safest default. Nuxt's
+      // Same-origin proxy is the default. Nuxt's
       // NUXT_PUBLIC_STRAPI_URL environment variable overrides this at runtime.
       strapiUrl: configuredStrapiUrl,
     },

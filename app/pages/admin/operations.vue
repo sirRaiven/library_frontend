@@ -177,7 +177,7 @@ onMounted(refresh);
       icon="i-lucide-chart-no-axes-combined"
     >
       <template #actions>
-        <UButton label="More reports" to="/admin/reports" icon="i-lucide-file-text" color="neutral" variant="ghost" />
+        
         <UButton
           label="Refresh"
           icon="i-lucide-refresh-cw"
