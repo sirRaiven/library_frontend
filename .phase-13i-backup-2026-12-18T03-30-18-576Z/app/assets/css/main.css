@@ -1,8 +1,0 @@
-@import "tailwindcss";
-@import "@nuxt/ui";
-
-@import "./layers/foundation.css";
-@import "./layers/portal-system.css";
-@import "./layers/brand-catalog-motion.css";
-@import "./layers/member-responsive.css";
-@import "./layers/readability.css";
